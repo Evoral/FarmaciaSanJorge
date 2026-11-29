@@ -13,6 +13,9 @@
 -- `trg_cotizacion_zz_inv_u07_insert` (migration 0032), so the receta-state
 -- invariant is checked before the actor-active check.
 --
+-- The SELECT locks the receta row with `FOR SHARE OF r` so an insert waits for
+-- any concurrent state transition (e.g. entrega) and re-reads the committed estado.
+--
 -- Rollback: prisma/rollbacks/0136_cotizacion_receta_en_curso.down.sql
 -- (as a NEW forward migration).
 
@@ -30,7 +33,8 @@ BEGIN
     ON r.tenant_id = ir.tenant_id
    AND r.id = ir.receta_id
   WHERE ir.tenant_id = NEW.tenant_id
-    AND ir.id = NEW.item_receta_id;
+    AND ir.id = NEW.item_receta_id
+  FOR SHARE OF r;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'INV-R15: item_receta % not found for tenant %', NEW.item_receta_id, NEW.tenant_id

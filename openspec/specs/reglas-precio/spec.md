@@ -257,7 +257,7 @@ Solo se SHALL calcular o recalcular la cotización de un ítem mientras su recet
 `PENDIENTE_PREPARACION`, `EN_PREPARACION`, `PREPARADA`, `ENVIADA_PEND_FIRMA`). Cuando la receta está `ENTREGADA`,
 `ANULADA` o `RETIRO_VENCIDO`, el cálculo MUST rechazarse en aplicación (`DomainError`) y en base de datos (trigger
 `BEFORE INSERT` en `fsj.cotizacion`, **INV-R15**), y la pantalla de cotización MUST ocultar la acción de
-cotización MUST ocultar la acción de calcular/recalcular y mostrar un aviso de solo lectura.
+calcular/recalcular y mostrar un aviso de solo lectura.
 
 #### Scenario: Receta fuera de curso no admite recálculo
 
