@@ -251,6 +251,21 @@ aplicado y si se aplicó el precio mínimo.
 - **WHEN** se muestra la cotización de un ítem
 - **THEN** muestra el margen del tramo aplicado y si se aplicó el precio mínimo
 
+### Requirement: Solo recetas en curso admiten cotización (INV-R15)
+
+Solo se SHALL calcular o recalcular la cotización de un ítem mientras su receta siga en curso (`esRecetaEnCurso`:
+`PENDIENTE_PREPARACION`, `EN_PREPARACION`, `PREPARADA`, `ENVIADA_PEND_FIRMA`). Cuando la receta está `ENTREGADA`,
+`ANULADA` o `RETIRO_VENCIDO`, el cálculo MUST rechazarse en aplicación (`DomainError`) y en base de datos (trigger
+`BEFORE INSERT` en `fsj.cotizacion`, **INV-R15**), y la pantalla de cotización MUST ocultar la acción de
+cotización MUST ocultar la acción de calcular/recalcular y mostrar un aviso de solo lectura.
+
+#### Scenario: Receta fuera de curso no admite recálculo
+
+- **GIVEN** un ítem de una receta en estado `ENTREGADA`, `ANULADA` o `RETIRO_VENCIDO`
+- **WHEN** un usuario con `cotizaciones.calcular` abre la cotización del ítem o intenta calcular/recalcularla
+- **THEN** la pantalla oculta el panel de cálculo y muestra un aviso de solo lectura
+- **AND** el comando y la base de datos rechazan cualquier intento de insertar una nueva cotización para ese ítem
+
 ## Código
 
-> Código: `modules/precios/domain/regla-precio.ts` (`calcularPrecioFinal`, `validarReglasPrecio`); esquema: migración `0052_regla_precio_tramos`.
+> Código: `modules/precios/domain/regla-precio.ts` (`calcularPrecioFinal`, `validarReglasPrecio`), `modules/precios/application/calcular-cotizacion.ts`; esquema: migraciones `0052_regla_precio_tramos`, `0136_cotizacion_receta_en_curso`.

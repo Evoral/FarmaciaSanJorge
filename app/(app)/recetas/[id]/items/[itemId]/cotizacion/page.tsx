@@ -13,6 +13,7 @@ import { Calculator, FileText } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";
 import { can } from "@/shared/auth/authorize";
 import { getReceta } from "@/modules/recetas/application/get-receta";
+import { esRecetaEnCurso } from "@/modules/recetas/domain/receta";
 import { getCotizacionItem } from "@/modules/precios/application/get-cotizacion-item";
 import { CalcularCotizacionForm } from "@/modules/precios/ui/calcular-cotizacion-form";
 import { CotizacionDetalleView } from "@/modules/precios/ui/cotizacion-detalle";
@@ -22,6 +23,7 @@ import { EmptyState } from "@/shared/ui/empty-state";
 import { ToneBadge } from "@/shared/ui/status-badge";
 import { formatNumero } from "@/shared/format/cantidad";
 import { formatearMonto } from "@/shared/format/monto";
+import { ESTADO_RECETA_LABELS } from "@/shared/labels/enum-labels";
 
 interface CotizacionPageProps {
   params: Promise<{ id: string; itemId: string }>;
@@ -44,7 +46,8 @@ export default async function CotizacionPage({ params }: CotizacionPageProps) {
   const item = receta.items.find((i) => i.id === itemId);
   if (!item) notFound();
 
-  const puedeCalcular = can(session, "cotizaciones.calcular");
+  const recetaEnCurso = esRecetaEnCurso(receta.estado);
+  const puedeCalcular = can(session, "cotizaciones.calcular") && recetaEnCurso;
   const puedeVerFichas = can(session, "fichas.generar") || can(session, "fichas.imprimir");
   const { vigente, historial } = await getCotizacionItem({ itemRecetaId: itemId });
   const anteriores = historial.slice(1);
@@ -80,7 +83,13 @@ export default async function CotizacionPage({ params }: CotizacionPageProps) {
               <EmptyState
                 icon={<Calculator className="size-5" />}
                 title="Este ítem todavía no fue cotizado"
-                description={puedeCalcular ? "Calculá la cotización desde el panel de la derecha. Necesita una ficha técnica generada." : undefined}
+                description={
+                  puedeCalcular
+                    ? "Calculá la cotización desde el panel de la derecha. Necesita una ficha técnica generada."
+                    : !recetaEnCurso
+                      ? `La receta ya no está en curso (${ESTADO_RECETA_LABELS[receta.estado].toLowerCase()}) y no admite nuevas cotizaciones.`
+                      : undefined
+                }
               />
             </section>
           )}
@@ -165,6 +174,17 @@ export default async function CotizacionPage({ params }: CotizacionPageProps) {
                   vigente. Requiere que el ítem tenga una ficha técnica generada.
                 </p>
                 <CalcularCotizacionForm itemRecetaId={itemId} recetaId={recetaId} label={vigente ? "Recalcular cotización" : "Calcular cotización"} />
+              </div>
+            </section>
+          ) : !recetaEnCurso ? (
+            <section className="panel" aria-labelledby="cotizacion-cerrada-heading">
+              <div className="panel-header">
+                <h2 id="cotizacion-cerrada-heading">Solo lectura</h2>
+              </div>
+              <div className="panel-body">
+                <p className="text-[0.8125rem] leading-relaxed text-zinc-600">
+                  La receta está {ESTADO_RECETA_LABELS[receta.estado].toLowerCase()}: su cotización quedó cerrada y no se puede recalcular.
+                </p>
               </div>
             </section>
           ) : null}

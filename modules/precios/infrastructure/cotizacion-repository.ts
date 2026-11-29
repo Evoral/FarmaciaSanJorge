@@ -13,6 +13,7 @@
  * calculating a cotizacion reserves nothing.
  */
 import type { Prisma } from "@/generated/prisma/client";
+import type { EstadoReceta } from "@/generated/prisma/enums";
 import type { UnidadDeConversion } from "@/shared/decimal/convertir-unidad";
 import type { PartidaCosteo } from "../domain/calcular-cotizacion";
 
@@ -34,6 +35,7 @@ export async function jornadaActualTenant(tx: Prisma.TransactionClient, tenantId
 export interface ItemParaCotizar {
   id: string;
   recetaId: string;
+  recetaEstado: EstadoReceta;
   descripcion: string | null;
   formaFarmaceutica: string;
 }
@@ -41,9 +43,22 @@ export interface ItemParaCotizar {
 export async function getItemParaCotizar(tx: Prisma.TransactionClient, tenantId: string, itemRecetaId: string): Promise<ItemParaCotizar | null> {
   const row = await tx.itemReceta.findUnique({
     where: { id: itemRecetaId, tenantId },
-    select: { id: true, recetaId: true, descripcion: true, formaFarmaceutica: true },
+    select: {
+      id: true,
+      recetaId: true,
+      descripcion: true,
+      formaFarmaceutica: true,
+      receta: { select: { estado: true } },
+    },
   });
-  return row;
+  if (!row) return null;
+  return {
+    id: row.id,
+    recetaId: row.recetaId,
+    recetaEstado: row.receta.estado,
+    descripcion: row.descripcion,
+    formaFarmaceutica: row.formaFarmaceutica,
+  };
 }
 
 export interface LineaParaCostear {

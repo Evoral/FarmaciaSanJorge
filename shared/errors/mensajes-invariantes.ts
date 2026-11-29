@@ -133,6 +133,7 @@ export const MENSAJES_INVARIANTES: Readonly<Record<string, string>> = {
     "Esta receta ya tiene preparaciones registradas en el libro recetario. Para anularla, dejá sin efecto esos asientos desde el Libro recetario (requiere autorización del Director Técnico). La receta se anulará automáticamente.",
   "INV-R13": "El pago de una receta anulada no se puede modificar.",
   "INV-R14": "Una receta entregada tiene que quedar pagada.",
+  "INV-R15": "La receta ya no está en curso: su cotización no se puede recalcular.",
 
   // Stock (M07)
   "INV-S01": "El stock disponible de una partida solo cambia registrando un movimiento de stock.",

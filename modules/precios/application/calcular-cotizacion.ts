@@ -22,8 +22,10 @@
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { defineCommand } from "@/shared/usecase";
-import { NotFoundError } from "@/shared/errors";
+import { DomainError, NotFoundError } from "@/shared/errors";
+import { ESTADO_RECETA_LABELS } from "@/shared/labels/enum-labels";
 import { uuid } from "@/shared/validation";
+import { esRecetaEnCurso } from "@/modules/recetas/domain/receta";
 import { getItemParaCotizar, getUltimaFichaConLineas, insertCotizacion } from "../infrastructure/cotizacion-repository";
 import { getReglaVigente } from "../infrastructure/regla-precio-repository";
 import { CotizacionNoCalculableError, cotizarLineas, type LineaACostear } from "./cotizar-lineas";
@@ -58,6 +60,12 @@ export const calcularCotizacionCommand = defineCommand({
   handler: async ({ tx, session, input }) => {
     const item = await getItemParaCotizar(tx, session.tenantId, input.itemRecetaId);
     if (!item) throw new NotFoundError("Ítem de receta no encontrado.");
+
+    if (!esRecetaEnCurso(item.recetaEstado)) {
+      throw new DomainError(
+        `La receta ya no está en curso (${ESTADO_RECETA_LABELS[item.recetaEstado]}): su cotización no se puede recalcular.`,
+      );
+    }
 
     const ficha = await getUltimaFichaConLineas(tx, session.tenantId, input.itemRecetaId);
     if (!ficha) {
