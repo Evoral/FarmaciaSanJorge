@@ -1,8 +1,4 @@
-/**
- * `/entregas/[recetaId]` (FASE 11 points 11.1/11.2) on a direct load (typed URL, refresh). A soft navigation
- * from any section opens the same URL as a pop-up instead (`../../@modal/(.)entregas/[recetaId]/page.tsx`); both render the same
- * minimal content: receta Nº, estado, paciente and the one action the estado allows (`EntregaAcciones`).
- */
+/** Direct load fallback for `/entregas/[recetaId]` (soft navigation uses `@modal/(.)entregas/[recetaId]`). */
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FileText } from "lucide-react";

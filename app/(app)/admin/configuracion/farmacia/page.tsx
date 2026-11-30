@@ -1,12 +1,6 @@
 /**
- * `/admin/configuracion/farmacia` (FASE 3 point 3.10a): tenant institutional data. The
- * editable fields are shown in an edit form (enabled only for
- * `config.editar`); the non-editable fields are shown read-only with a
- * short explanation each, per the task instruction. The CUIT is always in
- * the form (openspec/specs/cuit-farmacia/spec.md R6). Layout: the form and the
- * navbar logo (openspec/specs/logo-farmacia/spec.md) in the main column, the read-only
- * data in the aside. The "Configuración" tabs sit
- * under the header.
+ * `/admin/configuracion/farmacia`: CUIT (openspec/specs/cuit-farmacia/spec.md R6) and navbar logo
+ * (openspec/specs/logo-farmacia/spec.md) in the main column; non-editable fields with explanations in the aside.
  */
 import { Lock } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";

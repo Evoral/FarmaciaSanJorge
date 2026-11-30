@@ -1,8 +1,3 @@
-/**
- * `/reportes/recetas` (FASE 13 point 13.4). Recetas por estado: conteos + listado filtrado (estado, fecha de ingreso),
- * con exportación Excel auditada. The per-estado counts are the estado filter itself (`StatusSummary` tabs, same as
- * `/recetas`); the fecha de ingreso range lives in the filter bar.
- */
 import Link from "next/link";
 import { ClipboardList, Download, SearchX, X } from "lucide-react";
 import { reporteRecetasPorEstado, listRecetasReporte } from "@/modules/recetas/application/reporte-recetas";

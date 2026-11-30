@@ -1,12 +1,3 @@
-/**
- * `/cierres/historial` (FASE 10, M13a point 10.1). Historial paginado de
- * cierres firmados, con filtro por rango de fechas. Split out of `/cierres`,
- * which now only holds the pending jornadas and the firma.
- *
- * The "Historial de cierres" tab of the sidebar's "Gestión DT" section
- * (`../../nav-sections.ts#gestionDtSections`). Guarded on `cierres.ver`
- * here, same as the index tab.
- */
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronRight, FileBarChart, History, SearchX, X } from "lucide-react";

@@ -1,9 +1,7 @@
 /**
- * `GET /api/entregas/envios/pdf?repartidorId=<uuid>[&fecha=AAAA-MM-DD]` ("Exportar envíos",
- * openspec/specs/envios-repartidores/spec.md). Serves the "Hoja de envíos" PDF of one repartidor. Only the repartidor's opaque
- * uuid and the fecha travel in the URL (E11, DP-24: never patient data); mirrors
- * `app/api/preparaciones/[id]/etiqueta/pdf/route.ts`, including the error-status mapping. A missing `fecha` means
- * every pending envío of the repartidor.
+ * `GET /api/entregas/envios/pdf?repartidorId=<uuid>[&fecha=AAAA-MM-DD]` (openspec/specs/envios-repartidores/spec.md).
+ * Only the repartidor's opaque uuid and fecha travel in the URL, never patient data. A missing `fecha` means all
+ * pending envíos of the repartidor.
  */
 import { NextResponse } from "next/server";
 import { imprimirEnviosPdf } from "@/modules/entregas/application/imprimir-envios-pdf";

@@ -1,7 +1,3 @@
-/**
- * Root 404 (unmatched URLs and every `notFound()` without a closer
- * not-found file): Spanish copy instead of Next's default English page.
- */
 import Link from "next/link";
 
 export default function NotFound() {

@@ -1,7 +1,6 @@
 /**
- * `GET /api/partidas/[id]/etiqueta/pdf`: the etiqueta of a lot elaborated in the farmacia
- * (modules/stock/application/imprimir-etiqueta-lote-pdf.ts). `[id]` is the partida's uuid. Same query string
- * (`?tamano=&columna=&fila=`, hoja-etiquetas R7) and error-status mapping as `app/api/preparaciones/[id]/etiqueta/pdf/route.ts`.
+ * `GET /api/partidas/[id]/etiqueta/pdf` (openspec/specs/hoja-etiquetas/spec.md R7): `[id]` is an opaque uuid;
+ * authorization is enforced by `imprimirEtiquetaLotePdf`.
  */
 import { NextResponse } from "next/server";
 import { imprimirEtiquetaLotePdf } from "@/modules/stock/application/imprimir-etiqueta-lote-pdf";

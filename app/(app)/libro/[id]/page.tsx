@@ -1,10 +1,3 @@
-/**
- * `/libro/[id]` (FASE 9, M12 points 9.1/9.2). Detalle del asiento -- snapshots, detalle, anulación/rectificativo,
- * cierre, y el formulario de anulación cuando corresponde.
- *
- * Layout: what was recorded (snapshots, fórmula, detalle) in the main column; its estado, the anulación/rectificación
- * record and the irreversible action (when allowed) in the aside.
- */
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Lock, LockOpen } from "lucide-react";
@@ -45,9 +38,7 @@ export default async function AsientoPage({ params }: AsientoPageProps) {
   });
 
   const puedeAnular = can(session, "libro.anulacion.solicitar") && estadoVisual.kind === "VIGENTE" && !asiento.cierreFirmado;
-  // D1 (2026-09-23): "Rectificar" shows when the asiento is SISTEMA, VIGENTE,
-  // jornada SIGNED, and has no rectificativo yet (the anular form is instead
-  // shown only while the jornada is open -- see the `puedeAnular` condition above).
+  // "Rectificar" shows when SISTEMA, VIGENTE, jornada SIGNED, and no rectificativo yet; "Anular" shows while jornada is open.
   const puedeRectificar =
     can(session, "libro.anulacion.solicitar") &&
     asiento.origen === "SISTEMA" &&

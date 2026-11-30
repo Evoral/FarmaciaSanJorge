@@ -1,8 +1,4 @@
-/**
- * `/cambiar-password`: step 1 of openspec/specs/contrasena-temporal/spec.md. Reads the
- * session with the pending-steps opt-out and only renders the form while
- * `cambiar-password` is the step that comes first.
- */
+/** `/cambiar-password` (openspec/specs/contrasena-temporal/spec.md): opts out of pending-steps gate while step 1 is pending. */
 import { redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";
 import { rutaDelPaso } from "@/shared/auth/pasos";

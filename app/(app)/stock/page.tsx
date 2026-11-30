@@ -1,12 +1,4 @@
-/**
- * `/stock` (M07, FASE 5 points 5.2/5.7): stock por droga + alertas.
- * Filters (all combined with AND, applied in SQL): name search, the
- * boolean filters grouped in the "Filtros" dropdown, and order.
- * "Unificar unidades" (`unidades=base`) is a display option, not a filter:
- * quantities in their magnitude's base unit instead of the readable auto
- * unit (shared/format/cantidad.ts). Each alert tab links to the list with
- * its matching filter applied.
- */
+/** `/stock`: `unidades=base` is a display option (base unit instead of readable auto unit), not a filter. */
 import Link from "next/link";
 import { ChevronRight, History, PackageSearch, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { listStockDrogas } from "@/modules/stock/application/list-stock-drogas";

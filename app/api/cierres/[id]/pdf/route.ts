@@ -1,8 +1,5 @@
 /**
- * `GET /api/cierres/[id]/pdf` (FASE 10, M13a point 10.2). Requires
- * `cierres.imprimir` (enforced by `imprimirCierrePdf`'s own `defineQuery`/
- * `defineCommand`, not re-checked here -- same "the use case is the
- * authority" discipline as `app/api/libro/export/pdf/route.ts`).
+ * `GET /api/cierres/[id]/pdf`: authorization (`cierres.imprimir`) is enforced by `imprimirCierrePdf`.
  */
 import { NextResponse } from "next/server";
 import { imprimirCierrePdf } from "@/modules/cierres/application/imprimir-cierre-pdf";
@@ -43,8 +40,7 @@ export async function GET(_request: Request, { params }: RouteParams): Promise<R
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
-      // "inline" (not "attachment"): the sheet opens in a new tab to print, like the fichas técnicas; it is rendered on
-      // every request, so printing it again is just opening it again.
+      // "inline" so the sheet opens in a new tab to print.
       "Content-Disposition": `inline; filename="libro-recetario-${id}.pdf"`,
       "Content-Length": String(pdf.byteLength),
       "Cache-Control": "private, no-store",

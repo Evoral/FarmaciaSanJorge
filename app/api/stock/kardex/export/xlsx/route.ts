@@ -1,7 +1,5 @@
 /**
- * `GET /api/stock/kardex/export/xlsx` (FASE 13 point 13.2). Requires
- * `stock.ver` (enforced by `exportarKardexXlsx`'s own `defineQuery`/`defineCommand`).
- * Every export is audited (`TipoAccion.EXPORTAR`).
+ * `GET /api/stock/kardex/export/xlsx`: authorization (`stock.ver`) is enforced by `exportarKardexXlsx`.
  */
 import { NextResponse } from "next/server";
 import { exportarKardexXlsx, MAX_EXPORT_ROWS } from "@/modules/stock/application/reporte-kardex";

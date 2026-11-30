@@ -1,7 +1,5 @@
 /**
- * `GET /api/libro/export/contralor/xlsx` (FASE 13 point 13.3). Requires
- * `libro.exportar` (enforced by `exportarContralorDatos`'s own
- * `defineQuery`/`defineCommand`).
+ * `GET /api/libro/export/contralor/xlsx`: authorization (`libro.exportar`) is enforced by `exportarContralorDatos`.
  */
 import { NextResponse } from "next/server";
 import { exportarContralorDatos, MAX_EXPORT_ROWS } from "@/modules/libro/application/exportar-contralor";

@@ -1,8 +1,4 @@
-/**
- * `/configurar-pin`: step 2 of openspec/specs/contrasena-temporal/spec.md. Reads the
- * session with the pending-steps opt-out and only renders the form while
- * `configurar-pin` is the step that comes first.
- */
+/** `/configurar-pin` (openspec/specs/contrasena-temporal/spec.md): opts out of pending-steps gate while step 2 is pending. */
 import { redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";
 import { rutaDelPaso } from "@/shared/auth/pasos";

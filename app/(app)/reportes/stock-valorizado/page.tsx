@@ -1,14 +1,6 @@
 /**
- * `/reportes/stock-valorizado` (FASE 13 point 13.2). Stock valorizado por
- * partida, con subtotales por droga y total general. "Excluir vencidas"
- * (`excluirVencidas=1`) replaces the old `incluirVencidas=0` (still honored
- * for old links): a checkbox that is ON by default cannot be turned off
- * through a GET form, since an unchecked box sends nothing. The export API
- * keeps its own `incluirVencidas=0` contract.
- *
- * The droga search is an autocomplete (`BuscadorNavegable` without a detail
- * page): suggestions come from the same report query, and both a pick and the
- * last row set the same `search` param as before.
+ * `/reportes/stock-valorizado`: uses `excluirVencidas=1` instead of `incluirVencidas=0` (still honored for old links)
+ * because a checkbox ON by default cannot be turned off in a GET form (unchecked sends nothing).
  */
 import Link from "next/link";
 import { Coins, Download, FileDown, Info, SearchX, X } from "lucide-react";
@@ -250,7 +242,7 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
                         <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums">
                           <Cantidad valor={formatCantidad(item.cantidadDisponible, { id: item.unidadId, simbolo: item.unidadSimbolo }, catalogo)} />
                         </td>
-                        {/* Informational (migration 0071): the valor is always the physical saldo's. */}
+                        {/* Informational: the valor is always the physical saldo's. */}
                         <td className="hidden whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-zinc-600 lg:table-cell">
                           {item.cantidadReservada === "0" ? (
                             <span className="text-zinc-400">—</span>

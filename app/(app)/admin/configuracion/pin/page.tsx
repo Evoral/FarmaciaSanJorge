@@ -1,8 +1,4 @@
-/**
- * `/admin/configuracion/pin` (openspec/specs/cuentas-de-sector/spec.md): which acciones
- * ask for the PIN of the empleado performing them in a cuenta de sector.
- * Editable only with `config.editar`. The "Configuración" tabs sit under the header.
- */
+/** `/admin/configuracion/pin` (openspec/specs/cuentas-de-sector/spec.md). */
 import { Info } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";
 import { can } from "@/shared/auth/authorize";

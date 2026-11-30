@@ -1,11 +1,6 @@
 "use client";
 
-/**
- * Step 2 of openspec/specs/contrasena-temporal/spec.md: the usuario sets the PIN they will
- * use to confirm acciones. Same inputs as `/cuenta`'s PIN panel (`NewPinFields`), without the
- * current-password field (it was just set in step 1). Submits through
- * `useFormSubmit` so a rejected PIN keeps what was typed.
- */
+/** Step 2 of openspec/specs/contrasena-temporal/spec.md: omits current-password because it was just set in step 1. */
 import { useActionState, useRef } from "react";
 import { CircleAlert } from "lucide-react";
 import { configurarPinObligatorioAction } from "./actions";

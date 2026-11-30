@@ -1,16 +1,3 @@
-/**
- * `/admin/accesos/directores-tecnicos/nuevo` (M04, FASE 3 point 3.9). Server
- * component: fetches the usuario picker's eligible options --
- * `listUsuariosElegiblesDt()` already restricts these to `estado: "ACTIVO"`,
- * role `DIRECTOR_TECNICO`, and never the tenant's own technical user (see
- * `modules/directores-tecnicos/infrastructure/designacion-repository.ts`'s
- * `listUsuariosElegibles`) -- and hands them to the client form.
- *
- * The empty list message links to `/admin/accesos/usuarios` for exactly the same
- * reason `EditarDatosTenantForm`'s disabled state is explained on
- * `/admin/configuracion/farmacia`: the operator needs to know WHY the form is
- * unavailable and what to do about it, not just see an empty select.
- */
 import Link from "next/link";
 import { UserX } from "lucide-react";
 import { listUsuariosElegiblesDt } from "@/modules/directores-tecnicos/application/list-usuarios-elegibles";

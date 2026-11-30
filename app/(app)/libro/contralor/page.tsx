@@ -1,4 +1,3 @@
-/** `/libro/contralor` (FASE 9, M12 point 9.4, DP-33; export buttons added FASE 13 point 13.3). Consulta de los libros contralor (psicotrópicos / estupefacientes). */
 import Link from "next/link";
 import { BookOpen, Download, SearchX, TriangleAlert, X } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";

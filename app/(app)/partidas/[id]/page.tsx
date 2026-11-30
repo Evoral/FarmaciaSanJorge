@@ -1,19 +1,7 @@
 /**
- * `/partidas/[id]` (M07, FASE 5 points 5.2/5.4/5.5): partida detail + kardex + ajustar/corregir costo.
- *
- * Layout: the kardex (what happened) in the main column; the balance as the lead number, the partida's data and
- * the cost correction in the aside.
- *
- * Expiry (openspec/specs/reanalisis-partida/spec.md): the vencimiento VIGENTE with its estado, the original date when a
- * reanálisis moved it, and the reanálisis history under the kardex. A vencida DROGA partida with saldo is blocked
- * until the DT acts: everyone sees "requiere acción del DT"; only a DT vigente gets "Registrar reanálisis" /
- * "Marcar como vencida" (a por vencer or vigente droga partida: reanálisis only).
- *
- * "Historial" (lot tracing: which recetas consumed this partida) opens the droga's historial already filtered by
- * this partida (openspec/specs/historial-droga/spec.md) -- shown only when that page would open, never a redirect.
- *
- * Lotes elaborados (openspec/changes/lotes-elaborados): an elaborated partida shows what it was made from; any
- * partida lists the lots elaborated from it; "Diluir" opens "Elaborar lote" with this partida as the dilución's.
+ * `/partidas/[id]` (openspec/specs/reanalisis-partida/spec.md, openspec/specs/historial-droga/spec.md,
+ * openspec/changes/lotes-elaborados): vencida DROGA partidas with saldo are blocked until the DT vigente acts;
+ * Historial link is shown only when the target page would open.
  */
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -89,7 +77,7 @@ export default async function PartidaDetallePage({ params, searchParams }: Parti
   const unidadesCosto = unidades
     .filter((u) => u.tipoMagnitud === magnitudBase && (u.vigente || u.id === partida.unidadBaseId))
     .map((u) => ({ id: u.id, simbolo: u.simbolo, factorABase: u.factorABase }));
-  // Saldo and cantidad inicial side by side: one unit for both (and for the part reserved by preparaciones, migration 0071).
+  // Saldo and cantidad inicial side by side: one unit for both (and for the part reserved by preparaciones).
   const [disponible, inicial, reservada] = formatCantidadesFila([partida.cantidadDisponible, partida.cantidadInicial, partida.cantidadReservada], unidad, catalogo);
   const puedeCorregirCosto = can(session, "stock.partida.costo.corregir");
   const puedeCorregirPotencia = can(session, "stock.partida.potencia.corregir");

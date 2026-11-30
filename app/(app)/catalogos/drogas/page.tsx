@@ -1,11 +1,4 @@
-/**
- * `/catalogos/drogas` (M06, FASE 4 point 4.2). Search + soloControladas +
- * bajoMinimo + vigente/baja filters, plain GET query params (same pattern
- * as app/(app)/admin/accesos/usuarios/page.tsx). Stock shown from
- * `fsj.v_stock_droga` (INV-S01: never a stored column).
- *
- * The search is an autocomplete (suggestions open the droga; its last row filters the list by the typed text).
- */
+/** `/catalogos/drogas`: stock is read from `fsj.v_stock_droga` (INV-S01). */
 import Link from "next/link";
 import { ChevronRight, FlaskConical, Plus, SearchX, X } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";

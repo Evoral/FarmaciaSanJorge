@@ -1,6 +1,5 @@
 /**
- * `GET /api/libro/export/pdf` (FASE 9, M12 point 9.1). Requires
- * `libro.exportar` (enforced by `exportarLibroDatos`'s own `defineQuery`).
+ * `GET /api/libro/export/pdf`: authorization (`libro.exportar`) is enforced by `exportarLibroDatos`.
  */
 import { NextResponse } from "next/server";
 import { exportarLibroPdf } from "@/modules/libro/application/exportar-libro";

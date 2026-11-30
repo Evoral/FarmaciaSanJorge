@@ -1,15 +1,6 @@
 /**
- * `/admin/accesos/roles/[id]` (DP-03): role detail + editor + delete.
- *
- *   - ADMINISTRADOR (locked): read-only "consulta y gestión (sin actos
- *     operativos)" view, listing exactly its effective permisos.
- *   - Without `roles.gestionar`, or for a role the actor holds: read-only
- *     editor with the reason shown.
- *   - Delete: only for deletable roles nobody holds; otherwise the reason
- *     (protected / "N usuarios tienen este rol") is shown instead.
- *
- * Every rule here is UX: editarRol/eliminarRol re-check them server-side,
- * and the DB triggers (INV-ROL-001..004) are the final backstop.
+ * `/admin/accesos/roles/[id]`: UI checks are UX only; `editarRol`/`eliminarRol` and DB triggers (`INV-ROL-001..004`)
+ * enforce the rules server-side.
  */
 import { notFound } from "next/navigation";
 import { Info, Lock } from "lucide-react";

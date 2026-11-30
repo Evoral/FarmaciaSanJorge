@@ -1,12 +1,6 @@
 /**
- * `/admin/accesos/roles` (M03, FASE 3 point 3.8; DP-03 RESUELTA 2026-10-01):
- * the session tenant's roles with their description, how many usuarios
- * hold each (split into personal accounts and cuentas de sector, since a role
- * is not of either kind by itself -- openspec/specs/cuentas-de-sector/spec.md),
- * and their protection. Reading needs `roles.ver` (layout +
- * query); the "Nuevo rol" button shows only with `roles.gestionar` -- UX
- * only, every write command authorizes `roles.gestionar` itself. The
- * "Usuarios y accesos" tabs sit under the header.
+ * `/admin/accesos/roles` (openspec/specs/cuentas-de-sector/spec.md): roles split counts between personal accounts and
+ * cuentas de sector because a role is not of either kind by itself.
  */
 import Link from "next/link";
 import { ChevronRight, Lock, Plus, ShieldCheck, User, Users } from "lucide-react";
@@ -29,7 +23,6 @@ const PROTECCION_BADGE: Record<ProteccionRol, { label: string; title: string } |
 
 const numberFormat = new Intl.NumberFormat("es-AR");
 
-/** Which kind of account holds the role: personal (a person's own login) and/or de sector (a shared session per work area). */
 function TipoDeCuenta({ rol }: { rol: RolConPermisos }) {
   const personales = rol.cantidadUsuarios - rol.cantidadUsuariosDeSector;
   const deSector = rol.cantidadUsuariosDeSector;

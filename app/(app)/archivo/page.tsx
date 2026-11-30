@@ -1,4 +1,3 @@
-/** `/archivo` (FASE 12, M15 points 12.1/12.2). Listado paginado con filtros por estado/período + badge de plazo cumplido. */
 import Link from "next/link";
 import { Archive, ChevronRight, Info, PackagePlus, SearchX, X } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";

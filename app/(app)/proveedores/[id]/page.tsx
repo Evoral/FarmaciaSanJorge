@@ -1,8 +1,3 @@
-/**
- * `/proveedores/[id]` (M06, FASE 4 point 4.3): edit + baja/reactivar. Layout: the data form in the main column; the
- * estado and its baja/reactivar action in the aside (same shape as /catalogos/medicos/[id]). The Datos/Trayectoria
- * tabs sit under the header (`ProveedorTabs`).
- */
 import { notFound } from "next/navigation";
 import { uuid } from "@/shared/validation";
 import { requireSession } from "@/shared/auth/session";

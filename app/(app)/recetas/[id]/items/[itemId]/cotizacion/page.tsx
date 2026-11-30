@@ -1,11 +1,5 @@
 /**
- * `/recetas/[id]/items/[itemId]/cotizacion` (M10, FASE 7 point 7.4).
- * Calculate/view an ítem's cotización + history. Same permission-gate
- * discipline as the sibling `ficha-tecnica` page: the `/recetas/**` layout
- * only requires `recetas.crear`, so this page adds its OWN gate on top.
- *
- * Layout: the vigente cotización (precio final first) and the history in
- * the main column; the ítem and the "calcular" action in the aside.
+ * `/recetas/[id]/items/[itemId]/cotizacion`: adds its own permiso gate on top of `/recetas/**` (`recetas.crear`).
  */
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -140,7 +134,7 @@ export default async function CotizacionPage({ params }: CotizacionPageProps) {
                             </span>
                           ) : null}
                         </td>
-                        {/* R7a: the base the price was calculated on (with IVA from migration 0107 on, net before). */}
+                        {/* R7a: the base the price was calculated on (with IVA on newer records, net before). */}
                         <td className="hidden whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums @xl:table-cell">${formatearMonto(c.costoInsumosConIva ?? c.costoInsumos)}</td>
                         <td className="hidden whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums @xl:table-cell">{formatNumero(c.margenAplicado, 2)}%</td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono font-medium text-zinc-900 tabular-nums">${formatearMonto(c.precioFinal)}</td>

@@ -1,9 +1,7 @@
 /**
- * `POST /api/recetas/cotizacion/pdf` (openspec/specs/presupuesto-receta, "Ticket de cotización"): the 80 mm ticket
- * with the price of the receta being loaded, for a client who only asks for it. A POST, not a GET: the draft and the
- * paciente's name travel in the body, never in the URL. The "Precio" box submits it to a new tab, which shows the PDF
- * to print. Authorization and the price live in `imprimirCotizacionPdf` (a `defineQuery`, `cotizaciones.calcular`);
- * nothing is saved.
+ * `POST /api/recetas/cotizacion/pdf` (openspec/specs/presupuesto-receta/spec.md): POST (not GET) so the draft and
+ * paciente's name travel in the body, never in the URL. Authorization (`cotizaciones.calcular`) is enforced by
+ * `imprimirCotizacionPdf`; nothing is saved.
  */
 import { NextResponse } from "next/server";
 import { imprimirCotizacionPdf, type ImprimirCotizacionWireInput } from "@/modules/recetas/application/imprimir-cotizacion-pdf";
@@ -47,7 +45,6 @@ export async function POST(request: Request): Promise<Response> {
   let pdf: Buffer;
   try {
     pdf = await imprimirCotizacionPdf({
-      // Validated by the use case (zod), like every Server Action input.
       items: items as ImprimirCotizacionWireInput["items"],
       paciente: texto(formData, "paciente"),
       medico: texto(formData, "medico"),

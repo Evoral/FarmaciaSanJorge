@@ -1,8 +1,6 @@
 /**
- * `GET /api/preparaciones/etiquetas/pdf?e=<preparacionId>.<tamanoId>.<columna>.<fila>&e=...`: the toma workspace's
- * single "Imprimir" -- every etiqueta of the receta in ONE PDF, sharing the sheet while they do not overlap
- * (openspec/specs/hoja-etiquetas/spec.md R14). Opaque uuids only, no patient data in the URL; same error-status mapping as
- * `../../[id]/etiqueta/pdf/route.ts`. A malformed `e` is a 400.
+ * `GET /api/preparaciones/etiquetas/pdf?e=<preparacionId>.<tamanoId>.<columna>.<fila>&e=...`
+ * (openspec/specs/hoja-etiquetas/spec.md R14): opaque uuids only, never patient data in the URL.
  */
 import { NextResponse } from "next/server";
 import { imprimirEtiquetasPdf, SIN_ETIQUETAS_MESSAGE } from "@/modules/preparaciones/application/imprimir-etiqueta-pdf";

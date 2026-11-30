@@ -1,11 +1,6 @@
 /**
- * `/partidas/existencia-inicial` (openspec/changes/planilla-existencia-inicial R5).
- * Tab next to `/partidas`: displays the relevamiento inicial panel, the planilla,
- * what already passed, Faltan cargar, and close controls (for the DT).
- * When relevamiento is closed, shows what was loaded read-only (who closed it and when,
- * or when the plazo ended).
- * Redirects to `/partidas` if the relevamiento is not abierto AND the tenant has no
- * partida de existencia inicial.
+ * `/partidas/existencia-inicial` (openspec/changes/planilla-existencia-inicial R5):
+ * redirects to `/partidas` when relevamiento is closed and the tenant has no existencia inicial partidas.
  */
 import { redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";

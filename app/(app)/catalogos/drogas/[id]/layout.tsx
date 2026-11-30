@@ -1,9 +1,6 @@
 /**
- * Layout for `/catalogos/drogas/[id]/**`: only the uuid guard (a malformed id is a 404 here, before the Datos
- * use case would throw a ValidationError). Each page renders its own header (breadcrumbs back to the list) and the
- * droga's "Datos | Historial" tabs (`DrogaTabs`, ../droga-tabs.tsx), so the tabs sit under the droga's name. The access
- * guard (`drogas.editar`) is the parent `catalogos/drogas/layout.tsx`. Layouts and pages render independently, so the
- * Historial page repeats the uuid check itself.
+ * Layout for `/catalogos/drogas/[id]/**`: validates UUID so malformed ids 404 before the use case.
+ * Layouts and pages render independently, so the Historial page repeats this check.
  */
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";

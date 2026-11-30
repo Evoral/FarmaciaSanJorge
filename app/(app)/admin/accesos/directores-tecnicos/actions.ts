@@ -1,6 +1,5 @@
 "use server";
 
-/** Server Action for `/admin/accesos/directores-tecnicos` (M04, FASE 3 point 3.9): the cese form on the list page. */
 import { cesarDesignacion } from "@/modules/directores-tecnicos/application/cesar-designacion";
 import { StepUpRequiredError } from "@/shared/errors";
 import { actionError } from "@/shared/ui/action-error";

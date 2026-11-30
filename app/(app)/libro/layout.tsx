@@ -1,4 +1,3 @@
-/** Layout guard for `/libro/**` (FASE 9, M12). */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";

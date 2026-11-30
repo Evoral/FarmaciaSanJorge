@@ -1,4 +1,4 @@
-/** Layout guard for `/recetas/**` (FASE 6, M09). `recetas.crear` is the broadest recetas.* permiso (ATP/FAR/DT) -- same reasoning as modules/recetas/application/get-receta.ts's doc comment. */
+/** Layout guard for `/recetas/**`: `recetas.crear` is the broadest recetas permiso. */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";

@@ -1,10 +1,3 @@
-/**
- * `/archivo/[id]` (FASE 12 points 12.1/12.3). Detalle del lote (recetas, timeline de estado) + acciones de destrucción.
- *
- * Layout: the lote's recetas in the main column; its data, the lifecycle timeline (en archivo -> plazo cumplido ->
- * destrucción solicitada -> autorizada -> destruido) and the one destrucción step the current estado allows in the
- * aside.
- */
 import { notFound } from "next/navigation";
 import { Archive, CircleCheck, Info } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";

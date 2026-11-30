@@ -1,16 +1,4 @@
-/**
- * `/stock/ajustes/nuevo?partidaId=...` (M07, FASE 5 point 5.4).
- * Without `partidaId` (the "Registrar ajuste" button on `/stock/ajustes`) it
- * first lets the user pick the partida: search a droga (`q`), pick it
- * (`drogaId`), then pick one of its partidas with balance. Once saved, the
- * form goes back to the list the flow started from with `?registrado=1`
- * (modules/stock/ui/ajuste-form.tsx): `?volverA=` (allowlisted by
- * `retornoAjuste`, today only `/stock/ajustes`, the default) is carried by
- * every step, link and breadcrumb.
- *
- * The three steps are shown as a stepper. Step 1 is a droga autocomplete
- * (picking goes straight to step 2); the list below browses the matches.
- */
+/** `/stock/ajustes/nuevo?partidaId=...`: `?volverA=` is allowlisted by `retornoAjuste`. */
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { ChevronRight, PackageSearch, SearchX } from "lucide-react";
@@ -99,7 +87,7 @@ export default async function NuevoAjustePage({ searchParams }: NuevoAjustePageP
   const saldo = equivalenciasPracticas(partida.cantidadDisponible, unidadBase, catalogo);
   const practicas = unidadesPracticas(unidadBase, catalogo);
   const unidades = practicas.length > 0 ? practicas.map((unidad) => ({ id: unidad.id, simbolo: unidad.simbolo })) : [unidadBase];
-  // Reserved by preparaciones (migration 0071): an ajuste can only consume the free part (registrar-ajuste.ts enforces it).
+  // Reserved by preparaciones: an ajuste can only consume the free part (registrar-ajuste.ts enforces it).
   const reservada = dec(partida.cantidadReservada);
   const reserva = reservada.isZero()
     ? null

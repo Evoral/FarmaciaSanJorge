@@ -1,8 +1,4 @@
-/**
- * `/catalogos/medicos` (M06, FASE 4 point 4.4). Search + vigente/baja filter, plain GET query params (médicos are NOT
- * health data -- no DP-24 URL restriction). The search is an autocomplete (suggestions open the médico; its last row
- * filters the list by the typed text).
- */
+/** `/catalogos/medicos`: plain GET query params (médicos are not health data). */
 import Link from "next/link";
 import { ChevronRight, Plus, SearchX, Stethoscope, X } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";

@@ -1,8 +1,4 @@
-/**
- * `/proveedores` (M06, FASE 4 point 4.3). Search + vigente/baja filter, plain GET query params (proveedores are NOT
- * health data -- no DP-24 URL restriction). The search is an autocomplete (suggestions open the proveedor; its last row
- * filters the list by the typed text).
- */
+/** `/proveedores`: plain GET query params (proveedores are not health data). */
 import Link from "next/link";
 import { ChevronRight, History, Plus, SearchX, Truck, X } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";

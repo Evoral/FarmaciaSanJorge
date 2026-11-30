@@ -1,8 +1,6 @@
 /**
- * `GET /api/preparaciones/fichas/[id]/pdf`: the ficha técnica printed from the toma workspace, with the grams to weigh
- * from each lot of the preparación (modules/preparaciones/application/imprimir-ficha-de-toma.ts). Same discipline as
- * `app/api/fichas-tecnicas/[id]/pdf/route.ts`: the URL carries only the ficha's opaque id, and the use case
- * (`fichas.imprimir`) authorizes before any data is read.
+ * `GET /api/preparaciones/fichas/[id]/pdf`: `[id]` is an opaque uuid (no patient data in URL);
+ * authorization (`fichas.imprimir`) is enforced by `imprimirFichaDeToma`.
  */
 import { NextResponse } from "next/server";
 import { imprimirFichaDeTomaPdf } from "@/modules/preparaciones/application/imprimir-ficha-de-toma";
@@ -45,9 +43,7 @@ export async function GET(_request: Request, { params }: RouteParams): Promise<R
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
-      // "inline" (not "attachment"): the bench opens it to read/print, not
-      // to save a file to disk. Filename carries no patient data either --
-      // only the ficha id + version, same discipline as the URL itself.
+      // "inline" so the bench opens it to read/print; filename carries only id + version, never patient data.
       "Content-Disposition": `inline; filename="ficha-tecnica-${fichaId}-v${version}.pdf"`,
       "Content-Length": String(pdf.byteLength),
       "Cache-Control": "private, no-store",

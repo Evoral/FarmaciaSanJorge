@@ -1,13 +1,4 @@
-/**
- * `/admin/configuracion/etiquetas`: the sheet the etiquetas are printed on (size +
- * margin, edited in an inline panel `?hoja=1`) and the label sizes (name + width x
- * height in mm) the farmacia prints on it, with how many of each fit per sheet
- * (openspec/specs/hoja-etiquetas/spec.md). The administrator keeps both; when printing, the
- * user picks one of the ACTIVE sizes that fit, and a cell on the sheet, in the print
- * dialog (Preparaciones). Also whether the toma's "Incluir excipientes en la etiqueta" switch starts on
- * (migration 0117). A new size is created in an inline panel (`?nueva=1`);
- * each row opens its detail for edit / baja / reactivar.
- */
+/** `/admin/configuracion/etiquetas` (openspec/specs/hoja-etiquetas/spec.md). */
 import Link from "next/link";
 import { ChevronRight, Pencil, Plus, Ruler, X } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";

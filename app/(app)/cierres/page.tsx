@@ -1,19 +1,6 @@
 /**
- * `/cierres` (FASE 10, M13a point 10.1). Jornadas pendientes de firma
- * (oldest first, only the oldest can be signed -- chronological order,
- * INV-C19 is the real backstop) plus, for that oldest jornada, the paginated
- * recetario asientos registered on it: what the DT reviews before signing.
- * The signed history lives in its own tab (`./historial/page.tsx`).
- *
- * Layout: the pending jornadas and the asientos to review in the main
- * column, the firma form beside them.
- *
- * The "Pendientes de firma" tab and index route of the sidebar's "Gestión
- * DT" section (`../nav-sections.ts#gestionDtSections`). Its own guard
- * lives here, not in a nested layout (that would also cover the sibling
- * tabs). Every tab of the section requires `cierres.ver`, so without it
- * the session goes back to `/` (a `cierres.reporte`-only session gets here
- * through `./layout.tsx` for `/cierres/reporte`).
+ * `/cierres`: pending jornadas (chronological order, INV-C19). Guard lives in the page rather than a nested layout
+ * so sibling tabs (`/cierres/historial`, `/cierres/vencimientos`) are not covered by it.
  */
 import Link from "next/link";
 import { redirect } from "next/navigation";

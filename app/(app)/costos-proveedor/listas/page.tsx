@@ -1,13 +1,4 @@
-/**
- * `/costos-proveedor/listas` -- "Listas importadas" (openspec/specs/costos-proveedor/spec.md, "Interface" 3): every
- * supplier price list imported, newest first, with its proveedor, the date of the list, the file, how many rows
- * were read and how many became a new price, and who registered it and when. Lists are append-only: nothing is
- * edited or deleted here.
- *
- * `searchParams` is untrusted and ONLY ever reads `proveedor` (an opaque uuid, parsed with `uuid.safeParse`),
- * `desde` / `hasta` (the fecha de la lista, `fechaIso`, R39) and `page` (a plain integer). Access is the layout's `stock.valorizado.ver` guard (R35); the "Importar lista" tab
- * is shown with `costos.proveedor.gestionar`.
- */
+/** `/costos-proveedor/listas` (openspec/specs/costos-proveedor/spec.md R35, R39). */
 import Link from "next/link";
 import { FileSpreadsheet, SearchX } from "lucide-react";
 import { listarListasPrecio, PAGE_SIZE_LISTAS_PRECIO } from "@/modules/costos-proveedor/application/listar-listas-precio";

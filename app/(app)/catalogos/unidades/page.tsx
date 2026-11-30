@@ -1,10 +1,4 @@
-/**
- * `/catalogos/unidades` (M05, FASE 4 point 4.1). GLOBAL catalog (DP-39): the
- * list is the same for every tenant. Search + tipoMagnitud + vigente/baja
- * filters, plain GET query params (same bookmarkable/no-JS pattern as
- * app/(app)/admin/accesos/usuarios/page.tsx). The search is an autocomplete
- * (suggestions open the unidad; its last row filters the list by the typed text).
- */
+/** `/catalogos/unidades`: global catalog shared across all tenants. */
 import Link from "next/link";
 import { ChevronRight, Globe, Plus, Ruler, SearchX, X } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";

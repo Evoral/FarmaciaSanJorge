@@ -1,4 +1,4 @@
-/** Layout guard for `/cierres/vencimientos` ("Gestión DT › Vencimientos"): `stock.ver`, the permiso of the stock alert queries behind it, plus `cierres.ver` like the whole section -- exactly its tab's visibility in `../../nav-sections.ts#gestionDtSections`. */
+/** Layout guard for `/cierres/vencimientos`: requires `cierres.ver` and `stock.ver` to match `gestionDtSections`. */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";

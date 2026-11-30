@@ -1,8 +1,4 @@
-/**
- * `/catalogos/repartidores` (openspec/specs/envios-repartidores/spec.md). Search + activo/inactivo filter, plain GET query
- * params (repartidores are not health data -- no DP-24 URL restriction). The search is an autocomplete (suggestions
- * open the repartidor; its last row filters the list by the typed text).
- */
+/** `/catalogos/repartidores` (openspec/specs/envios-repartidores/spec.md): plain GET query params (repartidores are not health data). */
 import Link from "next/link";
 import { Bike, ChevronRight, Plus, SearchX, X } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";

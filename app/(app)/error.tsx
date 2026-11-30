@@ -4,21 +4,12 @@ import { useEffect } from "react";
 import { verificarSesionAction } from "./sesion-actions";
 
 /**
- * Error boundary for every authenticated route: an unexpected error while
- * rendering a page must never show Next's default English screen. The
- * message is fixed Spanish (in production `error.message` from a Server
- * Component is already a generic placeholder, and must not be shown
- * anyway); `digest` correlates with the server log line.
- *
- * The usual cause on a client navigation is an expired session: the shared layout (which redirects to /login) does not
- * re-render on a soft navigation, so the page's own `requireSession()` throws here. The message is redacted in
- * production, so ask the server; with no session, go straight to /login.
+ * Error boundary for authenticated routes: shows fixed Spanish copy (never raw errors; `digest` correlates with
+ * server logs). On client navigation an expired session throws in the page's `requireSession()` because the shared
+ * layout does not re-render, so we check the server and redirect to `/login` when gone.
  */
 
-/**
- * A hard load on purpose: it re-runs app/(app)/layout.tsx, which sends a session with a pending step to its page.
- * A soft navigation (`router.push`) would hit the same server-component error again.
- */
+/** Hard load so `app/(app)/layout.tsx` re-runs; `router.push` would hit the same server-component error. */
 function irAlInicio() {
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign("/");

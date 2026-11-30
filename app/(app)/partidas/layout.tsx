@@ -1,4 +1,3 @@
-/** Layout guard for `/partidas/**` (M07, FASE 5): same `stock.ver` permiso as `/stock/**`. */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";

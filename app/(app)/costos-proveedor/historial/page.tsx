@@ -1,13 +1,6 @@
 /**
- * `/costos-proveedor/historial?droga=&proveedor=` -- every version of the costo de proveedor of
- * one (droga, proveedor) pair, newest first (openspec/specs/costos-proveedor/spec.md, "Interface" 4):
- * precio informado, costo por unidad base, fecha del precio, origen (lista or manual), motivo,
- * who loaded it, its vigencia and its state (Vigente / Reemplazado / Dado de baja, with the
- * baja's motivo). Nothing here is ever edited: a change is a new version (R2).
- *
- * `searchParams` is untrusted and ONLY ever reads `droga` and `proveedor`: opaque uuids, anything
- * else (or a pair that is not the tenant's) is a 404. Access is the layout's
- * `stock.valorizado.ver` guard; the "Editar" shortcut needs `costos.proveedor.gestionar`.
+ * `/costos-proveedor/historial?droga=&proveedor=` (openspec/specs/costos-proveedor/spec.md):
+ * append-only version history; `searchParams` only reads opaque UUIDs.
  */
 import Link from "next/link";
 import { notFound } from "next/navigation";

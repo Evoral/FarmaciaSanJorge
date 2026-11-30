@@ -1,10 +1,6 @@
 /**
- * Layout for the steps a session must complete before using the app
- * (`/cambiar-password`, `/configurar-pin` -- openspec/specs/contrasena-temporal/spec.md).
- * No sidebar: until the steps are done the app is not reachable anyway
- * (`app/(app)/layout.tsx` sends the session here). It opts out of the pending-steps
- * gate in `requireSession` because it is the page that resolves them; the pages
- * redirect away when there is nothing (or something else) pending.
+ * Layout for `/cambiar-password` and `/configurar-pin` (openspec/specs/contrasena-temporal/spec.md).
+ * Opts out of `requireSession`'s pending-steps gate because these pages resolve them.
  */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";

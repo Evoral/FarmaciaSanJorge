@@ -1,18 +1,6 @@
 "use client";
 
-/**
- * Client forms of `/cuenta` (M02, FASE 2 point 2.4 -- change your own password;
- * PIN section added by the PIN re-auth feature, user decision 2026-09-23).
- *
- * Both forms submit through `shared/ui/use-form-submit.ts` (bypasses React 19's
- * automatic form reset), so a rejected submit keeps everything the user typed --
- * password/PIN fields included, consistent with the existing "cleared only on
- * success" design below; each form is cleared explicitly on success only.
- *
- * Layout: two panels (contraseña | PIN) side by side on wide screens. The PIN
- * panel is hidden for cuentas de sector (they have no PIN); the PIN cannot be
- * deleted (it is mandatory for every other usuario).
- */
+/** Client forms of `/cuenta`: cleared explicitly only on success; PIN panel hidden for cuentas de sector. */
 import { useActionState, useEffect, useRef, useState, type RefObject } from "react";
 import { CircleAlert, CircleCheck, KeyRound, ShieldCheck } from "lucide-react";
 import { cambiarPasswordAction, configurarPinAction, type CambiarPasswordFormState, type PinFormState } from "./actions";

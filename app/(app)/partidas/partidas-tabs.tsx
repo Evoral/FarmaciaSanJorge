@@ -1,11 +1,6 @@
 /**
- * "Partidas | Existencia inicial" tabs of the partidas list pages (`/partidas`
- * and `/partidas/existencia-inicial`, openspec/changes/planilla-existencia-inicial).
- * Rendered by each list page on purpose, NOT by `partidas/layout.tsx`: that
- * layout also wraps `/partidas/ingresar` and `/partidas/[id]`, which do not
- * show the tabs. "Partidas" is an exact match because its href is a prefix of
- * the Existencia inicial one. The second link is hidden when the relevamiento is
- * closed and the tenant has no existencia inicial partidas (R5).
+ * "Partidas | Existencia inicial" tabs rendered by list pages (not `partidas/layout.tsx`, which wraps detail/ingresar
+ * pages). "Partidas" uses exact match because its href prefixes Existencia inicial.
  */
 import { SectionTabs } from "../section-tabs";
 

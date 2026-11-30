@@ -1,20 +1,5 @@
 /**
- * `/auditoria` (M03, FASE 3 point 3.11). READ-ONLY, tenant-scoped audit log
- * viewer over `fsj.registro_auditoria`. Server component: filters are
- * plain GET query params, applied as they change by `FilterForm`
- * (shared/ui/filter-form.tsx; still a native `<form method="get">`
- * without JS) -- same convention as `/admin/accesos/usuarios`
- * (app/(app)/admin/accesos/usuarios/page.tsx). A filter change drops
- * `cursor` (back to the first page). Pagination is CURSOR-based
- * ("cargar más" driven by `nextCursor`), never numbered/offset pages --
- * the audit log grows forever and is never purged, so `OFFSET n` degrades
- * badly at scale (see
- * modules/auditoria/infrastructure/auditoria-repository.ts's doc comment).
- * A `<Link href="?cursor=...">` re-render is enough to advance a page,
- * exactly as Next.js RSC search params intend. The usuario filter is an
- * autocomplete over the same preloaded usuarios list (`FiltroOpciones`, which
- * writes the same `usuarioId` param and drops `cursor`); the rarely used
- * filters live behind "Más filtros".
+ * `/auditoria`: uses cursor pagination (`nextCursor`) instead of `OFFSET` because the audit log grows forever.
  */
 import Link from "next/link";
 import { ChevronDown, CircleAlert, ScrollText, SearchX, X } from "lucide-react";

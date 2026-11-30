@@ -1,8 +1,4 @@
-/**
- * `/clientes/[id]` (M06, FASE 4 point 4.5): edit + baja/reactivar. HEALTH-ADJACENT DATA (DP-24) -- `[id]` in the path
- * is an opaque UUID, not a patient-identifying value. Layout: the data form in the main column; the estado and its
- * baja/reactivar action in the aside (same shape as /catalogos/medicos/[id]).
- */
+/** `/clientes/[id]`: `[id]` is an opaque UUID (Ley 25.326), never patient-identifying data. */
 import { notFound } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";
 import { can } from "@/shared/auth/authorize";

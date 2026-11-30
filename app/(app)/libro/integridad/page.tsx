@@ -1,4 +1,3 @@
-/** `/libro/integridad` (FASE 9, M12 point 9.3). Verificación de la cadena de hash del libro recetario y de cada libro contralor. */
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";
 import { can } from "@/shared/auth/authorize";

@@ -1,4 +1,3 @@
-/** `/catalogos/repartidores/[id]`: edit + activar/desactivar. The data form in the main column; the estado and its action in the aside. */
 import { notFound } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";
 import { can } from "@/shared/auth/authorize";

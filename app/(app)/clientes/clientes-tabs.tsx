@@ -1,10 +1,6 @@
 /**
- * "Todos | Seguimiento" tabs of the paciente LIST pages (`/clientes` and
- * `/clientes/seguimiento`). Rendered by each list page on purpose, NOT by
- * `pacientes/layout.tsx`: that layout also wraps `/clientes/[id]/**`, which has
- * its own "Datos | Historial" tabs. "Todos" is an exact match because its
- * href is a prefix of the Seguimiento one. The hrefs carry nothing identifying
- * (DP-24).
+ * "Todos | Seguimiento" tabs rendered by list pages (not `clientes/layout.tsx`, which wraps `/clientes/[id]/**`).
+ * "Todos" uses exact match because its href prefixes Seguimiento.
  */
 import { SectionTabs } from "../section-tabs";
 
@@ -20,11 +16,7 @@ export function ClientesTabs() {
   );
 }
 
-/**
- * "Datos | Historial" tabs of ONE paciente (`/clientes/[id]/**`). Rendered by each page right under its header
- * (the header needs the paciente's data, which the layout does not load). "Datos" is an exact match because its href
- * is a prefix of the Historial one. `id` is an opaque uuid (DP-24).
- */
+/** "Datos | Historial" tabs for `/clientes/[id]/**`: "Datos" uses exact match because its href prefixes Historial. */
 export function ClienteTabs({ id }: { id: string }) {
   return (
     <SectionTabs

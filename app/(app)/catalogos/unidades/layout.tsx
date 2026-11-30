@@ -1,10 +1,6 @@
 /**
- * Layout guard for `/catalogos/unidades/**` (FASE 4 point 4.1). Same pattern as
- * app/(app)/admin/configuracion/parametros/layout.tsx: gated on the module's own "can I
- * even manage this" permiso -- there is no dedicated `unidades.ver`
- * (plan §7's matrix), so `unidades.editar` doubles as "may enter the
- * section" (same reuse `modules/unidades/application/list-unidades.ts`
- * already documents).
+ * Layout guard for `/catalogos/unidades/**`: `unidades.editar` doubles as section access because there is no
+ * dedicated `unidades.ver`.
  */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";

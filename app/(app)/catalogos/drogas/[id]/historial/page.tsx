@@ -1,15 +1,6 @@
 /**
- * `/catalogos/drogas/[id]/historial` (openspec/specs/historial-droga/spec.md): read-only
- * view of every receta that CONSUMED the droga and from which partida(s), as a
- * `table.data-table` whose rows expand to the detail (`FilaDesplegable`).
- * `[id]` is an opaque UUID and `searchParams` ONLY ever reads `page` (a plain
- * integer) and `partida` (repeatable uuid filter, parsed by `parsearPartidaIds`
- * and re-checked against the droga's own partidas by the repository). Base
- * access is the parent layout's `drogas.editar` guard; the receta data needs
- * `recetas.crear` (`puedeVerHistorialDroga`): without it this page redirects to
- * the Datos tab BEFORE calling the use case, so no ACCESO_DENEGADO row is
- * written for a link the UI never showed. Paciente names and the partida links
- * are decided by the use case from the session's other permisos.
+ * `/catalogos/drogas/[id]/historial` (openspec/specs/historial-droga/spec.md): `[id]` is an opaque UUID;
+ * redirects to Datos before calling the use case when lacking `recetas.crear` so no ACCESO_DENEGADO audit row is written.
  */
 import { notFound, redirect } from "next/navigation";
 import { PackageSearch, SearchX } from "lucide-react";

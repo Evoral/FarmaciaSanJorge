@@ -1,13 +1,5 @@
 /**
- * Layout guard for `/admin/accesos/**` ("Usuarios y accesos" in
- * the sidebar's "Administración" group): Usuarios (`usuarios.listar`),
- * Roles (`roles.ver`) and Directores técnicos (`dt.designar`). Admits a
- * session that can reach AT LEAST ONE of them; each section keeps its own
- * nested guard where it needs a narrower one (see
- * `./directores-tecnicos/layout.tsx`). The tab list comes from
- * `../../nav-sections.ts`, which uses exactly the permiso each section's
- * own guard checks, so a tab is never shown for a section the session
- * cannot actually reach.
+ * Layout guard for `/admin/accesos/**`: admits a session that can reach at least one tab from `accesosSections`.
  */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
@@ -22,6 +14,5 @@ export default async function AccesosLayout({ children }: { children: ReactNode 
     redirect("/");
   }
 
-  // Each section's main page renders the tab nav under its own header (detail pages use breadcrumbs instead).
   return <>{children}</>;
 }

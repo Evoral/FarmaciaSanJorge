@@ -1,15 +1,6 @@
 /**
  * `/proveedores/[id]/historial` (openspec/specs/trayectoria-proveedor/spec.md):
- * read-only view of everything a proveedor supplied, partida by partida, as a
- * `table.data-table` whose rows expand to the detail (`FilaDesplegable`).
- * `[id]` is an opaque UUID and `searchParams` ONLY ever reads `page` (a plain
- * integer) and `droga` (repeatable uuid filter, parsed by `parsearDrogaIds`
- * and re-checked against the proveedor's own drogas by the repository).
- * Access is the parent layout's
- * `proveedores.gestionar` guard; the optional blocks and links are decided by
- * the use case from the session's other permisos. No receta / paciente data.
- * The proveedor's "Datos | Historial" tabs sit right under the header
- * (`ProveedorTabs`); the droga filter is an autocomplete in the table toolbar.
+ * `[id]` is an opaque UUID and `searchParams` only reads `page` and `droga` UUIDs.
  */
 import { notFound } from "next/navigation";
 import { PackageSearch, SearchX } from "lucide-react";

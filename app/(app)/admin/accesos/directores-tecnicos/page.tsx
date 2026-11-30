@@ -1,12 +1,3 @@
-/**
- * `/admin/accesos/directores-tecnicos` (M04, FASE 3 point 3.9). Server component:
- * "DT vigente hoy" banner, then the list of designations (current +
- * historical, filterable), each vigente row offering an inline cese form.
- * Filter/pagination are plain GET query params (`FilterForm`: a native
- * `<form method="get">` that auto-applies), same density/accessibility priorities as
- * `/admin/accesos/usuarios` (see that page's module doc comment). The
- * "Usuarios y accesos" tabs sit under the header.
- */
 import Link from "next/link";
 import { BadgeCheck, CircleAlert, Plus, UserCog } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";

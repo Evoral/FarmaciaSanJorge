@@ -1,17 +1,6 @@
 /**
- * Layout guard for `/cierres/**` -- the sidebar's "Gestión DT"
- * section (firmas diarias, vencimientos, ajustes de stock). Same pattern as
- * `../catalogos/layout.tsx`: lets through anyone who can reach AT LEAST ONE
- * tab (`../nav-sections.ts#gestionDtSections`, exactly the permisos each
- * tab's own guard checks -- every tab requires `cierres.ver`); each tab keeps
- * its own guard. Also lets through
- * `cierres.reporte` alone, so `/cierres/reporte` keeps working for a role
- * that holds only that permiso (its page guards it).
- *
- * Unlike catalogos, it adds no `page` wrapper: `/cierres/[id]` and
- * `/cierres/reporte` keep their own page layout, so each page renders its
- * own. The real, per-action boundary is still each use case's
- * `authorize(permiso)`.
+ * Layout guard for `/cierres/**`: admits anyone reaching a tab in `gestionDtSections` or holding `cierres.reporte`
+ * (for `/cierres/reporte`). UX only — real authorization lives in each use case.
  */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";

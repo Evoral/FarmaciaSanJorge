@@ -1,11 +1,8 @@
 "use client";
 
 /**
- * Main navigation for every authenticated route (FASE 3 point 3.11: "an
- * Auditoría link in the main header, shown only when can() allows it,
- * mark the current section with aria-current"). Same "small client island
- * for usePathname() only, visibility computed server-side" pattern as
- * `app/(app)/section-tabs.tsx` -- see that file's doc comment.
+ * Main navigation for every authenticated route: a small client island for usePathname() only (marks the
+ * current section with aria-current); link visibility is computed server-side, as in `./section-tabs.tsx`.
  *
  * Visual identity 1a: fixed sidebar grouped by workflow (operación,
  * registro legal, gestión, administración). Below `lg` it collapses into a
@@ -52,59 +49,27 @@ import {
 } from "lucide-react";
 
 export interface SidebarNavProps {
-  /** Display name of the signed-in usuario. */
   usuario: string;
-  /** The tenant's name, shown under its logo (`null` hides the line). */
   farmacia: string | null;
-  /** The tenant's own logo (openspec/specs/logo-farmacia/spec.md), or `null` for the generic `public/logo.png`. */
+  /** Openspec: openspec/specs/logo-farmacia/spec.md. */
   logoSrc: string | null;
-  /** Server action that ends the session. */
   logoutAction: () => Promise<void>;
-  /** Jornadas pending signature (0 hides the badge on "Gestión DT"). */
   cierresPendientes: number;
   puedeAuditoria: boolean;
-  /** FASE 13 point 13.1/13.4 (user decision 5): `true` when the session holds ANY report permiso (`reportes.ver`, `stock.valorizado.ver`, `stock.ver`, `cierres.reporte`, `reportes.auditoria`) -- shows a "Reportes" link to the `/reportes` hub, which itself re-checks each entry's own permiso. */
   puedeReportes: boolean;
-  /**
-   * FASE 4 points 4.2-4.5: the FIRST `/catalogos/**` section this session
-   * can actually reach, or `null` if none. Deliberately NOT a plain
-   * boolean (as it was through point 4.3, always linking to
-   * `/catalogos/drogas`) -- FASE 4 point 4.4 (médicos) and 4.5 (pacientes)
-   * introduced ATENCION_PUBLICO as a role that can reach `/catalogos` but
-   * has NEITHER `drogas.editar` NOR `proveedores.gestionar`. A hardcoded
-   * `/catalogos/drogas` link would have sent that role straight into
-   * `app/(app)/catalogos/drogas/layout.tsx`'s own permiso guard, which
-   * redirects to `/` -- i.e. the link would have been silently broken for
-   * that role. The caller (`app/(app)/layout.tsx`) computes this from
-   * `app/(app)/nav-sections.ts#catalogosSections`, the same list (and
-   * priority order) that drives the `/catalogos` tab nav and guards.
-   */
   catalogosHref: string | null;
-  /** M06, FASE 4 point 4.5: `pacientes.gestionar` -- `true` shows "Gestión › Pacientes" to `/clientes` (its own section, formerly a `/catalogos` tab). Same permiso `app/(app)/pacientes/layout.tsx`'s guard requires. */
   puedePacientes: boolean;
-  /** M06, FASE 4 point 4.3: `proveedores.gestionar` -- `true` shows "Gestión › Proveedores" to `/proveedores` (its own section, formerly a `/catalogos` tab). Same permiso `app/(app)/proveedores/layout.tsx`'s guard requires. */
   puedeProveedores: boolean;
-  /** `stock.valorizado.ver` (ADM/DT/FAR) -- `true` shows "Gestión › Costos de proveedores" to `/costos-proveedor`, right below Proveedores. Same permiso `app/(app)/costos-proveedor/layout.tsx` guard requires; editing needs `costos.proveedor.gestionar`, checked by its own pages. */
   puedeCostosProveedor: boolean;
-  /** "Administración › Usuarios y accesos": the FIRST `/admin/accesos/**` section (usuarios, roles, directores técnicos) this session can reach, or `null` to hide the entry. Same reasoning as `catalogosHref`, from `nav-sections.ts#accesosSections`. */
   accesosHref: string | null;
-  /** "Administración › Configuración": the FIRST `/admin/configuracion/**` section (farmacia, parámetros, reglas de precio) this session can reach, or `null` to hide the entry. Same reasoning as `catalogosHref`, from `nav-sections.ts#configuracionSections`. */
   configuracionHref: string | null;
-  /** M07, FASE 5: `stock.ver` (granted to every role) -- `true` shows the "Stock" link to `/stock` and, right below it, "Partidas" (`/partidas`) and "Ajuste de Stock" (`/stock/ajustes`) (same permiso: its list query and the `/stock/**` layout guard both check `stock.ver`). */
   puedeStock: boolean;
-  /** M09, FASE 6: `recetas.crear` (ATP/FAR/DT) -- `true` shows a "Recetas" link to `/recetas`. */
   puedeRecetas: boolean;
-  /** M11, FASE 8: `preparaciones.iniciar` (FAR/DT) -- `true` shows a "Preparaciones" link to `/preparaciones`. */
   puedePreparaciones: boolean;
-  /** M12, FASE 9: `libro.ver` (FAR/DT/SOLO_CONSULTA) -- `true` shows a "Libro Recetario" link to `/libro`. */
   puedeLibro: boolean;
-  /** "Registro legal › Gestión DT" (formerly "Cierres"): the FIRST `/cierres/**` tab (firmas diarias, vencimientos, ajustes de stock) this session can reach, or `null` to hide the entry. Same reasoning as `catalogosHref`, from `nav-sections.ts#gestionDtSections`. */
   gestionDtHref: string | null;
-  /** M14, FASE 11: `/entregas` when the session holds `entregas.registrar` (the permiso its layout guard requires), or `null` to hide the "Entregas" entry. */
   entregasHref: string | null;
-  /** M15, FASE 12: `archivo.lotes.gestionar` ONLY -- same permiso `/archivo`'s layout guard requires, so this link never sends a `archivo.destruccion.gestionar`-only session into a guard that would just redirect it back out. */
   puedeArchivo: boolean;
-  /** Desktop only: `true` hides the sidebar behind a slim rail. Owned by `./app-shell.tsx`. */
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
 }
@@ -179,7 +144,6 @@ export function SidebarNav(props: SidebarNavProps) {
 
   return (
     <>
-      {/* Mobile top bar */}
       <div className="glass sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-zinc-200/70 px-4 lg:hidden dark:border-zinc-800/70">
         <button type="button" onClick={() => setOpen(true)} aria-label="Abrir menú" aria-expanded={open} aria-controls="app-sidebar" className="glass-icon-btn -ml-1.5 shrink-0">
           <Menu className="size-5" aria-hidden />

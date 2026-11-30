@@ -1,8 +1,3 @@
-/**
- * `/stock/ajustes` (M07): the registered ajustes/mermas. The list itself is
- * `modules/stock/ui/ajustes-listado.tsx`.
- * Section guard: `app/(app)/stock/layout.tsx` (`stock.ver`).
- */
 import type { ParamsAjustes } from "@/modules/stock/domain/ajustes-listado";
 import { AjustesListado } from "@/modules/stock/ui/ajustes-listado";
 

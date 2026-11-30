@@ -1,16 +1,8 @@
 "use server";
 
 /**
- * Server Action for `/login` (M02, FASE 2 point 2.2). Thin: validate ->
- * call `login()` -> on success write the cookie and redirect, on failure
- * return the SAME generic message `login()` already produced (never
- * re-derive or branch on WHY it failed here -- see
- * modules/auth/application/login.ts's doc comment).
- *
- * CSRF: Next.js Server Actions are protected by a built-in Origin/Host
- * check (see node_modules/next/dist/docs/01-app/02-guides/server-actions.md
- * "Security" -- verified before writing this file, per AGENTS.md); no
- * route handler is used here, so no separate manual Origin check applies.
+ * Server Action for `/login`: never branches on why `login()` failed; relies on Next.js Server Actions' built-in
+ * Origin/Host CSRF check.
  */
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";

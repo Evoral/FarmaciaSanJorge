@@ -1,14 +1,6 @@
 /**
- * `/clientes/[id]/historial` (openspec/specs/trayectoria-paciente/spec.md): read-only
- * view of everything a paciente went through, receta by receta (Ingreso ->
- * Preparación -> Libro -> Entrega -> Archivo). HEALTH-ADJACENT DATA (DP-24,
- * Ley 25.326): `[id]` is an opaque UUID and `searchParams` ONLY ever reads
- * `page` (a plain integer) -- nothing identifying goes in the URL. Access is
- * the parent layout's `pacientes.gestionar` guard; the optional blocks and
- * links are decided by the use case from the session's other permisos.
- * Recetas render as a `table.data-table` (same look as the other lists) whose
- * rows expand to the full journey (`FilaDesplegable`). The paciente's "Datos |
- * Historial" tabs sit right under the header (`ClienteTabs`).
+ * `/clientes/[id]/historial` (openspec/specs/trayectoria-paciente/spec.md): health-adjacent data (Ley 25.326),
+ * so `[id]` is an opaque UUID and `searchParams` only reads `page`.
  */
 import { notFound } from "next/navigation";
 import { FileText } from "lucide-react";

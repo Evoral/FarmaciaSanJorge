@@ -1,10 +1,3 @@
-/**
- * `/preparaciones/[id]` (M11, FASE 8 point 8.2/8.3/8.5): the preparación screen -- pantalla de preparación, confirmación
- * (irreversible, escribe en el libro recetario) o resumen final.
- *
- * Layout: a focused single column (the confirmation is a sequential review, línea by línea), with the irreversible
- * warning first and the "descartar" alternative last, in its own danger zone.
- */
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CircleOff, Tag, TriangleAlert } from "lucide-react";

@@ -1,4 +1,3 @@
-/** Layout guard for `/catalogos/medicos/**` (FASE 4 point 4.4). */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";

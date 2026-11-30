@@ -1,14 +1,6 @@
 /**
- * Layout for the public, unauthenticated routes (`/login` -- see
- * proxy.ts's PUBLIC_PATHS).
- *
- * FASE 14 point 14.1: forces dynamic rendering. `/login` reads no cookies
- * or session data (that's the whole point of being public), so without
- * this Next.js could statically prerender it at build time -- and a
- * statically-generated page has no per-request nonce to inject into the
- * CSP header (node_modules/next/dist/docs/01-app/02-guides/
- * content-security-policy.md, "Static vs Dynamic Rendering with CSP"). The rest of the app is already dynamic because
- * `app/(app)/layout.tsx` calls `requireSession()`, which reads cookies.
+ * Forces dynamic rendering: `/login` reads no cookies, so Next.js would otherwise statically prerender it
+ * without a per-request CSP nonce.
  */
 import type { ReactNode } from "react";
 import { BrandHeader } from "@/shared/ui/brand-header";

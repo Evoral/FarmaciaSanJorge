@@ -1,16 +1,4 @@
-/**
- * `/costos-proveedor` -- "Vigentes" (openspec/specs/costos-proveedor/spec.md, "Interface" 1): the
- * reference price each proveedor quotes for each droga, one vigente price per pair, to
- * consult, change by hand (Editar, Agregar costo) or give de baja. These prices are only
- * used to quote cotizaciones; the real cost of every partida is untouched.
- *
- * `searchParams` is untrusted and ONLY ever reads `droga` and `proveedor` (opaque uuids,
- * parsed with `uuid.safeParse`), `desde` / `hasta` (`fechaIso`), `origen` (a fixed list),
- * `desactualizados` (`1`) and `page` (a plain integer). R39: a red dot marks every price not
- * updated in a year, and the toolbar counts them with a link to that filter. Access is the layout's
- * `stock.valorizado.ver` guard; the write actions are shown with `puedeGestionar`
- * (`costos.proveedor.gestionar`) and enforced again by the use cases.
- */
+/** `/costos-proveedor` (openspec/specs/costos-proveedor/spec.md R39). */
 import Link from "next/link";
 import { CircleDollarSign, Plus, SearchX } from "lucide-react";
 import { listarCostosVigentes, ORIGENES_COSTO, PAGE_SIZE_COSTOS_VIGENTES, type OrigenCostoFiltro } from "@/modules/costos-proveedor/application/listar-costos-vigentes";

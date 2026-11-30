@@ -1,7 +1,5 @@
 /**
- * `GET /api/cierres/reporte/xlsx` (FASE 10, M13a point 10.4). Requires
- * `cierres.reporte` (enforced by `exportarReporteCumplimientoXlsx`'s own
- * `defineQuery`/`defineCommand`). Every export is audited (`TipoAccion.EXPORTAR`).
+ * `GET /api/cierres/reporte/xlsx`: authorization (`cierres.reporte`) is enforced by `exportarReporteCumplimientoXlsx`.
  */
 import { NextResponse } from "next/server";
 import { exportarReporteCumplimientoXlsx } from "@/modules/cierres/application/reporte-cumplimiento";

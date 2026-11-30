@@ -1,7 +1,4 @@
-/**
- * `/plataforma/farmacias/[id]` (openspec/specs/plataforma/spec.md P9, P11, P12): the pharmacy's datos, contacto,
- * estado and the platform's history of it. Reads only fsj.tenant and the platform tables (D11).
- */
+/** `/plataforma/farmacias/[id]` (openspec/specs/plataforma/spec.md P9, P11, P12): reads only `fsj.tenant` and platform tables. */
 import { notFound } from "next/navigation";
 import { verFarmacia } from "@/modules/plataforma/application/ver-farmacia";
 import { ACCION_PLATAFORMA_LABEL, ESTADO_FARMACIA_LABEL, MEDIO_PAGO_LABEL, ZONA_PLATAFORMA } from "@/modules/plataforma/domain/farmacia";

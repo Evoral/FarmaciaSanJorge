@@ -1,9 +1,6 @@
 /**
- * `GET /api/recetas/reporte/export/xlsx` (FASE 13 point 13.4). Requires
- * `reportes.ver` (enforced by `exportarRecetasXlsx`'s own
- * `defineQuery`/`defineCommand`). Used by `/reportes/recetas` and by the
- * `/recetas` listado (same params: estado, numero, ingresoDesde/ingresoHasta,
- * desde/hasta, pago). No param carries patient text.
+ * `GET /api/recetas/reporte/export/xlsx`: authorization (`reportes.ver`) is enforced by `exportarRecetasXlsx`.
+ * No query param carries patient text.
  */
 import { NextResponse } from "next/server";
 import { exportarRecetasXlsx, MAX_EXPORT_ROWS } from "@/modules/recetas/application/reporte-recetas";

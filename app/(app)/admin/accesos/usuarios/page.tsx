@@ -1,13 +1,5 @@
 /**
- * `/admin/accesos/usuarios` (M03, FASE 3 point 3.1). Server component: search,
- * estado/rol filters and pagination are all plain GET query params
- * (`FilterForm`: a native `<form method="get">` that auto-applies, and
- * still works with JS disabled) so the list is
- * bookmarkable, back-button-friendly, and works with JS disabled --
- * appropriate density/accessibility priorities for an internal tool (see
- * this task's frontend-design guidance). The search is an autocomplete
- * (suggestions open the usuario; its last row filters the list by the typed
- * text). The "Usuarios y accesos" tabs sit under the header.
+ * `/admin/accesos/usuarios`: uses plain GET query params (`FilterForm`) so the list is bookmarkable and works without JS.
  */
 import Link from "next/link";
 import { ChevronRight, Plus, SearchX, Users, X } from "lucide-react";
@@ -47,7 +39,6 @@ export default async function UsuariosPage({ searchParams }: UsuariosPageProps) 
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
 
   const estado = params.estado && (ESTADOS as readonly string[]).includes(params.estado) ? (params.estado as EstadoFiltro) : undefined;
-  // Roles are per-tenant data (DP-03): the filter only accepts a code of one of the tenant's own roles.
   const rolesOpciones = await listRolesAsignables();
   const rol = params.rol && rolesOpciones.some((opcion) => opcion.codigo === params.rol) ? params.rol : undefined;
 

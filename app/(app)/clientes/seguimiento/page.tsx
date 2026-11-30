@@ -1,19 +1,6 @@
 /**
- * `/clientes/seguimiento` (openspec/specs/pacientes-recurrentes/spec.md): patients who
- * periodically order the same preparation, with a one-click WhatsApp reminder.
- * HEALTH-ADJACENT DATA (DP-24, Ley 25.326): `searchParams` ONLY ever reads
- * `ventana` ("todos"; anything else is the default "próximos") and `page` (a
- * plain integer) -- nothing identifying goes in OUR URL. The only identifying
- * link on the page is the `wa.me` one, built by the use case (see
- * `modules/pacientes/ui/recurrentes-tabla.tsx`). Access is the parent layout's
- * `pacientes.gestionar` guard (and the use case's own).
- *
- * The ventana filter is a strip of tabs with the use case's own per-window
- * counts (`conteo`): the number the user reads is the tab they click.
- *
- * `/clientes/seguimiento` is a STATIC segment next to the dynamic
- * `/clientes/[id]`: Next.js matches static segments first, so `seguimiento` is
- * never read as an `[id]` (and never reaches that layout's uuid guard).
+ * `/clientes/seguimiento` (openspec/specs/pacientes-recurrentes/spec.md): health-adjacent data (Ley 25.326) —
+ * `searchParams` only reads `ventana` and `page`, never identifying text. Static segment matched before `/clientes/[id]`.
  */
 import Link from "next/link";
 import { CalendarClock, Repeat } from "lucide-react";

@@ -1,10 +1,5 @@
 /**
- * `/archivo/nuevo` (FASE 12 point 12.1, user decision 4). Enter período +
- * ubicación (GET, only dates/ubicación ever travel through the URL) to
- * preview the eligible recetas, then confirm (POST) to conform the lote.
- *
- * Layout: the two steps are visible (1 período y ubicación, 2 confirmar); the preview fills the main column and the
- * confirmation sits beside it with what will be archived.
+ * `/archivo/nuevo`: GET only carries dates/ubicación in the URL (never patient data); confirm is POST.
  */
 import { redirect } from "next/navigation";
 import { CircleAlert, FileSearch, Search } from "lucide-react";

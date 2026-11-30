@@ -1,21 +1,15 @@
 "use client";
 
 /**
- * Idle watcher for every authenticated route (the session idle timeout lives in `shared/auth/policy.ts`; a cuenta de
- * sector gets the longer one). The server only counts REQUESTS as use, so typing a long form would let the session
- * lapse mid-edit. While the user is active (keys, clicks, scroll) this pings the server every `PING_MS` to keep the
- * session alive; after `idleMinutes` without activity it closes the session and does a hard load of /login, so the next
- * touch lands on the login instead of an "Algo salió mal" screen. A ping that finds the session gone (absolute expiry,
- * revoked elsewhere) also goes to /login.
- *
- * Activity is shared across tabs through localStorage: an idle tab never logs out a session another tab is using.
+ * Idle watcher for authenticated routes: pings the server while the user is active so long form edits do not expire
+ * mid-typing, and shares activity across tabs via `localStorage` so an idle tab never logs out an active one.
  */
 import { useEffect } from "react";
 import { cerrarSesionPorInactividadAction, verificarSesionAction } from "./sesion-actions";
 
 const PING_MS = 2 * 60_000;
 const CHEQUEO_MS = 30_000;
-/** The server's `ultimo_uso_en` can trail the last activity by one ping plus its 1 min touch granularity (validate-session.ts) plus one check: close before the server does. */
+/** Server `ultimo_uso_en` can trail by one ping + 1 min touch granularity + one check: close before the server does. */
 const MARGEN_MS = PING_MS + 60_000 + CHEQUEO_MS;
 const CLAVE_ACTIVIDAD = "fsj:ultima-actividad";
 const EVENTOS_ACTIVIDAD = ["pointerdown", "keydown", "wheel", "touchstart", "scroll"] as const;

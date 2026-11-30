@@ -1,8 +1,5 @@
 /**
- * `GET /api/libro/export/xlsx` (FASE 9, M12 point 9.1). Requires
- * `libro.exportar` (enforced by `exportarLibroDatos`'s own `defineQuery`,
- * not re-checked here -- same "the use case is the authority" discipline
- * as every other route handler in this codebase).
+ * `GET /api/libro/export/xlsx`: authorization (`libro.exportar`) is enforced by `exportarLibroDatos`.
  */
 import { NextResponse } from "next/server";
 import { exportarLibroDatos, MAX_EXPORT_ROWS } from "@/modules/libro/application/exportar-libro";

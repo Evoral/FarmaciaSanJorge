@@ -1,11 +1,6 @@
 /**
- * `/entregas/[recetaId]` opened by a soft navigation from any section: the entrega actions as a pop-up over the current
- * page, closed with `router.back()`. Deliberately minimal -- receta Nº, estado, paciente and the one action the estado
- * allows. A direct load of the same URL renders ../../../entregas/[recetaId]/page.tsx instead.
- *
- * The slot lives in the `(app)` layout and intercepts the static `entregas` segment: intercepting the dynamic segment
- * from `entregas/@modal/(.)[recetaId]` failed in Next.js 16 ("Invalid interception route: /entregas/(.)(.)…") and
- * fell back to the full page. Outside `entregas/layout.tsx`, so this page checks `entregas.registrar` itself.
+ * Intercepting modal for `/entregas/[recetaId]`: lives in `(app)` because intercepting the dynamic segment from
+ * `entregas/@modal/(.)[recetaId]` fails in Next.js 16. Outside `entregas/layout.tsx`, so it checks `entregas.registrar`.
  */
 import { notFound } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";

@@ -1,12 +1,6 @@
 /**
- * `/costos-proveedor/importar` -- "Importar lista" (openspec/specs/costos-proveedor/spec.md, "Interface" 2, R13-R23): pick
- * the proveedor, the date of the list and the .xls or .xlsx; review the preview; confirm. Nothing is saved before the
- * confirmation, and the file is read in memory and never stored.
- *
- * Needs `costos.proveedor.gestionar` (R36) on top of the layout's `stock.valorizado.ver`; the two use cases check it
- * again. The pickers read the existing catalogs (`listDrogasOpciones`, `listProveedoresOpciones`, the unit catalog),
- * which have their own permisos: when the session lacks one the page says so instead of failing (same as
- * `/costos-proveedor/nuevo`). The jornada actual comes from the vigentes query, the way that page gets it.
+ * `/costos-proveedor/importar` (openspec/specs/costos-proveedor/spec.md R13-R23, R36):
+ * file is read in memory and never stored; gated on `costos.proveedor.gestionar`.
  */
 import Link from "next/link";
 import { redirect } from "next/navigation";

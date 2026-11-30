@@ -1,9 +1,6 @@
 /**
- * `/reportes/kardex` (FASE 13 point 13.2). Kardex de movimientos de stock,
- * filtrable por droga/tipo/rango de fechas, con exportación Excel auditada.
- * The droga is picked in an autocomplete (`KardexDrogaFiltro`) that writes its
- * uuid to `drogaId`; a hand-edited, incomplete id in the URL still shows a
- * prompt instead of querying (the use case only accepts a full UUID).
+ * `/reportes/kardex`: an incomplete/hand-edited `drogaId` in the URL shows a prompt instead of querying
+ * (the use case only accepts a full UUID).
  */
 import Link from "next/link";
 import { ArrowLeftRight, CircleAlert, Download, SearchX, X } from "lucide-react";

@@ -1,4 +1,3 @@
-/** Layout guard for `/reportes/kardex` (FASE 13 point 13.2). */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";

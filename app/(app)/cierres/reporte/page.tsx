@@ -1,4 +1,3 @@
-/** `/cierres/reporte` (FASE 10, M13a point 10.4). Reporte de cumplimiento de firma: fecha, fecha de firma, demora, fuera de término, motivo, DT. Filtros por rango de fechas; exportación Excel auditada. */
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Download, FileBarChart, SearchX, X } from "lucide-react";
@@ -25,11 +24,7 @@ const BASE_HREF = "/cierres/reporte";
 const numberFormat = new Intl.NumberFormat("es-AR");
 
 export default async function ReporteCumplimientoPage({ searchParams }: ReporteCumplimientoPageProps) {
-  // Same session/permiso guard pattern other cierres pages use (e.g.
-  // app/(app)/cierres/page.tsx) -- checked here BEFORE calling
-  // `reporteCumplimiento` so a user without `cierres.reporte` gets a
-  // friendly redirect instead of an uncaught AuthorizationError from the
-  // underlying defineQuery.
+  // Checked before calling `reporteCumplimiento` so unauthorized users redirect cleanly instead of hitting an uncaught AuthorizationError.
   const session = await requireSession();
   if (!can(session, "cierres.reporte")) {
     redirect("/cierres");

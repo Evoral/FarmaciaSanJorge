@@ -1,7 +1,4 @@
-/**
- * Layout guard for `/entregas/**` (FASE 11, M14). `entregas.registrar` is the action permiso this whole section supports.
- * The entrega pop-up is the `(app)` layout's `@modal` slot (`../@modal/(.)entregas/[recetaId]`), not wrapped by this layout.
- */
+/** Layout guard for `/entregas/**`: the `@modal` slot is outside this layout and relies on its own use cases. */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";

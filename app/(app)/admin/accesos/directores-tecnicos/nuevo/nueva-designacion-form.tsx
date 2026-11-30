@@ -1,25 +1,8 @@
 "use client";
 
 /**
- * Designation form for `/admin/accesos/directores-tecnicos/nuevo` (M04, FASE 3
- * point 3.9). Same "inline useActionState + ReauthPrompt" pattern as
- * `app/(app)/admin/accesos/usuarios/nuevo/page.tsx` -- see that file's doc comment
- * for the full rationale: `./actions.ts`'s `DesignarDirectorTecnicoFormState`
- * carries a `message: string | null` field on every variant (not a
- * discriminated union with per-variant shapes), so it is not the
- * `FormActionState` shape that `modules/auth/ui/reauth-aware-form.tsx`
- * expects -- this component predates/bypasses that shared wrapper the same
- * way usuarios/nuevo does, instead of forcing an incompatible type through
- * it. The re-authentication retry uses `useReauthFormSubmit`'s
- * `resubmit()` (re-dispatches the FormData captured on the original
- * submit): re-reading the DOM would send an empty usuario/matrícula/fecha,
- * since React 19 auto-resets a `<form action>` on every submit -- see
- * `modules/auth/ui/use-reauth-form-submit.ts`. That hook also keeps what the
- * user typed on an error result; the error's `fields` are marked invalid
- * (`shared/ui/field-errors.ts`).
- *
- * The usuario is picked in an autocomplete over the eligible usuarios the page
- * loaded; it submits the same `usuarioId` field the old select did.
+ * Uses `useReauthFormSubmit`'s `resubmit()` on re-auth instead of re-reading the DOM, because React 19 auto-resets
+ * `<form action>` on every submit.
  */
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";

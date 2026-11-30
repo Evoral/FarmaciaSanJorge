@@ -1,4 +1,3 @@
-/** `/libro` (FASE 9, M12 point 9.1). Consulta del libro recetario: filtros por rango de fechas/números, estado, texto paciente/médico, paginación. */
 import Link from "next/link";
 import { BookOpen, ChevronRight, Download, Lock, LockOpen, SearchX, X } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";

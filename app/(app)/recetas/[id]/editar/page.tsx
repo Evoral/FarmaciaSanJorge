@@ -1,4 +1,3 @@
-/** `/recetas/[id]/editar` (FASE 6 point 6.3): solo mientras PENDIENTE_PREPARACION y sin ficha con preparación (validado también en el servidor por editarReceta). */
 import { notFound, redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";
 import { can } from "@/shared/auth/authorize";

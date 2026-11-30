@@ -1,14 +1,5 @@
 /**
- * `/recetas`: listado con filtros por estado/pago/fechas (ingreso, prescripción)/número/paciente/médico, server-side.
- * After creating a receta the form lands here (`?registrada=<id>`, plus the
- * automatic ficha/cotización notices as codes -- modules/recetas/domain/avisos-generacion.ts).
- *
- * Layout: the per-estado summary doubles as the estado filter
- * (same `?estado=` param) and counts only the recetas that entered within
- * `?periodo=` (default last 30 days; it never filters the list), the rest of the filters stay in `FilterForm`,
- * and the rows render through `RecetasTable`. Data, permisos and queries
- * are the same as before; `resumenRecetasPorEstado` is the existing
- * read-only count already used by the home dashboard.
+ * `/recetas`: summary counts only the recetas in `?periodo=` (default last 30 days) and never filters the list.
  */
 import Link from "next/link";
 import { ClipboardList, Download, Plus, SearchX, X } from "lucide-react";

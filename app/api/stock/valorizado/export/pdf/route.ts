@@ -1,7 +1,5 @@
 /**
- * `GET /api/stock/valorizado/export/pdf` (FASE 13 point 13.2). Requires
- * `stock.valorizado.ver` (enforced by `exportarValorizadoPdf`'s own
- * `defineQuery`/`defineCommand`).
+ * `GET /api/stock/valorizado/export/pdf`: authorization (`stock.valorizado.ver`) is enforced by `exportarValorizadoPdf`.
  */
 import { NextResponse } from "next/server";
 import { exportarValorizadoPdf } from "@/modules/stock/application/reporte-valorizado";

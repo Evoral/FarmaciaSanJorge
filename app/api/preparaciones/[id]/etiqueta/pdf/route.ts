@@ -1,9 +1,6 @@
 /**
- * `GET /api/preparaciones/[id]/etiqueta/pdf` (M11, FASE 8 point 8.5). Serves
- * the printed etiqueta for a CONFIRMADA preparación. `[id]` is the
- * preparación's OPAQUE uuid -- same "no patient data in the URL"
- * discipline as `app/api/fichas-tecnicas/[id]/pdf/route.ts`, which this
- * route mirrors exactly (including the error-status mapping).
+ * `GET /api/preparaciones/[id]/etiqueta/pdf`: `[id]` is an opaque uuid so the URL never carries patient data.
+ * Authorization is enforced by `imprimirEtiquetaPdf`.
  */
 import { NextResponse } from "next/server";
 import { imprimirEtiquetaPdf } from "@/modules/preparaciones/application/imprimir-etiqueta-pdf";
@@ -29,10 +26,7 @@ interface RouteParams {
 export async function GET(request: Request, { params }: RouteParams): Promise<Response> {
   const { id } = await params;
   const requestId = crypto.randomUUID();
-  // `?tamano=<etiqueta_tamano.id>&columna=<n>&fila=<n>` is what the print dialog picked: the label size and the cell of
-  // the sheet (openspec/specs/hoja-etiquetas/spec.md R7). Without `tamano` (old links) the use case takes the first active size
-  // that fits the sheet; without `columna` / `fila`, 1 / 1. An unknown / deactivated / other-tenant size is a 404; a
-  // malformed id, or a cell that is not an integer or is outside the grid, a 400.
+  // `?tamano=<id>&columna=<n>&fila=<n>` (openspec/specs/hoja-etiquetas/spec.md R7); defaults to first active size and 1/1.
   const busqueda = new URL(request.url).searchParams;
   const tamanoId = busqueda.get("tamano") || undefined;
   const columna = busqueda.get("columna") ?? undefined;

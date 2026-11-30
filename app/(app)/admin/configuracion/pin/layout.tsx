@@ -1,8 +1,6 @@
 /**
- * Layout guard for `/admin/configuracion/pin/**` (openspec/specs/cuentas-de-sector/spec.md).
- * Same pattern as ../parametros/layout.tsx: `config.ver` reaches the section;
- * `config.editar` is enforced per-action by `configurarAccionesConPinCommand`
- * and, on the UI side, by the form rendering read-only without it.
+ * Layout guard for `/admin/configuracion/pin/**` (openspec/specs/cuentas-de-sector/spec.md):
+ * requires `config.ver` (UX only; editing enforces `config.editar`).
  */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";

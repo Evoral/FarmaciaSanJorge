@@ -1,7 +1,4 @@
-/**
- * `/libro/numeracion` (migration 0097). First number of the libro recetario and of each libro contralor: 1, or the
- * continuation of the physical book. The DT can change it until the first signed cierre covering the libro fixes it.
- */
+/** `/libro/numeracion`: DT can change the starting number until the first signed cierre fixes it. */
 import { Hash, Lock } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";
 import { can } from "@/shared/auth/authorize";

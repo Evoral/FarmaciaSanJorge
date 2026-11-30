@@ -1,8 +1,6 @@
 /**
- * `/admin/accesos/roles/nuevo` (DP-03): create a custom role. Requires
- * `roles.gestionar` (redirects otherwise -- UX; `crearRol` authorizes it
- * again). The actor's grantable permisos are passed to the form so the
- * others render disabled (escalation rule, re-checked server-side).
+ * `/admin/accesos/roles/nuevo`: `roles.gestionar` check and disabled non-grantable permisos are UX; `crearRol`
+ * re-validates both server-side.
  */
 import { redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";

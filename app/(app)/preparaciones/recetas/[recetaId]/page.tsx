@@ -1,88 +1,7 @@
 /**
- * `/preparaciones/recetas/[recetaId]` (M11, /preparaciones design "B"): the
- * lab's workspace for a receta it took (modules/preparaciones/domain/toma.ts).
- * A static `recetas` segment, so it never collides with `/preparaciones/[id]`
- * (same as `/recetas/nuevo` next to `/recetas/[id]`).
- *
- * - The receta's header (paciente, médico, origen, prescripción, ingreso,
- *   diagnóstico) is read-only here, in the "Resumen de la toma" panel next
- *   to the avance; it is corrected from /recetas/[id]/editar.
- * - Its ítems: while the receta is editable (`recetas.editar` and still
- *   PENDIENTE_PREPARACION), the SAME edit form as /recetas/[id]/editar with
- *   a fixed header (`RecetaFormToma`) inside a collapsible closed by default
- *   ("Editar receta / agregar ítem": corrections are the exception now that
- *   the fichas are generated automatically), coming back here after saving
- *   (`volverA`, validated by the action); saving regenerates the fichas
- *   técnicas/cotizaciones of the changed ítems as always and the generation
- *   notices show here. Each ítem's card shows its saved data, except while
- *   the form is open (it already shows them).
- * - Each ítem: where it stands (Pendiente / Stock reservado / Confirmada),
- *   its latest ficha técnica with its líneas de pesaje (plus "Generar ficha
- *   técnica" only for an ítem that has none, e.g. when the automatic
- *   generation failed; "Imprimir ficha técnica" sits in the actions bar, left
- *   of the ítem's main action) and its actions, every one behind re-authentication
- *   (openspec/specs/reserva-stock-preparacion/spec.md: the libro recetario is written
- *   at the END of the lab's process, when the etiquetas are printed):
- *     1. Pendiente: the lab fills in the ficha técnica while weighing
- *        (modules/preparaciones/ui/pesaje-en-toma.tsx, openspec/specs/pesada-real/spec.md
- *        "Pesada en la ficha"): a lot selector per línea (oldest first) and a
- *        "Cantidad real pesada" column, each línea saved as it is filled in
- *        (migration 0090), plus the excipiente used, chosen from the catalog
- *        with its quantity (migration 0092, reserved and descontado with the
- *        drogas; read-only once reserved), and likewise the material and insumos
- *        adicionales (migration 0110). "Marcar como preparada" only confirms in a dialog
- *        (DT co-firma outside the tolerance, re-authentication): it creates the
- *        preparación (INICIADA) and reserves its stock (`preparaciones.reservarStock`) --
- *        no stock movement, no asiento; while it lives the receta can not
- *        be edited (its estado stays PENDIENTE_PREPARACION until the first
- *        confirmation).
- *     2. Stock reservado: the reserved partidas are listed; "Recalcular reserva"
- *        (`preparaciones.recalcularReserva`) re-plans it automatically (same
- *        preparación); "Liberar reserva"
- *        (`preparaciones.liberarReserva`) discards the preparación and the
- *        ítem is Pendiente again (the receta editable again while no ítem
- *        has a live preparación); "Registrar pérdida"
- *        (`preparaciones.registrarPerdida`, DT co-firma) records a loss of a
- *        reserved partida as an AJUSTE linked to the preparación and
- *        re-plans the reserva -- "La reserva ya no alcanza" shows until it
- *        is modified when the same partidas no longer cover it.
- *     3. The receta's ONE "Imprimir etiquetas", below the last ítem
- *        (`preparaciones.confirmarReservasReceta`, `preparaciones.confirmar` +
- *        `etiquetas.generar`; modules/preparaciones/ui/reserva-acciones.tsx):
- *        enabled only once EVERY ítem not yet Confirmada is Stock reservado
- *        (otherwise disabled with a note; the command refuses too, naming the
- *        ítems). It confirms them all from their reservas (stock descontado,
- *        ONE asiento in the libro for the receta, contralor, etiquetas) in ítem
- *        order in ONE transaction -- all or nothing (the error names the ítem
- *        that failed) -- the receta becomes PREPARADA, the asiento Nº goes to a
- *        toast and the "Seleccionar etiquetas" dialog opens by
- *        itself: one row per ítem, each with its own size and "Imprimir" (that
- *        ítem's etiqueta PDF). Once nothing is left to confirm the button opens
- *        that dialog directly (reprint; `etiquetas.imprimir`). There is no
- *        per-ítem confirmation.
- *   An ítem with a preparación INICIADA WITHOUT reserva (from before this
- *   flow, or the ficha técnica screen's former "Preparar") shows "Confirmación en
- *   curso" and links to its `/preparaciones/[id]` screen instead, where it is
- *   confirmed or discarded.
- * - The fichas follow the form's unsaved draft, never a button
- *   (modules/preparaciones/ui/borrador-receta.tsx + fichas-borrador.tsx): a
- *   changed or new ítem shows a live preview of the ficha saving will
- *   generate, a removed one a warning, and while anything is unsaved no
- *   ítem can start its confirmation.
- * - "Volver a pendientes" just leaves (the toma is persisted: the receta stays
- *   taken, in the "En curso" tab) for the Pendientes list, to take another one.
- * - "Cancelar toma" sends the receta back to Pendientes. Shown only while
- *   every ítem is Pendiente; the command also refuses it while an ítem has a
- *   preparación INICIADA (reserved stock included) or CONFIRMADA (already
- *   in the libro recetario).
- *
- * Requires `preparaciones.iniciar` (the /preparaciones layout). A receta
- * nobody took goes back to the list; one that already left the lab, to its
- * detail page -- except a taken PREPARADA one
- * (ESTADOS_RECETA_VISIBLES_EN_TOMA): "Imprimir etiquetas" just moved it
- * there, in the same response that re-renders this page, and the workspace
- * stays (read-only, every ítem Confirmada) so the etiquetas can be printed
- * and reprinted.
+ * `/preparaciones/recetas/[recetaId]` (openspec/specs/reserva-stock-preparacion/spec.md,
+ * openspec/specs/pesada-real/spec.md): static `recetas` segment so it never collides with `/preparaciones/[id]`.
+ * A taken `PREPARADA` receta stays in the workspace (read-only) so etiquetas can be printed and reprinted.
  */
 import { createHash } from "node:crypto";
 import Link from "next/link";
@@ -541,9 +460,9 @@ function ItemToma({
       </div>
 
       {estado === "RESERVADA" && (preparacion?.excipiente || (preparacion?.insumos.length ?? 0) > 0) ? (
-        // Excipiente used: chosen from the catalog in the ficha before reserving (migration 0092), its stock reserved
+        // Excipiente used: chosen from the catalog in the ficha before reserving, its stock reserved
         // with the drogas; read-only here (to change it, "Liberar reserva"). Goes into the libro at "Imprimir etiquetas".
-        // The material and insumos adicionales (migration 0110): the same, read-only.
+        // The material and insumos adicionales: the same, read-only.
         <div className="flex flex-col gap-1 border-t border-zinc-100 px-4 py-3 text-sm text-zinc-600 sm:px-5">
           {preparacion?.excipiente ? (
             <p>

@@ -1,10 +1,3 @@
-/**
- * `/recetas/[id]` (FASE 6 points 6.3/6.5): detalle, anulación, link a edición.
- *
- * Layout: who (paciente/médico) and what (ítems with their componentes) in
- * the main column; the record's data and the irreversible anulación zone in
- * the aside. An anulada receta shows its motivo first.
- */
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Ban, Calculator, ExternalLink, FileText, Lock, Pencil, RotateCcw, Stethoscope } from "lucide-react";

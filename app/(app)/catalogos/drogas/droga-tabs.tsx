@@ -1,8 +1,6 @@
 /**
- * "Datos | Historial" tabs of ONE droga (`/catalogos/drogas/[id]/**`). Rendered by each page right under its
- * header. "Datos" is an exact match because its href is a prefix of the Historial one. The Historial tab only
- * exists for sessions that may see it (`puedeVerHistorialDroga`: `recetas.crear`, the permiso the page itself checks);
- * without it there is a single section, so no tab bar is rendered at all.
+ * "Datos | Historial" tabs for `/catalogos/drogas/[id]/**`: "Datos" uses exact match because its href prefixes
+ * Historial. Hidden when the session lacks `recetas.crear` (`puedeVerHistorialDroga`).
  */
 import { SectionTabs } from "../../section-tabs";
 

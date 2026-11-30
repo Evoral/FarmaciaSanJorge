@@ -1,10 +1,7 @@
 /**
- * `GET /api/farmacia/logo` (openspec/specs/logo-farmacia/spec.md): the current session's tenant logo, for the navigation bar.
- * Any signed-in usuario (`getLogoTenant`'s own `defineQuery` is the authority, not re-checked here). 404 when the
- * tenant has no logo: the navbar then never asks for it and shows the generic `public/logo.png`.
- *
- * The navbar URL carries `?v=<logo_actualizado_en>`, so a versioned request is cached for good (`private`: it is
- * per tenant, never in a shared cache); a new logo is a new URL.
+ * `GET /api/farmacia/logo` (openspec/specs/logo-farmacia/spec.md): authorization is enforced by `getLogoTenant`.
+ * Returns 404 when the tenant has no logo so the navbar falls back to `public/logo.png`.
+ * Versioned via `?v=<logo_actualizado_en>`, so responses are cached as `private` (per-tenant).
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { getLogoTenant } from "@/modules/farmacia/application/get-marca-tenant";

@@ -1,7 +1,5 @@
 /**
- * `GET /api/stock/valorizado/export/xlsx` (FASE 13 point 13.2). Requires
- * `stock.valorizado.ver` (enforced by `exportarValorizadoDatos`'s own
- * `defineQuery`/`defineCommand`). Every export is audited (`TipoAccion.EXPORTAR`).
+ * `GET /api/stock/valorizado/export/xlsx`: authorization (`stock.valorizado.ver`) is enforced by `exportarValorizadoDatos`.
  */
 import { NextResponse } from "next/server";
 import { exportarValorizadoDatos, MAX_EXPORT_ROWS } from "@/modules/stock/application/reporte-valorizado";
@@ -46,7 +44,7 @@ export async function GET(request: Request): Promise<Response> {
     return NextResponse.json(safe, { status });
   }
 
-  // Cantidad reservada (migration 0071) is informational: Valor is the physical saldo's.
+  // Cantidad reservada is informational: Valor is the physical saldo's.
   const report = new XlsxReport({
     farmacia,
     logo,

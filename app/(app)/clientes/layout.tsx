@@ -1,10 +1,4 @@
-/**
- * Layout guard for `/clientes/**` (FASE 4 point 4.5, DP-24: HEALTH-ADJACENT
- * DATA, access strictly by `pacientes.gestionar`). Its own sidebar section
- * under "Gestión" (formerly a `/catalogos` tab -- `next.config.ts` redirects
- * the old `/catalogos/pacientes/**` paths here), so it also provides the
- * `.page` wrapper that `catalogos/layout.tsx` used to.
- */
+/** Layout guard for `/clientes/**`: health-adjacent data gated strictly on `pacientes.gestionar`. */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";

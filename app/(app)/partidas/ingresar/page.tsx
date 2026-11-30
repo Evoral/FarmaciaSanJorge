@@ -1,8 +1,4 @@
-/**
- * `/partidas/ingresar` (M07, FASE 5 point 5.1): alta manual o importación desde el PDF de la factura del proveedor (migration 0062).
- * Reached from the "Nuevo ingreso" button of Partidas (`/partidas`), which owns partida management; `/stock` no longer links here.
- * Existencia inicial lives in its own tab (`/partidas/existencia-inicial`, openspec/changes/planilla-existencia-inicial).
- */
+/** `/partidas/ingresar` (existencia inicial lives in `/partidas/existencia-inicial`, openspec/changes/planilla-existencia-inicial). */
 import { redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";
 import { can } from "@/shared/auth/authorize";

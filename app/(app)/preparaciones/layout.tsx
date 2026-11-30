@@ -1,4 +1,3 @@
-/** Layout guard for `/preparaciones/**` (M11, FASE 8). */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";

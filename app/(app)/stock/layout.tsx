@@ -1,4 +1,3 @@
-/** Layout guard for `/stock/**` (M07, FASE 5). */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";

@@ -1,9 +1,5 @@
 /**
- * `/admin/accesos/usuarios/[id]` (M03, FASE 3 points 3.3-3.7). Tabs are plain
- * `?tab=` navigation (server-rendered, no client JS required to switch --
- * accessibility/simplicity priority for this internal tool), not a
- * client-side tab widget. Datos: the personal data form in the main column,
- * estado and credencial in the aside.
+ * `/admin/accesos/usuarios/[id]`: uses `?tab=` navigation (server-rendered, works without client JS).
  */
 import Link from "next/link";
 import { notFound } from "next/navigation";

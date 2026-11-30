@@ -1,10 +1,4 @@
-/**
- * `/costos-proveedor/sin-precio` -- "Sin precio" (openspec/specs/costos-proveedor/spec.md R38):
- * lists drogas, excipientes and materiales of the tenant without any vigente costo de proveedor.
- *
- * Gated on `stock.valorizado.ver` (layout guard).
- * When the user has `costos.proveedor.gestionar`, each row links to `/costos-proveedor/nuevo?droga=<id>`.
- */
+/** `/costos-proveedor/sin-precio` (openspec/specs/costos-proveedor/spec.md R38). */
 import Link from "next/link";
 import { CheckCircle2, Plus, SearchX } from "lucide-react";
 import { listarSinCosto, PAGE_SIZE_SIN_COSTO, TIPOS_ITEM_SIN_COSTO, type TipoItemSinCosto } from "@/modules/costos-proveedor/application/listar-sin-costo";

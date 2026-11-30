@@ -1,15 +1,6 @@
 /**
- * `/clientes` (M06, FASE 4 point 4.5). HEALTH-ADJACENT DATA
- * (DP-24, Ley 25.326): unlike proveedores/medicos, this page's GET
- * `searchParams` ONLY ever reads `estado` ("vigente"/"baja"/"todos", not
- * identifying), `page` (a plain integer) and `nuevo` (a flag) -- there is
- * DELIBERATELY no `q` GET param here. The identifying search term
- * (apellido or DNI) is handled entirely client-side by
- * `PacientesBuscador` (modules/pacientes/ui/pacientes-buscador.tsx), an
- * autocomplete that submits it as a POST'd Server Action call, never a
- * URL/query string -- see that file's doc comment for the full reasoning.
- * This page's own server-rendered listing (no search term) is what
- * `PacientesBuscador` starts from before anyone searches.
+ * `/clientes`: health-adjacent data (Ley 25.326) — `searchParams` never accepts a `q` query param; identifying
+ * search goes through `PacientesBuscador` (POST Server Action).
  */
 import Link from "next/link";
 import { Plus, Users, X } from "lucide-react";

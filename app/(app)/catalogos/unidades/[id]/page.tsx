@@ -1,4 +1,3 @@
-/** `/catalogos/unidades/[id]` (M05, FASE 4 point 4.1): edit + baja/reactivar. Layout: the data form in the main column; the estado, its usage and the baja/reactivar action in the aside. */
 import { notFound } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";
 import { can } from "@/shared/auth/authorize";

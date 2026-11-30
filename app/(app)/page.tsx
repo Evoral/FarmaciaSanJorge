@@ -1,21 +1,6 @@
 /**
- * `/` -- home dashboard (FASE 13 point 13.1, user decision 1). Replaces the
- * unmodified `create-next-app` scaffold that used to sit at `app/page.tsx`
- * (deleted -- it collided with this route since route groups like `(app)`
- * don't add a URL segment). Login already redirects here
- * (`app/(auth)/login/actions.ts`'s `redirect("/")`), and this route is
- * covered by `app/(app)/layout.tsx`'s `requireSession()` guard.
- *
- * Each block renders ONLY if the session holds the permiso its own query
- * requires -- no hardcoded per-role dashboards (the gating table is
- * `shared/dashboard/cards.ts#CARD_PERMISO`, unit-tested directly). Each
- * fetch is independently try/caught (fail-soft, same discipline as the
- * banners in `app/(app)/layout.tsx`) so one failing block never breaks
- * the rest of the page.
- *
- * Layout: what needs action first (urgent before pending, with its count),
- * what is fine in a quiet column beside it, then the recetas overview
- * (the same per-estado summary as /recetas, linking into its filter).
+ * `/` home dashboard: each block renders only if the session holds its query's permiso (`CARD_PERMISO`) and is fetched
+ * fail-soft independently so one failing block never breaks the rest of the page.
  */
 import Link from "next/link";
 import { Archive, CircleCheck, FlaskConical, Inbox, Package, PackageCheck, PackageX, PenLine, Users } from "lucide-react";
@@ -43,9 +28,7 @@ import { gestionDtSections } from "./nav-sections";
 interface Card {
   titulo: string;
   href: string;
-  /** Shown when the card needs attention (the count carries the number). */
   detalle?: string;
-  /** Shown when the card is fine ("Sin ..."). */
   cuerpo: string;
   cantidad: number;
   tono: "neutral" | "amber" | "red";
@@ -53,7 +36,6 @@ interface Card {
   desglose?: SummaryBreakdown[];
 }
 
-/** Runs `fetch()` only when `visible` is true, swallowing any error into `null` (fail-soft) -- same shape as the banners in `app/(app)/layout.tsx`. */
 async function fetchSoft<T>(visible: boolean, label: string, fetch: () => Promise<T>): Promise<T | null> {
   if (!visible) return null;
   try {

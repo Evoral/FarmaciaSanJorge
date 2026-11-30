@@ -1,8 +1,4 @@
-/**
- * `/libro/dias`: the libro recetario per day, for a quick look at what is signed and what is owed
- * (openspec/specs/libro-recetario-y-contralor/spec.md, "Libro por día"). Only days with asientos are listed: a day without
- * recetas is not a debt. Signing stays in `/cierres` (one place for the DT's firma); a signed day prints its sheet.
- */
+/** `/libro/dias` (openspec/specs/libro-recetario-y-contralor/spec.md): only days with asientos are listed. */
 import Link from "next/link";
 import { BookOpen, ChevronRight, PenLine, Printer } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";

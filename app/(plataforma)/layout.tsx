@@ -1,9 +1,6 @@
 /**
- * `/plataforma/**` shell (openspec/specs/plataforma/spec.md P5). No valid platform session:
- *   - with a pharmacy session -> `notFound()`: a pharmacy user cannot tell the panel exists;
- *   - without one -> `/login`, like every other path.
- * This layout does NOT protect Server Actions: every platform use case calls `requireSuperAdmin()` itself (P6).
- * No tenant sidebar, logo or data: the superadmin has no tenant.
+ * `/plataforma/**` shell (openspec/specs/plataforma/spec.md P5, P6): pharmacy sessions get `notFound()` so they cannot
+ * tell the panel exists. This layout does not protect Server Actions; every platform use case calls `requireSuperAdmin()`.
  */
 import type { ReactNode } from "react";
 import Link from "next/link";

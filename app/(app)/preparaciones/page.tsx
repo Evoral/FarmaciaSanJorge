@@ -1,44 +1,10 @@
 /**
- * `/preparaciones` (M11): the lab's screen. Tabs (`?estado=`): Pendientes
- * (the default) · En curso · Confirmadas · Descartadas, one paginated table
- * per tab; only the active tab's list is queried (so only the active tab
- * shows a count).
- *
- * Pendientes is the lab's queue, one row per receta: recetas loaded at the
- * front desk that nobody took yet and that still need a preparación, oldest
- * first so none is skipped (no re-sorting in the UI on purpose). "Ver"
- * previews what has to be prepared (every pending ítem: forma, cantidades
- * and componentes, read with the page) in a read-only dialog. "Tomar
- * receta" only records who took it and when
- * (modules/preparaciones/domain/toma.ts) and opens the receta's toma
- * workspace (/preparaciones/recetas/[recetaId]), where the receta can still
- * be edited and each ítem's confirmation is started.
- *
- * En curso (URL key `estado=INICIADA`, kept so existing links work) lists
- * the taken recetas that still have ítems to confirm, with their ítems
- * and who took them; "Abrir" goes back to the workspace -- also after the
- * browser tab was closed, since the toma is persisted.
- *
- * Confirmadas / Descartadas list preparaciones. Confirmadas also lists the
- * ítems marked as preparados whose etiquetas were not printed yet (stock
- * reservado, openspec/specs/reserva-stock-preparacion/spec.md R26): "Imprimir" opens
- * the toma workspace with "Imprimir etiquetas" already open (it confirms the
- * whole receta, R13), and "Editar preparación" opens that workspace as is
- * (where "Liberar reserva" sends the ítem back to Pendiente).
- * Confirming is NOT offered inline anywhere: it is irreversible and needs
- * the vencimiento choice and a re-authentication.
- *
- * Filters (server-side, modules/preparaciones/domain/listado.ts): the same
- * ones as /recetas on every tab (Nº, paciente, médico, pago, ingreso and
- * prescripción ranges), plus the tab's own date range -- the receta's ingreso
- * on Pendientes (so that tab has no second ingreso range), the toma on En
- * curso, the preparación's start on the others -- and "Sin etiqueta impresa"
- * on Confirmadas. The search fields size to the filter section (container
- * query), not the viewport.
- *
- * Responsive: the tables keep their client forms (Ver, Tomar, Generar
- * etiqueta) in ONE place; on small screens secondary columns hide and
- * their data stacks under the receta Nº instead of duplicating the rows.
+ * `/preparaciones` (openspec/specs/reserva-stock-preparacion/spec.md):
+ * - Pendientes is oldest-first without UI re-sorting so no receta is skipped.
+ * - En curso keeps `?estado=INICIADA` so existing links stay valid.
+ * - Confirming is not offered inline because it is irreversible and requires vencimiento + re-auth.
+ * - Search fields size to the filter section (`@container`), and tables hide secondary columns on small screens
+ *   instead of duplicating client forms.
  */
 import Link from "next/link";
 import { CircleCheck, CircleOff, Eye, FlaskConical, Hourglass, Inbox, Pencil, Printer, SearchX, X } from "lucide-react";

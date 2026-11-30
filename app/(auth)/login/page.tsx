@@ -1,14 +1,7 @@
 "use client";
 
 /**
- * `/login` (M02, FASE 2 point 2.2). Public path (see proxy.ts's
- * PUBLIC_PATHS). No tenant selector (DP-40 RESUELTA): email + password
- * only.
- *
- * A rejected login keeps the email (submits go through
- * `shared/ui/use-form-submit.ts`, bypassing React 19's automatic form
- * reset) but deliberately clears the password field: it is a secret, and
- * after a failed attempt it has to be retyped anyway.
+ * `/login`: rejected submits keep the email via `useFormSubmit` but deliberately clear the password field.
  */
 import { useActionState, useEffect, useRef } from "react";
 import { loginAction, type LoginFormState } from "./actions";

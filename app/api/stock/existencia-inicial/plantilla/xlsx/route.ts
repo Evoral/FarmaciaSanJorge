@@ -1,8 +1,3 @@
-/**
- * `GET /api/stock/existencia-inicial/plantilla/xlsx`
- * Downloadable Excel template for importing planilla de existencia inicial (R21).
- * Thin route delegating to `generarPlantillaExistenciaInicial` in modules/stock.
- */
 import { NextResponse } from "next/server";
 import { generarPlantillaExistenciaInicial } from "@/modules/stock/application/plantilla-existencia-inicial";
 import { AppError, type AppErrorCode, toSafeError } from "@/shared/errors";

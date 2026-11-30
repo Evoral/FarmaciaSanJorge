@@ -1,7 +1,5 @@
 /**
- * `GET /api/libro/export/contralor/pdf` (FASE 13 point 13.3). Requires
- * `libro.exportar` (enforced by `exportarContralorPdf`'s own
- * `defineQuery`/`defineCommand`).
+ * `GET /api/libro/export/contralor/pdf`: authorization (`libro.exportar`) is enforced by `exportarContralorPdf`.
  */
 import { NextResponse } from "next/server";
 import { exportarContralorPdf } from "@/modules/libro/application/exportar-contralor";

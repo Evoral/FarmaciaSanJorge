@@ -1,9 +1,3 @@
-/**
- * `/cierres/[id]` (FASE 10, M13a point 10.1/10.2). Detalle del cierre (comprobante) + botón de impresión.
- *
- * Layout: the signed asientos (recetario and contralor) in the main column; who signed, when, the term status and the
- * lote hash (the integrity proof) in the aside.
- */
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookOpen, Printer } from "lucide-react";

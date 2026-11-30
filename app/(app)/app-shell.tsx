@@ -1,12 +1,8 @@
 "use client";
 
 /**
- * Client frame for every authenticated route: owns the desktop sidebar's
- * collapsed state so the content gutter and the sidebar stay in sync. The
- * initial value comes from a cookie read server-side (see
- * `app/(app)/layout.tsx`), so a reload never flashes the wrong layout.
- * `children` (banners + page) stay server-rendered; toggling only
- * re-renders this frame and the sidebar.
+ * Client frame for authenticated routes: owns desktop sidebar collapsed state (initialized from server-read cookie
+ * to avoid layout flash) while `children` stay server-rendered.
  */
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -26,7 +22,6 @@ export function AppShell({
 }: {
   nav: Omit<SidebarNavProps, "collapsed" | "onCollapsedChange">;
   initialCollapsed: boolean;
-  /** The session's idle timeout (longer for a cuenta de sector), for `VigilanteInactividad`. */
   idleMinutes: number;
   ayudaDisponible?: boolean;
   children: ReactNode;

@@ -1,9 +1,7 @@
 "use client";
 
 /**
- * Last-resort error boundary (errors in the root layout itself): replaces
- * the root layout, so it renders its own `<html>`/`<body>`. Fixed Spanish
- * copy, never the raw error message.
+ * Last-resort error boundary: replaces the root layout so it renders its own `<html>`/`<body>`; never shows raw errors.
  */
 import "./globals.css";
 

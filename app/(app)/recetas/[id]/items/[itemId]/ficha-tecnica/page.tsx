@@ -1,13 +1,5 @@
 /**
- * `/recetas/[id]/items/[itemId]/ficha-tecnica` (M10, FASE 7 points 7.2/7.3).
- * Generate/view versions of an ítem's ficha técnica + print. The `/recetas/**`
- * layout only requires `recetas.crear` (ATP included); `fichas.*` is
- * FAR/DT-only (plan §7), so this page adds its OWN permission gate on top,
- * same discipline as modules/recetas/ui pages that check beyond the layout
- * (e.g. `puedeEditar` in `[id]/page.tsx`).
- *
- * Layout: the versions (in the order the query returns them) in the main column;
- * the ítem and the "generar" action in the aside.
+ * `/recetas/[id]/items/[itemId]/ficha-tecnica`: adds its own `fichas.*` gate on top of `/recetas/**` (`recetas.crear`).
  */
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";

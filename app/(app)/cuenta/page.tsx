@@ -1,10 +1,6 @@
 /**
- * `/cuenta` (M02, FASE 2 point 2.4 -- change your own password; PIN section added
- * by the PIN re-auth feature, user decision 2026-09-23). Server component: the
- * forms live in `cuenta-forms.tsx`. Usuarios whose only role is Administrador
- * have no PIN, so the PIN panel is only offered to the rest of the usuarios. A
- * cuenta de sector has neither: no PIN and it never changes its own password
- * (the Administrador sets it from Usuarios; openspec/specs/cuentas-de-sector/spec.md).
+ * `/cuenta` (openspec/specs/cuentas-de-sector/spec.md): Administrador-only accounts have no PIN; cuentas de sector
+ * have neither PIN nor self-service password change.
  */
 import { Info } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";

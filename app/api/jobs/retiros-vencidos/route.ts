@@ -1,12 +1,7 @@
 /**
- * `GET|POST /api/jobs/retiros-vencidos` (openspec/specs/retiro-vencido/spec.md RV2). Daily job: moves PREPARADA recetas whose retiro
- * expired to RETIRO_VENCIDO, for every active tenant.
- *
- * Same authentication as `/api/jobs/plazos-archivo` (see that route for the full rationale): no user session, a shared
- * secret (`CRON_SECRET`) compared in CONSTANT TIME over SHA-256 digests. `CRON_SECRET` unset -> 503; missing or wrong
- * credential -> 404 (the route does not reveal that it exists).
- *  - `GET` + `Authorization: Bearer <CRON_SECRET>` -- what Vercel Cron sends.
- *  - `POST` + `x-cron-secret: <CRON_SECRET>` -- any other caller (host cron, manual trigger).
+ * `GET|POST /api/jobs/retiros-vencidos` (openspec/specs/retiro-vencido/spec.md RV2): daily job authenticated with
+ * `CRON_SECRET` in constant time over SHA-256 digests (`503` if unset, `404` if missing/wrong).
+ * Accepts `GET` (`Authorization: Bearer`, Vercel Cron) or `POST` (`x-cron-secret`, host cron / manual).
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
@@ -25,7 +20,6 @@ function constantTimeEquals(a: string, b: string): boolean {
   return timingSafeEqual(digestA, digestB);
 }
 
-/** Extracts the credential to check, regardless of which transport was used. */
 function extractCredential(request: Request): string | null {
   const bearer = request.headers.get("authorization");
   if (bearer?.startsWith(BEARER_PREFIX)) {
@@ -54,12 +48,10 @@ async function runJob(request: Request): Promise<Response> {
   });
 }
 
-/** Vercel Cron invokes cron paths with GET + `Authorization: Bearer <CRON_SECRET>`. */
 export async function GET(request: Request): Promise<Response> {
   return runJob(request);
 }
 
-/** Non-Vercel callers: POST + `x-cron-secret`. */
 export async function POST(request: Request): Promise<Response> {
   return runJob(request);
 }

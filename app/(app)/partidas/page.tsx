@@ -1,17 +1,4 @@
-/**
- * `/partidas` (openspec/specs/historial-partidas/spec.md): every partida of the
- * tenant across all drogas (insumos included), agotadas included -- a history
- * to find a lote, its proveedor and its estado. Newest ingreso first.
- * Filters, all in the URL: droga (autocomplete, `drogaId`), lote (`q`),
- * proveedor (`proveedorId`), N° factura of an imported invoice (`factura`), fecha de ingreso (`desde`/`hasta`), "Solo con
- * saldo" (`saldo=1`), "Solo vencidas" (`vencidas=1`), "Solo elaborados"
- * (`elaborados=1`, lots elaborated in the farmacia, openspec/changes/lotes-elaborados); `unidades=base` is the
- * same display option as `/stock`'s "Unificar unidades".
- * Partida management starts here: "Nuevo ingreso" (`/partidas/ingresar`,
- * `stock.partida.ingresar`) lives in this header, not on `/stock`, and so does
- * "Elaborar lote" (a dialog, `stock.lote.elaborar`).
- * Section guard: `app/(app)/stock/layout.tsx` (`stock.ver`).
- */
+/** `/partidas` (openspec/specs/historial-partidas/spec.md, openspec/changes/lotes-elaborados). */
 import Link from "next/link";
 import { ChevronRight, CircleAlert, FlaskConical, History, PackagePlus, SearchX } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";

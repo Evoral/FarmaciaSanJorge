@@ -1,11 +1,6 @@
 /**
- * `/reportes` (FASE 13 point 13.1/13.4, user decision 5). Hub listing every
- * report the session can access -- each entry gated by the SAME permiso its
- * target page/query enforces, no hardcoded per-role list. ADM deliberately
- * has no `reportes.ver` (no patient data), so it sees only the auditoría
- * entry it already has permisos for. The usuarios listing is NOT a report
- * entry: it lives under the sidebar's "Administración › Usuarios y
- * accesos" (`/admin/accesos/usuarios`).
+ * `/reportes`: each entry is gated on its target query's permiso; ADM deliberately lacks `reportes.ver` (no patient
+ * data) and usuarios live under `/admin/accesos/usuarios`.
  */
 import { ArrowLeftRight, ClipboardList, Coins, FileSignature, FileText, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";

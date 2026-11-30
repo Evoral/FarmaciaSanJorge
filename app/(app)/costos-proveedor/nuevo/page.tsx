@@ -1,16 +1,6 @@
 /**
- * `/costos-proveedor/nuevo` -- manual entry of a costo de proveedor (openspec/specs/
- * costos-proveedor/spec.md R24): add a price for a (droga, proveedor) pair or change the vigente one.
- * "Editar" and "Cambiar el precio" open it with `?droga=&proveedor=` (opaque uuids): the pair is
- * fixed and the vigente costo prefills the form. The pair, not a costo id, identifies the entry:
- * saving replaces the vigente version, so an id would be stale right after.
- * "Sin precio" (R38) opens it with `?droga=` alone: that droga comes selected (still editable) and
- * the proveedor is picked in the form.
- *
- * Needs `costos.proveedor.gestionar` (R36) on top of the layout's `stock.valorizado.ver`; the
- * command checks it again. The pickers read the existing catalogs (`listDrogasOpciones`,
- * `listProveedoresOpciones`, the unit catalog), which have their own permisos: when the session
- * lacks one the page says so instead of failing.
+ * `/costos-proveedor/nuevo` (openspec/specs/costos-proveedor/spec.md R24, R36, R38):
+ * keyed by `(droga, proveedor)` pair (not costo id) because saving replaces the vigente version.
  */
 import Link from "next/link";
 import { redirect } from "next/navigation";

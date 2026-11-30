@@ -1,13 +1,6 @@
 "use client";
 
-/**
- * Inline "reveal on click" cese form for a row on `/admin/accesos/directores-tecnicos`
- * (M04, FASE 3 point 3.9) -- same `CollapsibleActionCard` as the motivo
- * forms (shared/ui/motivo-form.tsx), but with the two fields a cese needs
- * (`vigenteHasta` + `motivoCese`) instead of just a motivo. Cese is
- * DEFINITIVE (INV-DT-003): once submitted there is no undo, which the
- * confirm-shaped copy below says explicitly.
- */
+/** Inline cese form for `/admin/accesos/directores-tecnicos`: cese is definitive (INV-DT-003), with no undo. */
 import { useId } from "react";
 import { cesarDesignacionAction } from "./actions";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";

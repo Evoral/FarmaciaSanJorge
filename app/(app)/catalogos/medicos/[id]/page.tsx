@@ -1,4 +1,3 @@
-/** `/catalogos/medicos/[id]` (M06, FASE 4 point 4.4): edit + baja/reactivar. Layout: the data form in the main column; the estado and its baja/reactivar action in the aside. */
 import { notFound } from "next/navigation";
 import { requireSession } from "@/shared/auth/session";
 import { can } from "@/shared/auth/authorize";

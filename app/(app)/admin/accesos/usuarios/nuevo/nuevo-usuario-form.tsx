@@ -1,26 +1,9 @@
 "use client";
 
 /**
- * Client form of `/admin/accesos/usuarios/nuevo` (M03, FASE 3 point 3.2); the
- * server page (`./page.tsx`) loads the tenant's assignable roles (DP-03:
- * per-tenant data) and passes them in as `roles`. The Administrador types a
- * temporary password (twice, with the live requirements checklist) -- for a
- * cuenta de sector it is the definitive one (full policy: it never changes
- * its own password, openspec/specs/cuentas-de-sector/spec.md); on
- * success the Server Action redirects to the new usuario's detail page, so
- * no secret is ever shown back nor put in a URL.
- *
- * M2 (security review): `status === "reauth-required"` (see `./actions.ts`)
- * shows `modules/auth/ui/reauth-prompt.tsx` and, once re-authentication
- * succeeds, resubmits the SAME data via `useReauthFormSubmit`'s
- * `resubmit()` (the FormData captured on the original submit) -- same
- * pattern as `modules/auth/ui/reauth-aware-form.tsx`, just inlined
- * here. It must NOT re-read the DOM (`requestSubmit()`): React 19 auto-resets a `<form action>` on
- * every submit, so the retry would send empty fields and no roles. See
- * `modules/auth/ui/use-reauth-form-submit.ts`. Because the hook's
- * `onSubmit` prevents that auto-reset, a failed submit also keeps what the
- * user typed. The error's `fields` are marked invalid
- * (`shared/ui/field-errors.ts`).
+ * Client form of `/admin/accesos/usuarios/nuevo` (openspec/specs/cuentas-de-sector/spec.md).
+ * Uses `useReauthFormSubmit`'s `resubmit()` on re-auth instead of re-reading the DOM because React 19 auto-resets
+ * `<form action>` on every submit.
  */
 import { useActionState, useEffect, useRef, useState } from "react";
 import { CircleAlert } from "lucide-react";

@@ -1,9 +1,6 @@
 /**
- * Layout guard for `/admin/configuracion/precios/**` (FASE 4 point 4.6). Gated on
- * `precios.reglas.editar` -- plan §7 grants it only to ADM and DT, and
- * there is no dedicated `precios.reglas.ver` in the matrix (same "single
- * permiso doubles as may-enter-section" convention as
- * app/(app)/catalogos/unidades/layout.tsx).
+ * Layout guard for `/admin/configuracion/precios/**`: `precios.reglas.editar` doubles as section access
+ * because there is no separate view permiso.
  */
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";

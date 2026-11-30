@@ -1,8 +1,3 @@
-/**
- * `/admin/configuracion/parametros` (FASE 3 point 3.10b): lists the two known per-tenant
- * weighing parameters with an edit form each (enabled only for
- * `config.editar`). The "Configuración" tabs sit under the header.
- */
 import { Info } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";
 import { can } from "@/shared/auth/authorize";
