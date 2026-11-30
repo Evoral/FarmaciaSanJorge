@@ -1,13 +1,4 @@
-/**
- * `editarMedico` (M06, FASE 4 point 4.4). Optimistic concurrency
- * (compare-and-swap) PLUS a row lock taken BEFORE the state is read --
- * same pattern as modules/proveedores/application/editar-proveedor.ts:
- * `lockMedicoParaAccion` first, then a FRESH read (`getMedicoParaAccion`),
- * so a concurrent baja/reactivación/edit on the SAME médico serializes
- * against this one, and a médico given de baja while this edit was in
- * flight is correctly detected as a conflict instead of silently
- * overwritten.
- */
+/** Optimistic concurrency (CAS) plus row lock taken before reading so a concurrent baja or edit is detected as a conflict instead of overwritten. */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { ConflictError, NotFoundError, ValidationError } from "@/shared/errors";
@@ -38,7 +29,6 @@ const editarMedicoInput = z.object({
 });
 
 export type EditarMedicoInput = z.infer<typeof editarMedicoInput>;
-/** Pre-transform wire shape -- see crear-medico.ts's `CrearMedicoWireInput` doc comment. */
 export type EditarMedicoWireInput = z.input<typeof editarMedicoInput>;
 
 export const CONCURRENCY_MESSAGE = "El médico fue modificado por otra persona, recargá.";

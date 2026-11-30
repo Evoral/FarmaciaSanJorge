@@ -1,6 +1,5 @@
 "use server";
 
-/** Server Actions for `/catalogos/medicos` (FASE 4 point 4.4). */
 import { revalidatePath } from "next/cache";
 import { crearMedico } from "@/modules/medicos/application/crear-medico";
 import { editarMedico } from "@/modules/medicos/application/editar-medico";

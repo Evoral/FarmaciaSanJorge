@@ -1,11 +1,4 @@
-/**
- * `darDeBajaMedico` (M06, FASE 4 point 4.4). Sets `fecha_baja` +
- * `motivo_baja` (migration 0029) -- never deleted (forbid_delete trigger,
- * migration 0007). Locks the target row FIRST (`lockMedicoParaAccion`) and
- * reads its current state with a FRESH statement only afterward -- see
- * `dar-de-baja-proveedor.ts`'s doc comment for the concurrent-double-baja
- * race this closes.
- */
+/** Soft-delete only (enforced by `forbid_delete` trigger). Locks row before reading so concurrent bajas serialize. */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { DomainError, NotFoundError } from "@/shared/errors";

@@ -1,11 +1,3 @@
-/**
- * `crearMedico` (M06, FASE 4 point 4.4). ATP/FAR/DT share ONE permiso,
- * `medicos.gestionar` (plan §7: "medicos.*"), for every action in this
- * module -- migration 0002's seed grants it identically to crear, editar,
- * baja and reactivar. The receta flow's quick-create is a separate command
- * with this same input and handler but `recetas.crear` as its permiso
- * (crear-medico-desde-receta.ts).
- */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
 import type { CommandHandlerArgs, CommandHandlerResult } from "@/shared/usecase";
@@ -26,10 +18,8 @@ export const crearMedicoInput = z.object({
 });
 
 export type CrearMedicoInput = z.infer<typeof crearMedicoInput>;
-/** Pre-transform wire shape (what a Server Action hands in from raw `FormData` -- optional fields as `string | undefined`, not yet normalized to `string | null`) -- see modules/auditoria/application/list-registro-auditoria.ts's `WireInput` convention for why this is a separate type from `CrearMedicoInput` above. */
 export type CrearMedicoWireInput = z.input<typeof crearMedicoInput>;
 
-/** Shared by `medicos.crear` and the receta flow's `medicos.crear-desde-receta` -- only the permiso differs. */
 export async function crearMedicoHandler({ tx, session, input }: CommandHandlerArgs<CrearMedicoInput>): Promise<CommandHandlerResult<{ id: string }>> {
   if (await existeMatriculaVigente(tx, session.tenantId, input.matriculaJurisdiccion, input.matricula)) {
     throw new ValidationError("Ya existe un médico vigente con esa matrícula en esa jurisdicción.");

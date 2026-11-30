@@ -1,19 +1,6 @@
-/**
- * Prisma-backed access to `fsj.medico` for M06 (FASE 4 point 4.4). Every
- * function runs inside an ALREADY OPEN tenant transaction. The DB is
- * authoritative for per-tenant matrícula uniqueness AMONG VIGENTE rows
- * (migration 0007's partial unique index); matrícula normalization
- * (trim/collapse-whitespace/uppercase) is applied before it ever reaches
- * here (modules/medicos/domain/medico.ts). `motivoBaja` (migration 0029) is
- * this module's only column beyond migration 0007's original set.
- */
 import type { Prisma } from "@/generated/prisma/client";
 import { buscarPersonasPorNombre } from "@/shared/db/busqueda-persona";
 import type { JurisdiccionMatricula } from "../domain/medico";
-
-// ============================================================================
-// Listing (4.4: search by nombre/apellido/matrícula + soloVigentes + pagination)
-// ============================================================================
 
 export interface ListMedicosFilter {
   tenantId: string;
@@ -46,7 +33,6 @@ async function buildWhere(tx: Prisma.TransactionClient, filter: ListMedicosFilte
 
   if (filter.search && filter.search.trim().length > 0) {
     const term = filter.search.trim();
-    // Nombre and apellido: the shared persona rule (every word, any order, accent-insensitive).
     const porNombre = await buscarPersonasPorNombre(tx, "medico", filter.tenantId, term);
     where.OR = [{ id: { in: porNombre } }, { matricula: { contains: term, mode: "insensitive" } }];
   }
@@ -71,10 +57,6 @@ export async function listMedicos(tx: Prisma.TransactionClient, filter: ListMedi
 
   return { items: rows, total, page: filter.page, pageSize: filter.pageSize };
 }
-
-// ============================================================================
-// Read for action handlers
-// ============================================================================
 
 export interface MedicoParaAccion {
   id: string;
@@ -108,17 +90,7 @@ export async function getMedicoParaAccion(tx: Prisma.TransactionClient, tenantId
   return tx.medico.findUnique({ where: { id, tenantId }, select: SELECT_PARA_ACCION });
 }
 
-/**
- * Locks the target médico row (`SELECT ... FOR UPDATE`) BEFORE any caller
- * reads its current state -- same discipline as
- * modules/proveedores/infrastructure/proveedor-repository.ts's
- * `lockProveedorParaAccion` (M3 review finding, applied here from the
- * start per this task's binding rules). Every editar/baja/reactivar
- * command in this module calls this FIRST, then re-reads via a FRESH
- * statement (`getMedicoParaAccion`), so two concurrent bajas (or a baja
- * racing an edit) on the SAME médico serialize instead of both racing an
- * unlocked read. Returns `false` when no row matches.
- */
+/** Locks row with `SELECT ... FOR UPDATE` before reading state so concurrent edits/bajas serialize. */
 export async function lockMedicoParaAccion(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM fsj.medico WHERE id = ${id}::uuid AND tenant_id = ${tenantId}::uuid FOR UPDATE
@@ -126,7 +98,7 @@ export async function lockMedicoParaAccion(tx: Prisma.TransactionClient, tenantI
   return rows.length === 1;
 }
 
-/** `true` if some OTHER médico VIGENTE in the SAME tenant already has this (normalized) matrícula in the SAME jurisdiction -- mirrors migration 0049's `uq_medico_matricula_vigente` (`(tenant_id, matricula_jurisdiccion, matricula) WHERE fecha_baja IS NULL`). */
+/** Mirrors partial unique index `uq_medico_matricula_vigente` (`(tenant_id, matricula_jurisdiccion, matricula) WHERE fecha_baja IS NULL`). */
 export async function existeMatriculaVigente(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -140,10 +112,6 @@ export async function existeMatriculaVigente(
   });
   return row !== null;
 }
-
-// ============================================================================
-// Writes
-// ============================================================================
 
 export interface NuevoMedicoInput {
   tenantId: string;

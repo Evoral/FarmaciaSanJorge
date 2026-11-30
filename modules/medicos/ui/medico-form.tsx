@@ -1,6 +1,5 @@
 "use client";
 
-/** Crear/editar médico form (FASE 4 point 4.4). The page provides the surrounding panel. */
 import { crearMedicoAction, editarMedicoAction } from "./actions";
 import { SimpleForm } from "@/shared/ui/simple-form";
 import { JURISDICCIONES_MATRICULA, JURISDICCION_MATRICULA_LABELS } from "../domain/medico";

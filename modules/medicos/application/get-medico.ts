@@ -1,4 +1,3 @@
-/** `getMedico` (M06, FASE 4 point 4.4): single-row read for `/catalogos/medicos/[id]`. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";

@@ -1,12 +1,4 @@
-/**
- * `reactivarMedico` (M06, FASE 4 point 4.4, INV-G01). Mirror of
- * `dar-de-baja-medico.ts`: clears `fecha_baja`/`motivo_baja`. Same
- * lock-then-fresh-read pattern -- see that file's doc comment. Re-checks
- * matrícula uniqueness among vigentes: reactivating could otherwise collide
- * with another médico that took the same matrícula while this one was de
- * baja (migration 0007's partial unique index only excludes THIS row while
- * it is baja, not once it becomes vigente again).
- */
+/** Locks row before reading and re-checks matrícula uniqueness among vigentes: another médico may have taken it while this one was de baja (partial unique index). */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { DomainError, NotFoundError, ValidationError } from "@/shared/errors";
