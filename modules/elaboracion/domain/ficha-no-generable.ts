@@ -1,19 +1,12 @@
 /**
- * Why a ficha técnica could not be calculated, as a stable code next to the
- * Spanish message (FASE 7 point 7.2 + openspec/specs/presupuesto-receta/spec.md).
- * The message is what the farmacéutico reads (unchanged from before); the
- * code is what a caller that must NOT carry free text around -- the
- * post-confirmation generation's redirect notice (modules/recetas) -- keeps.
- *
- * Also the "is the latest ficha still current" comparison used to avoid a
- * redundant new version after an edit that did not change an item.
- * Pure, no I/O.
+ * Stable error code + Spanish message when a ficha técnica cannot be calculated
+ * (`openspec/specs/presupuesto-receta/spec.md`), plus line-equality comparison for vigencia.
  */
 import { DomainError } from "@/shared/errors";
 import { dec } from "@/shared/decimal";
 import type { LineaPesajeCalculada } from "./calcular-ficha-tecnica";
 
-/** `V1`..`V9` (openspec/specs/ficha-tecnica/spec.md; V3 was removed with the componentes' order, migration 0065) or a missing piece of configuration/data. */
+/** Validation codes from `openspec/specs/ficha-tecnica/spec.md` plus configuration/data errors. */
 export type CodigoFichaNoGenerable = "V1" | "V2" | "V4" | "V5" | "V6" | "V7" | "V8" | "V9" | "V10" | "V11" | "SIN_UNIDAD_BASE" | "DATOS_INVALIDOS";
 
 export const CODIGOS_FICHA_NO_GENERABLE: readonly CodigoFichaNoGenerable[] = [
@@ -44,7 +37,6 @@ export class FichaNoGenerableError extends DomainError {
   }
 }
 
-/** What a stored linea_pesaje looks like for the comparison below (decimals as strings). */
 export interface LineaPesajeGuardada {
   drogaId: string;
   cantidadTeorica: string | null;
@@ -52,7 +44,7 @@ export interface LineaPesajeGuardada {
   cantidadAPesar: string | null;
   unidadMedidaId: string;
   esEnraseManual: boolean;
-  /** Migration 0112; null for lines that are not a concentration (and for every line saved before it). */
+  /** Null for non-concentration lines (and legacy rows). */
   prescripcion?: string | null;
 }
 
@@ -72,12 +64,8 @@ function claveLinea(
 }
 
 /**
- * `true` when freshly calculated lines are exactly the latest ficha's
- * (same droga, unidad, manual flag and quantities, compared as decimals):
- * the stored ficha is still current, and a new version would only
- * duplicate it. The lines' position is NOT compared -- an item's
- * componentes have no order (migration 0065), and fichas saved before
- * that kept the order the componentes were loaded in.
+ * Compares calculated vs stored lines by drug, unit, manual flag, prescription, and canonical quantities.
+ * Line position is ignored because legacy fichas may have been saved before load-order tracking.
  */
 export function mismasLineasPesaje(calculadas: readonly LineaPesajeCalculada[], guardadas: readonly LineaPesajeGuardada[]): boolean {
   if (calculadas.length !== guardadas.length) return false;

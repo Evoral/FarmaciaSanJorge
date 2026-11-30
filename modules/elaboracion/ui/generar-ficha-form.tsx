@@ -1,6 +1,6 @@
 "use client";
 
-/** "Generar nueva ficha técnica" button -- no motivo/confirmation needed; only refused once the item has a CONFIRMADA preparación (see modules/elaboracion/application/generar-ficha-tecnica.ts's INV-R05/INV-P02 doc comment). */
+/** No confirmation needed; `generarFichaTecnica` refuses if a live preparación exists. */
 import { SimpleForm } from "@/shared/ui/simple-form";
 import { generarFichaTecnicaAction } from "./actions";
 

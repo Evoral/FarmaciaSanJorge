@@ -1,8 +1,6 @@
 /**
- * T1-T8 from openspec/specs/ficha-tecnica/spec.md, reproduced EXACTLY, plus one case
- * per validation V1-V9 and a dedicated R3/R7/R8 interplay case (CSP must
- * subtract the UNROUNDED teorica of the other components, never their
- * rounded cantidadAPesar).
+ * Spec test cases T1-T8 and validations V1-V9 (`openspec/specs/ficha-tecnica/spec.md`),
+ * plus R3/R7/R8 interplay (CSP must subtract unrounded teorica, never cantidadAPesar).
  */
 import { describe, it, expect } from "vitest";
 import { dec } from "@/shared/decimal";
@@ -17,7 +15,6 @@ import {
 import { MAGNITUDES_CONCENTRACION } from "./concentracion";
 import { mismasLineasPesaje } from "./ficha-no-generable";
 
-// Mirrors the seed data in prisma/migrations/.../0006_unidades_medida.
 const GRAMO: UnidadMedidaRef = { id: "gramo", tipoMagnitud: "MASA", factorABase: 1, simbolo: "g" };
 const MILIGRAMO: UnidadMedidaRef = { id: "miligramo", tipoMagnitud: "MASA", factorABase: 0.001 };
 const MILILITRO: UnidadMedidaRef = { id: "mililitro", tipoMagnitud: "VOLUMEN", factorABase: 1 };
@@ -117,7 +114,7 @@ describe("calcularFichaTecnica -- spec test cases (openspec/specs/ficha-tecnica/
     );
 
     expect(lineas[0]!.cantidadAPesar!.equals(dec("1.200"))).toBe(true);
-    expect(lineas[1]!.esEnraseManual).toBe(true); // CS
+    expect(lineas[1]!.esEnraseManual).toBe(true);
     expect(lineas[2]!.esEnraseManual).toBe(true); // CSP, R4 (mg solido vs ml vehiculo)
   });
 
@@ -352,7 +349,6 @@ describe("calcularFichaTecnica -- R3/R7/R8 interplay", () => {
     const activo = lineas.find((l) => l.drogaId === "activo")!;
     const excipiente = lineas.find((l) => l.drogaId === "excipiente")!;
 
-    // Activo: teorica 3.0005, a pesar (con exceso) 3.30055.
     expect(activo.cantidadTeorica!.toString()).toBe("3.0005");
     expect(activo.cantidadAPesar!.toString()).toBe("3.30055");
 
@@ -360,7 +356,6 @@ describe("calcularFichaTecnica -- R3/R7/R8 interplay", () => {
     // 20 - 3.0005 = 16.9995 -- not 20 - 3.30055 = 16.69945.
     expect(excipiente.cantidadTeorica!.toString()).toBe("16.9995");
     expect(dec(excipiente.cantidadTeorica!).equals(dec("16.69945"))).toBe(false);
-    // con exceso: 16.9995 * 1.10 = 18.69945
     expect(excipiente.cantidadAPesar!.toString()).toBe("18.69945");
   });
 

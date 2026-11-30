@@ -1,11 +1,3 @@
-/**
- * `listVersionesFicha` (M10, FASE 7 point 7.2 UI). Read-only, reuses
- * `fichas.generar` (same role set as `fichas.imprimir` -- both are
- * FAR+DT-only per migration 0002's seed, so unlike modules/recetas there is
- * no "broadest" permiso to prefer; `fichas.generar` is picked because
- * listing versions is what you do right before deciding whether to
- * generate another one).
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";

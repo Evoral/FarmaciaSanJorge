@@ -1,9 +1,3 @@
-/**
- * One ficha técnica version's heading -- "Versión N", its líneas de pesaje, who generated it and when -- plus its
- * "Imprimir ficha técnica" link when allowed. Shared by the ficha técnica screen (/recetas/[id]/items/[itemId]/ficha-tecnica) and
- * the toma workspace (/preparaciones/recetas/[recetaId]). Server-safe presentational component; the date comes already
- * formatted (each screen formats it its own way).
- */
 import type { ReactNode } from "react";
 import { ImprimirFichaLink } from "./imprimir-ficha-link";
 
@@ -14,9 +8,7 @@ export interface FichaVersionResumenProps {
   generadaEnTexto: string;
   generadaPorNombre: string;
   puedeImprimir: boolean;
-  /** Extra lines under the heading (e.g. the associated preparación). */
   detalle?: ReactNode;
-  /** Extra actions next to "Imprimir ficha técnica". */
   acciones?: ReactNode;
 }
 

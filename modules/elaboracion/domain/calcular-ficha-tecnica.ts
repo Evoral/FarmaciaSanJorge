@@ -1,23 +1,7 @@
 /**
- * Pure calculation of a FichaTecnica's LineaPesaje rows from an ItemReceta
- * and its ComponenteItemReceta formula (M10, FASE 1 point 1.10). No DB
- * access, no I/O.
- *
- * SOURCE OF TRUTH: openspec/specs/ficha-tecnica/spec.md. Implements rules R1-R9 and
- * validations V1-V9 EXACTLY as written there -- read that file before
- * changing anything here, it is more precise than this comment.
- *
- * All arithmetic uses `Decimal` (shared/decimal) -- `number` (float) is
- * never used for a quantity, per INV-PL-003 / the spec's own "No usar
- * float en ningun paso".
- *
- * No rounding to the balance here (spec R8, 2026-10-28): `cantidadAPesar` is
- * the ACTIVE ingredient required, at full Decimal precision. What goes on the
- * balance is the PHYSICAL weight of each partida (active x 100 / potencia),
- * and the pesada real rounds THAT to `precision_balanza`
- * (modules/preparaciones/domain/pesada-real.ts). Rounding the active first
- * turned small doses of diluted drugs (e.g. 0,15 mg of a 0,1 % lot = 150 mg
- * physical) into 0.
+ * SOURCE OF TRUTH: openspec/specs/ficha-tecnica/spec.md (rules R1-R9, validations V1-V9).
+ * No rounding to the balance here (R8): `cantidadAPesar` is the active ingredient at full Decimal precision;
+ * `pesada-real` rounds the physical partida weight (active * 100 / potencia) so small diluted doses don't round to 0.
  */
 import { Decimal, dec } from "@/shared/decimal";
 import { DomainError } from "@/shared/errors";
@@ -26,12 +10,7 @@ import { ordenarComponentes } from "./orden-componentes";
 
 export type TipoMagnitud = "MASA" | "VOLUMEN" | "UNIDADES" | "ACTIVIDAD";
 
-/**
- * The subset of UnidadMedida fields the calculator needs. `factorABase` is
- * "value in the magnitude's base unit, per 1 of this unit" -- exactly
- * fsj.unidad_medida.factor_a_base's meaning (migration 0006); a base unit
- * itself always has factorABase = 1.
- */
+/** `factorABase` is the value in the magnitude's base unit per 1 of this unit (1 for the base unit itself). */
 export interface UnidadMedidaRef {
   id: string;
   tipoMagnitud: TipoMagnitud;
@@ -40,11 +19,7 @@ export interface UnidadMedidaRef {
   simbolo?: string;
 }
 
-/**
- * PROPUESTA (fsj.forma_farmaceutica, migration 0011 -- not enumerated in
- * the plan/spec). Only CAPSULA/COMPRIMIDO are special-cased by R3/R5/V4
- * below ("formas capsulares") -- every other value behaves identically.
- */
+/** Only CAPSULA/COMPRIMIDO are special-cased as capsular forms by R3/R5/V4; all others behave identically. */
 export type FormaFarmaceutica =
   | "CAPSULA"
   | "COMPRIMIDO"
@@ -75,14 +50,14 @@ export interface ItemRecetaInput {
 
 export interface ComponenteInput {
   drogaId: string;
-  /** Frozen snapshot passed straight through to the output line (INV-F05) -- this function never reads a Droga catalog. */
+  /** Frozen snapshot (INV-F05) passed straight through to the output line. */
   drogaNombre: string;
   cantidad: Decimal | string | number | null;
   unidadMedida: UnidadMedidaRef;
   modoExpresion: ModoExpresion;
-  /** CONCENTRACION only (migration 0112): the denominator of a "per unit" concentration (mg/mL -> mL); null/omitted = %. */
+  /** CONCENTRACION only: denominator unit of a "per unit" concentration (mg/mL -> mL); null/omitted means %. */
   unidadReferencia?: UnidadMedidaRef | null;
-  /** 0-based load order (migration 0129, `ordenarComponentes`); null = loaded before it. */
+  /** 0-based load order (`ordenarComponentes`); null for legacy rows without load order. */
   posicion?: number | null;
 }
 
@@ -99,9 +74,9 @@ export interface LineaPesajeCalculada {
   /** Always the BASE unit of the line's magnitude (spec: "unidad base de la magnitud"), never the unit the component was declared in. */
   unidadMedida: UnidadMedidaRef;
   esEnraseManual: boolean;
-  /** 0-based position among the item's lines -- the componentes in `ordenarComponentes` order (their load order, 0129). */
+  /** 0-based position in `ordenarComponentes` order (with CSP last). */
   orden: number;
-  /** A CONCENTRACION line's prescription and breakdown ("5 % × 30 mL", migration 0112); null/omitted for every other line. */
+  /** Concentration prescription breakdown ("5 % × 30 mL"); null/omitted otherwise. */
   prescripcion?: string | null;
 }
 
@@ -120,12 +95,12 @@ function fail(code: string, message: string): never {
   throw new FichaTecnicaValidationError(code, message);
 }
 
-/** Converts `valor` (expressed in `unidad`) into `unidad`'s magnitude base unit (R9). */
+/** R9: converts `valor` to `unidad`'s magnitude base unit. */
 function aBase(valor: Decimal, unidad: UnidadMedidaRef): Decimal {
   return valor.times(dec(unidad.factorABase));
 }
 
-/** R7 + R8 (no rounding -- see the module doc comment). */
+/** R7 + R8 (unrounded active quantity). */
 function calcularLineaNoManual(
   c: ComponenteInput,
   orden: number,
@@ -161,18 +136,7 @@ function calcularLineaManual(c: ComponenteInput, orden: number, unidadBase: Unid
   };
 }
 
-/**
- * Generates the LineaPesaje rows for one ItemReceta, one per componente in
- * `ordenarComponentes` order. Throws `FichaTecnicaValidationError` (never
- * generates a ficha) on V1-V9 (V3 no longer exists: componentes have no
- * order since migration 0065).
- *
- * `unidadesBase` resolves, for each `TipoMagnitud` that appears among the
- * components/total, the BASE UnidadMedidaRef to tag the output line with
- * (spec: LineaPesaje.unidadMedida is always the base unit of its
- * magnitude) -- callers resolve this from the unidad_medida catalog
- * (`WHERE es_base`) before calling, keeping this function DB-free.
- */
+/** Generates LineaPesaje rows for one ItemReceta (rules R1-R9, validations V1-V9 in `openspec/specs/ficha-tecnica/spec.md`). */
 export function calcularFichaTecnica(
   item: ItemRecetaInput,
   componentes: ComponenteInput[],
@@ -195,7 +159,7 @@ export function calcularFichaTecnica(
     fail("V9", `cantidadUnidades must be a positive integer, got ${item.cantidadUnidades}`);
   }
 
-  // Load order (0129), except that the ficha always weighs the CSP last: it is the enrase (user decision, 2026-11-18).
+  // Weigh CSP last regardless of load order because it is the enrase.
   const porCarga = ordenarComponentes(componentes);
   const ordenados = [...porCarga.filter((c) => c.modoExpresion !== "CSP"), ...porCarga.filter((c) => c.modoExpresion === "CSP")];
 
@@ -219,12 +183,12 @@ export function calcularFichaTecnica(
 
   const esCapsular = FORMAS_CAPSULARES.has(item.formaFarmaceutica);
 
-  // V4 -- only applies to non-capsular forms (T3's clarification).
+  // V4 -- only applies to non-capsular forms.
   if (csp.length === 1 && !esCapsular && (item.cantidadTotal === null || item.unidadTotal === null)) {
     fail("V4", "CSP present on a non-capsular form requires cantidadTotal and unidadTotal");
   }
 
-  // V10 / V11 -- a concentration needs a total in masa or volumen on a non-capsular forma (migration 0112).
+  // V10 / V11: concentration requires a non-capsular forma with total in masa or volumen.
   for (const c of ordenados) {
     if (c.modoExpresion !== "CONCENTRACION") continue;
     const total = item.cantidadTotal === null || esCapsular ? null : item.unidadTotal;
@@ -274,7 +238,6 @@ export function calcularFichaTecnica(
       continue;
     }
 
-    // c.modoExpresion === "CSP"
     if (esCapsular) {
       // R5: capsules/tablets always complete the excipient by volume when preparing.
       lineas.push(calcularLineaManual(c, orden, unidadBaseComponente, excesoPct));

@@ -1,18 +1,6 @@
 /**
- * Spanish messages for the calculator's V1-V9 validation codes (FASE 7
- * point 7.2). `modules/elaboracion/domain/calcular-ficha-tecnica.ts` throws
- * `FichaTecnicaValidationError` with an English, developer-facing message
- * (by design -- see that file's doc comment: "assert on `validationCode`
- * in tests, not on message text"). This is the ONLY place that turns a
- * `V<n>` code into the message a farmacéutico actually reads.
- *
- * SOURCE OF TRUTH for the wording: openspec/specs/ficha-tecnica/spec.md "Validaciones".
- * V5 gets special billing here because `modules/recetas/domain/receta.ts`
- * deliberately does NOT check it at receta alta time (its own doc comment
- * explains why: V5 needs each componente resolved to its magnitude's base
- * unit, which only the calculator does) -- so THIS is the first point in
- * the whole flow where a V5 receta is ever rejected, and the message says
- * so explicitly instead of reading like every other validation.
+ * Spanish messages for `FichaTecnicaValidationError` codes (`openspec/specs/ficha-tecnica/spec.md` "Validaciones").
+ * V5 is explained in detail because receta alta does not check it (it requires base-unit resolution).
  */
 export const MENSAJES_VALIDACION_FICHA: Readonly<Record<string, string>> = {
   V1: "El ítem no tiene componentes cargados: no se puede generar una ficha técnica sin al menos un componente.",
@@ -33,7 +21,6 @@ export const MENSAJES_VALIDACION_FICHA: Readonly<Record<string, string>> = {
 
 const MENSAJE_GENERICO = "El ítem tiene datos inválidos para generar la ficha técnica.";
 
-/** Maps a `FichaTecnicaValidationError.validationCode` (e.g. `"V5"`) to its Spanish message. Falls back to a generic message for a code not in the table (defensive -- every V1-V9 the calculator can throw is listed above). */
 export function mensajeParaCodigoValidacion(codigo: string): string {
   return MENSAJES_VALIDACION_FICHA[codigo] ?? MENSAJE_GENERICO;
 }

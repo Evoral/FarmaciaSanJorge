@@ -1,16 +1,13 @@
 /**
- * The order an item's componentes are shown and calculated in. Every reader that lists them -- the ficha técnica's
- * lines, the etiqueta's Rp/, the receta detail, the preparación screens, the paciente's history -- sorts them with
- * this ONE rule: the order they were loaded in (`posicion`, migration 0129; no reorder control, the receta is loaded
- * again to change it). Componentes loaded before 0129 have no `posicion` and keep the old rule: componentes with a
- * quantity (TOTAL / POR_DOSIS / CONCENTRACION) first, then CS, then the CSP last; ties by droga name. Pure, no I/O.
+ * Canonical component order: load order (`posicion`) when present; legacy rows without `posicion`
+ * sort quantity modes (TOTAL / POR_DOSIS / CONCENTRACION) first, then CS, then CSP, breaking ties by droga name.
  */
 import type { ModoExpresion } from "./calcular-ficha-tecnica";
 
 export interface ComponenteOrdenable {
   modoExpresion: ModoExpresion;
   drogaNombre: string;
-  /** 0-based load order (migration 0129); null/omitted = loaded before it. Every reader of saved componentes passes it. */
+  /** 0-based load order; null/omitted for legacy rows. */
   posicion?: number | null;
 }
 
@@ -21,7 +18,6 @@ function compararComponentes(a: ComponenteOrdenable, b: ComponenteOrdenable): nu
   return RANGO_MODO[a.modoExpresion] - RANGO_MODO[b.modoExpresion] || a.drogaNombre.localeCompare(b.drogaNombre, "es", { sensitivity: "base" });
 }
 
-/** A sorted copy of `componentes` (see the module doc comment). */
 export function ordenarComponentes<T extends ComponenteOrdenable>(componentes: readonly T[]): T[] {
   return [...componentes].sort(compararComponentes);
 }

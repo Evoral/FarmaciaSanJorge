@@ -1,18 +1,7 @@
 /**
- * Is a ficha técnica still VIGENTE for its ítem? (openspec/specs/reserva-stock-preparacion/spec.md R18,
- * openspec/specs/ficha-tecnica/spec.md "Versiones, vigencia y preparación"). A ficha is vigente when:
- *   (a) it is the ítem's LATEST version, and
- *   (b) recomputing the ítem's líneas from its CURRENT data (forma, totals, componentes, cantidades) with the current
- *       weighing parameters gives exactly its líneas (`mismasLineasPesaje`).
- *
- * (b) is the same rule the automatic regeneration after a receta edit uses (`generarFichaTecnica` with
- * `soloSiDesactualizada`), so "desactualizada" means exactly "generating now would create a new version". Chosen over
- * timestamps: `item_receta` has no change timestamp, `editarReceta` rewrites every ítem even when unchanged, and a
- * generation that started before an edit committed could carry an earlier `generada_en`. An ítem whose current data no
- * longer computes (V1-V9...) cannot be verified: it counts as not vigente, with the reason.
- *
- * Not a use case: callers run it inside their own transaction (the reserva, under the receta + ítem locks; the toma
- * workspace's read). Plain reads only.
+ * Vigencia of a ficha técnica (`openspec/specs/reserva-stock-preparacion/spec.md` R18,
+ * `openspec/specs/ficha-tecnica/spec.md`). Recomputes lines instead of comparing timestamps because
+ * `item_receta` has no change timestamp and edits rewrite every ítem; runs inside the caller's transaction.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { FichaNoGenerableError, mismasLineasPesaje } from "../domain/ficha-no-generable";
@@ -26,7 +15,6 @@ export type EstadoFichaDeItem =
 export const MENSAJE_FICHA_DESACTUALIZADA =
   "La ficha técnica de este ítem está desactualizada: no corresponde a los datos actuales del ítem. Generá la ficha técnica de nuevo antes de reservar el stock.";
 
-/** `fichaTecnicaId` against the ítem's latest version and its current data -- see this file's doc comment. */
 export async function evaluarFichaDeItemEnTx(
   tx: Prisma.TransactionClient,
   tenantId: string,

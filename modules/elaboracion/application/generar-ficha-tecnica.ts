@@ -1,76 +1,7 @@
 /**
- * `generarFichaTecnica` (M10, FASE 7 point 7.2). FAR/DT (plan §7:
- * `fichas.generar` -- migration 0002 seed grants FARMACEUTICO +
- * DIRECTOR_TECNICO, no other role). Loads the item_receta + its
- * componentes + drogas (frozen name only, per INV-F05 -- see
- * `ficha-repository.ts`'s `getComponentesParaFicha`) + the tenant's
- * weighing parameters, calls the EXISTING pure calculator
- * (modules/elaboracion/domain/calcular-ficha-tecnica.ts, FASE 1 point
- * 1.10 -- NOT reimplemented or modified here), maps its V1-V9 errors to
- * Spanish, and writes `ficha_tecnica` + `linea_pesaje` in ONE transaction
- * with `version` = current max + 1 under a row lock (see
- * `ficha-repository.ts`'s module doc comment for the concurrency argument).
- *
- * ============================================================================
- * INV-R05 / INV-P02 -- regeneration while a preparación exists (task
- * question, answered here with the actual schema, not a guess):
- * ============================================================================
- * The SCHEMA never refuses a new version, whatever the state of any
- * preparación on the item's current latest ficha (this command does, as a
- * business rule -- see "Net effect" below). Here is why, read directly from
- * the two migrations that own these invariants:
- *
- *  - INV-R05 (migration 0012, prisma/migrations/.../0012_.../migration.sql):
- *    `ficha_tecnica` and `linea_pesaje` have NO UPDATE/DELETE grant AT ALL
- *    (`REVOKE UPDATE, DELETE, TRUNCATE ... FROM fsj_app` + a
- *    forbid_update_delete trigger that rejects even fsj_owner). This is
- *    UNCONDITIONAL immutability -- it does not check for a preparación
- *    before rejecting a write, because there is no code path that could
- *    ever attempt one: nothing in this codebase ever UPDATEs a
- *    ficha_tecnica or linea_pesaje row. "A ficha with a preparación is
- *    never modified" is therefore true, but strictly weaker than what is
- *    actually enforced -- NO ficha, with or without a preparación, is EVER
- *    modified. Versioning (a NEW row, not a modification of the old one)
- *    is the only way this schema supports "regenerating" a ficha, and nothing
- *    in migration 0012 conditions that on preparación state.
- *  - INV-P02 (migration 0013, .../0013_preparacion_etiqueta/migration.sql):
- *    `uq_preparacion_ficha_activa` is a partial unique index on
- *    `(tenant_id, ficha_tecnica_id) WHERE estado <> 'DESCARTADA'` -- it
- *    constrains preparaciones PER FICHA VERSION, not per item_receta. It
- *    says nothing about whether a NEW ficha_tecnica row (a different id,
- *    with its own, empty set of preparaciones) may be inserted while an
- *    OLDER version's preparación is INICIADA or CONFIRMADA.
- *    INV-PRP-003 (`uq_preparacion_item_confirmada`, also migration 0013) is
- *    the only invariant that reaches across versions -- it caps CONFIRMADA
- *    preparaciones at one per item_receta, but that is a constraint on
- *    CONFIRMING a preparación later (M11/FASE 8), not on generating a
- *    ficha now.
- *
- * Net effect: generating version N+1 while version N has a live
- * preparación is allowed by the schema but REFUSED here (business rules,
- * not DB invariants):
- *   - CONFIRMADA: INV-PRP-003 already forbids ever confirming another
- *     preparación for this item_receta, so a new version could never be
- *     prepared and would only clutter the item's history. An asiento later
- *     dejado "sin efecto" keeps its CONFIRMADA preparación, so the item
- *     stays closed.
- *   - INICIADA (2026-10-15, openspec/specs/reserva-stock-preparacion/spec.md R20):
- *     its stock is reserved on version N; a version N+1 would leave that
- *     reserva on a superseded ficha. Release the reserva first. The reserva
- *     locks the same item_receta row before inserting its preparación, so
- *     the two serialize (one of them sees the other).
- * `listVersionesFicha` (ficha-repository.ts)
- * exposes each version's `preparacionActual` so the UI can surface this
- * context to the farmacéutico instead of silently hiding it.
- * ============================================================================
- *
- * The lines themselves come from `calcularLineasFicha` (shared with the
- * in-memory presupuesto, openspec/specs/presupuesto-receta/spec.md), which throws
- * `FichaNoGenerableError` (a DomainError: same Spanish message as always,
- * plus a stable code). `soloSiDesactualizada` (used by the automatic
- * regeneration after a receta edit) skips the insert when the lines are
- * exactly the latest version's -- `generada: false` then reports that
- * latest version instead of creating a duplicate one.
+ * Generates a new `ficha_tecnica` version under an `item_receta` row lock (`ficha_tecnica` and `linea_pesaje` are
+ * immutable via DB grants/trigger). Refuses when a live preparación exists (`CONFIRMADA` cannot be duplicated;
+ * `INICIADA` holds stock on the current version per `openspec/specs/reserva-stock-preparacion/spec.md` R20).
  */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -101,7 +32,7 @@ const generarFichaTecnicaInput = z.object({
 
 export interface GenerarFichaTecnicaInput {
   itemRecetaId: string;
-  /** Skip the insert when the latest version already has exactly these lines (see module doc comment). */
+  /** Skip the insert when the latest version already has these exact lines. */
   soloSiDesactualizada?: boolean;
 }
 
@@ -125,12 +56,6 @@ export const generarFichaTecnicaCommand = defineCommand({
   name: "fichas.generar",
   permiso: "fichas.generar",
   input: generarFichaTecnicaInput,
-  // INV-A01 (plan §14 / migration 0012 header): generating a ficha técnica
-  // has NO effect on stock or the libro recetario (INV-R02) -- the plan's
-  // own permission matrix (§7, "fichas.generar/imprimir") annotates the
-  // permiso itself with "Sin efecto sobre stock/libro", and §14 lists
-  // "fichas técnicas" explicitly among what is NEVER audited. This is a
-  // deliberate omission per an existing, confirmed invariant, not a gap.
   audit: {
     skip: true,
     reason:
@@ -183,11 +108,7 @@ export const generarFichaTecnicaCommand = defineCommand({
   },
 });
 
-/**
- * The líneas a ficha of the SAVED item would get now: its current data and componentes through `calcularLineasFicha`
- * (throws `FichaNoGenerableError`). Shared with `evaluarFichaDeItemEnTx` (./estado-ficha.ts), so "desactualizada" is
- * exactly "generating would create a new version". Not a use case: runs inside the caller's transaction.
- */
+/** Computes lines for a saved item inside the caller's tx; shared with `evaluarFichaDeItemEnTx` so vigencia matches generation. */
 export async function calcularLineasDeItemEnTx(tx: Prisma.TransactionClient, tenantId: string, item: ItemParaFicha): Promise<LineaFichaCalculada[]> {
   const componentesDb = await getComponentesParaFicha(tx, tenantId, item.id);
   const itemInput: ItemRecetaInput = {

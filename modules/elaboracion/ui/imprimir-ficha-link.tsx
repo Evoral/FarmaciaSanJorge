@@ -1,9 +1,3 @@
-/**
- * "Imprimir ficha técnica": opens the ficha's ticket PDF (80 mm thermal printer,
- * modules/elaboracion/infrastructure/ficha-pdf.ts) in a new tab to print it. Server-safe presentational component;
- * callers render it only with `fichas.imprimir`. `href` overrides the stored ficha's route (the toma workspace prints
- * it with the preparación's lots).
- */
 import { Printer } from "lucide-react";
 
 export function ImprimirFichaLink({

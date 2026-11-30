@@ -1,21 +1,7 @@
 /**
- * Prisma-backed access to `fsj.ficha_tecnica` / `fsj.linea_pesaje` for M10
- * (FASE 7 points 7.2/7.3). Every function runs inside an ALREADY OPEN
- * tenant transaction (`tx`), same convention as every other module's
- * repository (e.g. modules/recetas/infrastructure/receta-repository.ts).
- *
- * VERSIONING / LOCKING (7.2): `lockItemRecetaParaFicha` takes a
- * `SELECT ... FOR UPDATE` on the `item_receta` row BEFORE
- * `getMaxVersionFicha` reads the current max version. Two concurrent
- * `generarFichaTecnica` calls for the SAME item serialize on that lock: the
- * second transaction blocks until the first commits (or rolls back), then
- * sees the first one's new row in its own `MAX(version)` read -- this is
- * what prevents two simultaneous generations from both computing
- * `version = N+1` and colliding on `ficha_tecnica`'s
- * `UNIQUE (tenant_id, item_receta_id, version)` (migration 0012). Same
- * "lock the parent row to serialize a child sequence" pattern as
- * modules/usuarios/infrastructure/admin-guard.ts and every other
- * `lockXParaAccion` in this codebase.
+ * Repository for `fsj.ficha_tecnica` and `fsj.linea_pesaje` (runs inside caller's transaction).
+ * `lockItemRecetaParaFicha` locks the parent `item_receta` row `FOR UPDATE` before `getMaxVersionFicha`
+ * so concurrent generations serialize and cannot collide on `UNIQUE (tenant_id, item_receta_id, version)`.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import type { TipoMagnitud, UnidadMedidaRef, LineaPesajeCalculada, FormaFarmaceutica, ModoExpresion } from "../domain/calcular-ficha-tecnica";
@@ -29,10 +15,6 @@ import {
   type LineaConPeso,
 } from "@/modules/preparaciones/domain/excipiente-por-unidad";
 
-// ============================================================================
-// Read: item_receta + componentes (calculator inputs)
-// ============================================================================
-
 export interface ItemParaFicha {
   id: string;
   recetaId: string;
@@ -43,13 +25,7 @@ export interface ItemParaFicha {
   fraccionDosisPorUnidad: string;
 }
 
-/**
- * Locks the `item_receta` row `FOR UPDATE` -- see this file's module doc
- * comment. MUST be called (and awaited) before `getMaxVersionFicha` in
- * `generarFichaTecnica`. Returns `false` when no row matches (wrong id or
- * wrong tenant, indistinguishable by design -- same as every other
- * `lockXParaAccion`).
- */
+/** Locks `item_receta` `FOR UPDATE`; must run before `getMaxVersionFicha`. Returns `false` if missing or wrong tenant. */
 export async function lockItemRecetaParaFicha(tx: Prisma.TransactionClient, tenantId: string, itemRecetaId: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM fsj.item_receta WHERE id = ${itemRecetaId}::uuid AND tenant_id = ${tenantId}::uuid FOR UPDATE
@@ -93,11 +69,10 @@ export interface ComponenteParaFicha {
   unidadMedida: UnidadMedidaRef;
   modoExpresion: ModoExpresion;
   unidadReferencia: UnidadMedidaRef | null;
-  /** 0-based load order (migration 0129); null = loaded before it. */
+  /** 0-based load order; null for legacy rows. */
   posicion: number | null;
 }
 
-/** The calculator's view of a unidad_medida row (símbolo included: a concentration line's text uses it). */
 function unidadRef(u: { id: string; tipoMagnitud: string; factorABase: { toString(): string }; simbolo: string }): UnidadMedidaRef {
   return { id: u.id, tipoMagnitud: u.tipoMagnitud as TipoMagnitud, factorABase: u.factorABase.toString(), simbolo: u.simbolo };
 }
@@ -120,7 +95,7 @@ export async function getComponentesParaFicha(tx: Prisma.TransactionClient, tena
 
   return rows.map((r) => ({
     drogaId: r.drogaId,
-    // The ficha reads the name the receta was loaded with (synonym, migration 0069), like the etiqueta.
+    // Preserve the synonym the receta was loaded with.
     drogaNombre: r.drogaAlias?.texto ?? r.droga.nombre,
     cantidad: r.cantidad ? r.cantidad.toString() : null,
     unidadMedida: unidadRef(r.unidadMedida),
@@ -130,14 +105,7 @@ export async function getComponentesParaFicha(tx: Prisma.TransactionClient, tena
   }));
 }
 
-/**
- * Resolves the BASE `UnidadMedidaRef` for every `TipoMagnitud` that has one
- * (`WHERE es_base` -- INV-M02 guarantees at most one per magnitud; a
- * magnitud with zero base units configured is simply absent from the
- * returned record, which `generarFichaTecnica` treats as a hard
- * configuration error if a componente/total actually needs it).
- */
-/** A base unit, plus its símbolo (the cotización labels each costed line with it). */
+/** Resolves the single base unit (`es_base`) per `TipoMagnitud`; missing magnitudes are omitted. */
 export type UnidadBase = UnidadMedidaRef & { simbolo: string };
 
 export async function getUnidadesBase(tx: Prisma.TransactionClient): Promise<Partial<Record<TipoMagnitud, UnidadBase>>> {
@@ -152,18 +120,11 @@ export async function getUnidadesBase(tx: Prisma.TransactionClient): Promise<Par
   return result;
 }
 
-// ============================================================================
-// Read: an in-progress receta draft's references (openspec/specs/presupuesto-receta/spec.md)
-// -- the same fields getItemParaFicha/getComponentesParaFicha read from saved
-// rows, looked up by id for a formula that is not saved yet.
-// ============================================================================
-
 export interface UnidadParaBorrador {
   ref: UnidadMedidaRef;
   vigente: boolean;
 }
 
-/** GLOBAL unidad_medida catalog (DP-39) by id. */
 export async function getUnidadesParaBorrador(tx: Prisma.TransactionClient, ids: readonly string[]): Promise<Map<string, UnidadParaBorrador>> {
   if (ids.length === 0) return new Map();
   const rows = await tx.unidadMedida.findMany({
@@ -183,7 +144,6 @@ export async function getDrogasParaBorrador(
   return new Map(rows.map((r) => [r.id, { nombre: r.nombre, vigente: r.fechaBaja === null }]));
 }
 
-/** The synonym texts a draft's componentes were picked by (`droga_alias`, migration 0069), by id. */
 export async function getSinonimosParaBorrador(tx: Prisma.TransactionClient, tenantId: string, ids: readonly string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
   const rows = await tx.drogaAlias.findMany({ where: { tenantId, id: { in: [...new Set(ids)] } }, select: { id: true, texto: true } });
@@ -191,13 +151,8 @@ export async function getSinonimosParaBorrador(tx: Prisma.TransactionClient, ten
 }
 
 /**
- * `exceso_pesada_porcentaje` (openspec/specs/ficha-tecnica/spec.md
- * "ParametrosPesaje"), per tenant (`fsj.parametro`, migration 0012 backfills
- * it for every existing tenant and `scripts/create-tenant.ts` seeds it
- * for new ones). Falls back to the spec's own default (0) if the row
- * is somehow missing, rather than hard-failing generation over a
- * configuration gap the spec already gives a default for. `precision_balanza`
- * is not read here: the ficha does not round (R8), the pesada real does.
+ * Reads `exceso_pesada_porcentaje` (`openspec/specs/ficha-tecnica/spec.md`), defaulting to "0" if unconfigured.
+ * `precision_balanza` is not read here because the ficha does not round (R8).
  */
 export async function getParametrosPesaje(tx: Prisma.TransactionClient, tenantId: string): Promise<{ excesoPesadaPorcentaje: string }> {
   const row = await tx.parametro.findFirst({
@@ -207,11 +162,6 @@ export async function getParametrosPesaje(tx: Prisma.TransactionClient, tenantId
   return { excesoPesadaPorcentaje: row?.valor ?? "0" };
 }
 
-// ============================================================================
-// Version assignment + insert (7.2)
-// ============================================================================
-
-/** The lines of the item's LATEST ficha (highest version), or `null` when it has none -- to tell whether a regeneration would only duplicate it. */
 export async function getLineasUltimaFicha(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -244,7 +194,7 @@ export async function getLineasUltimaFicha(
   };
 }
 
-/** `COALESCE(MAX(version), 0)` for the item -- `generarFichaTecnica` uses `+ 1`. MUST be called AFTER `lockItemRecetaParaFicha` in the same transaction (see module doc comment). */
+/** Must be called after `lockItemRecetaParaFicha` in the same transaction. */
 export async function getMaxVersionFicha(tx: Prisma.TransactionClient, tenantId: string, itemRecetaId: string): Promise<number> {
   const rows = await tx.$queryRaw<{ max_version: number }[]>`
     SELECT COALESCE(MAX(version), 0)::int AS max_version
@@ -255,10 +205,8 @@ export async function getMaxVersionFicha(tx: Prisma.TransactionClient, tenantId:
 }
 
 /**
- * The estado of the item's LIVE preparación (INICIADA or CONFIRMADA, any ficha version; at most one, migration 0077),
- * `null` when none: `generarFichaTecnica` refuses new versions while it lives (CONFIRMADA: the item is done;
- * INICIADA: its stock is reserved on the current version -- openspec/specs/reserva-stock-preparacion/spec.md R20). Read after
- * `lockItemRecetaParaFicha`: a reserva locks the same row before inserting its preparación, so the two serialize.
+ * Returns the live preparación state (at most one per item). Read after `lockItemRecetaParaFicha`
+ * to serialize against stock reservation (`openspec/specs/reserva-stock-preparacion/spec.md` R20).
  */
 export async function estadoPreparacionVivaDeItem(tx: Prisma.TransactionClient, tenantId: string, itemRecetaId: string): Promise<"INICIADA" | "CONFIRMADA" | null> {
   const viva = await tx.preparacion.findFirst({
@@ -277,7 +225,6 @@ export interface NuevaFichaInput {
   lineas: LineaPesajeCalculada[];
 }
 
-/** INSERT `ficha_tecnica` + its `linea_pesaje` rows, in order -- both tables are fully insert-only (migration 0012: no UPDATE/DELETE grant at all), so there is nothing to roll back by hand if a later line fails other than letting the transaction abort. */
 export async function insertFichaConLineas(tx: Prisma.TransactionClient, input: NuevaFichaInput): Promise<{ id: string; version: number }> {
   const ficha = await tx.fichaTecnica.create({
     data: {
@@ -310,17 +257,13 @@ export async function insertFichaConLineas(tx: Prisma.TransactionClient, input: 
   return { id: ficha.id, version: ficha.version };
 }
 
-// ============================================================================
-// Reads for the UI (list versions, ficha detail, PDF)
-// ============================================================================
-
 export interface FichaVersionListItem {
   id: string;
   version: number;
   generadaEn: Date;
   generadaPorNombre: string;
   cantidadLineas: number;
-  /** The ficha's non-DESCARTADA preparación, if any (INV-P02: at most one). `null` means no preparación was ever started on this specific version. */
+  /** At most one non-DESCARTADA preparación per ficha version (INV-P02). */
   preparacionActual: { id: string; estado: string } | null;
 }
 
@@ -360,7 +303,7 @@ export interface LineaImprimir {
   unidadSimbolo: string;
   esEnraseManual: boolean;
   orden: number;
-  /** A concentration line's prescription and breakdown ("5 % × 30 mL", migration 0112). */
+  /** Concentration prescription breakdown (e.g. "5 % × 30 mL"). */
   prescripcion: string | null;
 }
 
@@ -386,26 +329,25 @@ export interface FichaParaImprimir {
   tenantDomicilio: string | null;
   tenantMatriculaFarmacia: string | null;
   lineas: LineaImprimir[];
-  /** The excipiente, then the material and the adicionales (insumos-preparacion), listed under the líneas. */
+  /** Excipiente, material, and adicionales (`openspec/specs/insumos-preparacion/spec.md`). */
   insumos: InsumoImprimir[];
 }
 
-/** An excipiente or insumo row of the printed list; `cantidad` in the droga's unidad base, `null` when unknown. */
+/** `cantidad` is in the droga's base unit, or `null` when unknown. */
 export interface InsumoImprimir {
   nombre: string;
   cantidad: string | null;
   unidadSimbolo: string;
-  /** An excipiente typed per unidad (migration 0113): "= 0,3975 g por cápsula", under its total; `null` otherwise. */
+  /** Per-unit excipiente detail (e.g. "= 0,3975 g por cápsula"); `null` otherwise. */
   detalle: string | null;
 }
 
-/** `por_unidad`: the excipiente typed per unidad (0113) -- in one unit once stored, the weight typed in a draft -- NULL otherwise. */
+/** `por_unidad` holds per-unit weight when stored/drafted, NULL otherwise. */
 type FilaInsumo = { nombre: string; cantidad: string | null; simbolo: string; por_unidad: string | null; factor_a_base: string; tipo_magnitud: string; es_excipiente: boolean };
 
 /**
- * The ficha's excipiente and insumos: those of its live preparación once started (stored with it, the
- * ones reserved and descontados), else the drafts typed before starting (borradores without a droga skipped). A draft
- * excipiente is the weight typed minus the ficha's drogas (`lineas`), as the reserva will compute it.
+ * Uses the live preparación's excipiente/insumos if started; otherwise falls back to drafts,
+ * subtracting the ficha's active drug weight from the typed excipiente weight as reservation will.
  */
 async function getInsumosParaImprimir(
   tx: Prisma.TransactionClient,
@@ -476,7 +418,7 @@ async function getInsumosParaImprimir(
       detalle: aPesar.porUnidad && unidades ? textoExcipientePorUnidad(aPesar.porUnidad, f.simbolo, unidades.singular) : null,
     };
   });
-  // A preparación from before migration 0092 kept its excipiente as text only.
+  // Legacy preparaciones stored excipiente as plain text without a droga reference.
   if (preparacion && !preparacion.excipienteDrogaId && preparacion.excipienteTexto) {
     insumos.unshift({ nombre: preparacion.excipienteTexto, cantidad: null, unidadSimbolo: "", detalle: null });
   }
@@ -525,11 +467,7 @@ export async function getFichaParaImprimir(tx: Prisma.TransactionClient, tenantI
   });
   if (!ficha) return null;
 
-  // fsj.receta has no direct Prisma relation to fsj.tenant (tenant_id is
-  // enforced by RLS/composite FKs, not a Tenant-side back-relation) -- the
-  // caller already knows tenantId (the SAME tenant the `findUnique` above
-  // scoped to, via RLS + the explicit filter), so this is one extra
-  // lookup by id, not a second tenant-scoping decision.
+  // `receta` has no Prisma relation to `tenant`; look up tenant metadata by the already-authorized `tenantId`.
   const tenant = await tx.tenant.findUniqueOrThrow({
     where: { id: tenantId },
     select: { razonSocial: true, nombreFantasia: true, cuit: true, domicilio: true, matriculaFarmacia: true },
@@ -581,17 +519,9 @@ export async function getFichaParaImprimir(tx: Prisma.TransactionClient, tenantI
 }
 
 /**
- * Carries the toma workspace's drafts of the item's previous ficha version over to the new one, so editing the
- * receta forgets nothing that was being prepared (the drafts are keyed by ficha / línea, and a new version has new
- * ids). Runs in `generarFichaTecnica`'s transaction, which only creates a version while the item has no live
- * preparación, i.e. while these drafts are all there is.
- *   - excipiente (0092/0113) and material / insumos adicionales (0110): copied as typed. An excipiente typed per
- *     unidad keeps its weight only while the forma is still counted by units (`porUnidadValido`): one unit's weight
- *     would otherwise read as the preparado's.
- *   - pesada en borrador (0090), matched línea by línea by droga (the n-th línea of a droga to the n-th): the lots
- *     and the motivo always; the pesada real only when the amount to weigh is unchanged (else it weighed something
- *     else); the enrase manual quantity only while both líneas are enrase manual.
- * Drafts already present on the new version (none: it was just inserted) are left alone.
+ * Carries toma drafts from the previous ficha version to the new one when regenerating after a receta edit:
+ * excipiente/insumos copy as-is (clearing per-unit weight if `porUnidadValido` became false);
+ * pesada drafts match n-th line per droga, keeping `cantidad_real` only if target amount/unit is unchanged.
  */
 export async function trasladarBorradoresDeFicha(
   tx: Prisma.TransactionClient,

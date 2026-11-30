@@ -1,6 +1,5 @@
 "use server";
 
-/** Server Action for `/recetas/[id]/items/[itemId]/ficha-tecnica` (FASE 7 point 7.2). */
 import { revalidatePath } from "next/cache";
 import { generarFichaTecnica } from "@/modules/elaboracion/application/generar-ficha-tecnica";
 import { conOperador } from "@/shared/auth/operador-context";
