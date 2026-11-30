@@ -1,8 +1,4 @@
-/**
- * `getHojaParaImprimir`: the sheet the print dialogs draw their grid from and the
- * etiqueta PDF is rendered on. Gated on `etiquetas.imprimir` (FAR/DT), NOT on
- * `config.ver`: whoever prints is not an administrator.
- */
+/** Gated on `etiquetas.imprimir` (FAR/DT), not `config.ver`, because printers are not admins. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { getEtiquetaHoja } from "../infrastructure/etiqueta-hoja-repository";

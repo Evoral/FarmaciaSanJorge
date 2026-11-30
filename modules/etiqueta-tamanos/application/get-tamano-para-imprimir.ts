@@ -1,10 +1,4 @@
-/**
- * `getTamanoParaImprimir`: resolves the size chosen in the print dialog to its
- * measures, for the etiqueta PDF route. Only an ACTIVE size of the session's
- * tenant resolves (RLS + `activo`): anything else -- unknown id, another
- * tenant's size, a deactivated one -- is `NOT_FOUND`. Gated on
- * `etiquetas.imprimir`, like the PDF itself.
- */
+/** Resolves only an active size of the tenant (`etiquetas.imprimir` gate); deactivated or missing sizes throw `NotFoundError`. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { NotFoundError } from "@/shared/errors";

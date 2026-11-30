@@ -1,22 +1,6 @@
 /**
- * `editarEtiquetaHoja`: changes the sheet (ancho, alto, margen in mm) the etiquetas
- * are printed on (openspec/specs/hoja-etiquetas/spec.md R1, R2, R5, R13). ADMINISTRADOR only
- * (`config.editar`), audited like the sizes (before /
- * after values of the three measures).
- *
- * Two rules beyond the field limits:
- *   - the printable area (sheet minus both margins) must keep the smallest label
- *     size (10 mm) each way: otherwise a field error on `margenMm`;
- *   - no ACTIVE size may stop fitting: a size that fits the current sheet but would
- *     not fit the new one rejects the edit, naming the sizes. A size that ALREADY
- *     does not fit (left as is by migration 0096) does not block the edit, or the
- *     administrator could never fix the sheet that way.
- *
- * The sheet row is locked FOR UPDATE before the active sizes are read; the size
- * commands hold it FOR SHARE while they check their fit, so neither side can slip
- * past the other (see `etiqueta-hoja-repository.ts`). `fsj.etiqueta_hoja` has no
- * surrogate id (its PK is `tenant_id`): the audit row's `entidadId` is the tenant,
- * same as modules/parametros/application/editar-parametro.ts.
+ * Updates the print sheet (`openspec/specs/hoja-etiquetas/spec.md` R1, R2, R5, R13); `fsj.etiqueta_hoja` uses `tenant_id` as PK, so `entidadId` in audit is `tenantId`.
+ * Sizes that already do not fit do not block the edit (so an admin can fix the sheet); locks `FOR UPDATE` against concurrent size checks (`FOR SHARE`).
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
@@ -28,7 +12,6 @@ import { getEtiquetaHoja, lockEtiquetaHoja, upsertEtiquetaHoja } from "../infras
 import { listEtiquetaTamanosActivos } from "../infrastructure/etiqueta-tamano-repository";
 import { medidaMmEnRango } from "./medida-mm";
 
-/** Exported for tests/unit/etiqueta-hoja-use-cases.test.ts. */
 export const editarEtiquetaHojaInput = z
   .object({
     anchoMm: medidaMmEnRango(HOJA_MM_MIN, HOJA_MM_MAX),
@@ -37,7 +20,7 @@ export const editarEtiquetaHojaInput = z
   })
   .strict();
 
-/** PRE-parse shape (raw `FormData` strings): `execute()` still runs the real zod parse. */
+/** Pre-parse shape (raw `FormData` strings). */
 export interface EditarEtiquetaHojaInput {
   anchoMm: string;
   altoMm: string;

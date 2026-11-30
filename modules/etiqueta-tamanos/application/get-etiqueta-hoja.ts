@@ -1,4 +1,3 @@
-/** `getEtiquetaHoja`: the sheet for the admin screen (`/admin/configuracion/etiquetas`). `config.ver`. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { getEtiquetaHoja as getEtiquetaHojaRepo } from "../infrastructure/etiqueta-hoja-repository";

@@ -1,10 +1,6 @@
 /**
- * `crearEtiquetaTamano`: adds a size (name + width x height in mm) the
- * farmacia can print etiquetas on. ADMINISTRADOR only (`config.editar`), no
- * password re-authentication (user decision, 2026-10-21). The name must be
- * unique per tenant, case-insensitively (the unique index of migration 0066
- * is the authority; the pre-check just gives a clear message). The size must
- * fit the sheet at least once (openspec/specs/hoja-etiquetas/spec.md R5).
+ * Adds a label size; case-insensitive name uniqueness is enforced by the DB unique index.
+ * Size must fit the sheet at least once (`openspec/specs/hoja-etiquetas/spec.md` R5).
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -16,7 +12,6 @@ import { existeNombre, insertEtiquetaTamano } from "../infrastructure/etiqueta-t
 import { exigirQueEntreEnHoja } from "./entra-en-hoja";
 import { medidaMmInput } from "./medida-mm";
 
-/** Exported for tests/unit/etiqueta-tamanos-validacion.test.ts. */
 export const crearEtiquetaTamanoInput = z
   .object({
     nombre: nonEmptyString.max(NOMBRE_MAX_LENGTH, `El nombre no puede superar los ${NOMBRE_MAX_LENGTH} caracteres.`),
@@ -25,7 +20,7 @@ export const crearEtiquetaTamanoInput = z
   })
   .strict();
 
-/** PRE-parse shape (raw `FormData` strings): `execute()` still runs the real zod parse. */
+/** Pre-parse shape (raw `FormData` strings). */
 export interface CrearEtiquetaTamanoInput {
   nombre: string;
   anchoMm: string;

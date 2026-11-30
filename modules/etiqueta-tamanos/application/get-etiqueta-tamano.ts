@@ -1,4 +1,3 @@
-/** `getEtiquetaTamano`: one size for the admin detail screen (`/admin/configuracion/etiquetas/[id]`). `config.ver`. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";

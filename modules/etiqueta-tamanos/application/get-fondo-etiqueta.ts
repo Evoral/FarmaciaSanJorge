@@ -1,8 +1,4 @@
-/**
- * Configurable red background for the preparado's etiqueta (`etiqueta_hoja.formas_fondo_rojo` and `tono_fondo_rojo`,
- * migration 0130). Two gates, like the sheet (./get-etiqueta-hoja.ts, ./get-hoja-para-imprimir.ts): the admin screen
- * reads it with `config.ver`; print workflows with `etiquetas.imprimir`.
- */
+/** Two permission gates (`config.ver` for admin, `etiquetas.imprimir` for print workflows). */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { getFondoEtiqueta as getFondoEtiquetaRepo } from "../infrastructure/etiqueta-hoja-repository";

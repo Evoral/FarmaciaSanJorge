@@ -1,15 +1,4 @@
-/**
- * Prisma-backed access to `fsj.etiqueta_tamano` (migration 0066). Tenant-
- * scoped: every function runs inside an ALREADY OPEN tenant transaction
- * (`tx`, handed in by `shared/usecase.ts`), so RLS already restricts every
- * statement to the session's tenant; `tenantId` is still passed on writes
- * (it is part of the row) and used as an extra filter on reads, same
- * discipline as every other tenant-scoped repository.
- *
- * `ancho_mm`/`alto_mm` are `numeric(5,1)`: Prisma hands them back as
- * `Decimal`, converted here to plain numbers (a `Decimal` can not cross into
- * a client component) and written as fixed one-decimal strings.
- */
+/** `ancho_mm`/`alto_mm` (`numeric(5,1)`) are converted to plain numbers for client components and written as 1-decimal strings. */
 import type { Prisma } from "@/generated/prisma/client";
 import type { EtiquetaTamano } from "../domain/etiqueta-tamano";
 
@@ -25,13 +14,11 @@ function toAdmin(row: { id: string; nombre: string; anchoMm: { toNumber(): numbe
   return { id: row.id, nombre: row.nombre, anchoMm: row.anchoMm.toNumber(), altoMm: row.altoMm.toNumber(), activo: row.activo, createdAt: row.createdAt, updatedAt: row.updatedAt };
 }
 
-/** Every size of the tenant, deactivated ones included: active first, then by name. */
 export async function listEtiquetaTamanos(tx: Prisma.TransactionClient, tenantId: string): Promise<EtiquetaTamanoAdmin[]> {
   const rows = await tx.etiquetaTamano.findMany({ where: { tenantId }, orderBy: [{ activo: "desc" }, { nombre: "asc" }], select: SELECT_ADMIN });
   return rows.map(toAdmin);
 }
 
-/** Only the active sizes, by name: what the print dialog offers. */
 export async function listEtiquetaTamanosActivos(tx: Prisma.TransactionClient, tenantId: string): Promise<EtiquetaTamano[]> {
   const rows = await tx.etiquetaTamano.findMany({ where: { tenantId, activo: true }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, anchoMm: true, altoMm: true } });
   return rows.map((row) => ({ id: row.id, nombre: row.nombre, anchoMm: row.anchoMm.toNumber(), altoMm: row.altoMm.toNumber() }));
@@ -42,17 +29,12 @@ export async function getEtiquetaTamano(tx: Prisma.TransactionClient, tenantId: 
   return row ? toAdmin(row) : null;
 }
 
-/** The size, only if it is ACTIVE (a deactivated size can not be printed on). */
 export async function getEtiquetaTamanoActivo(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<EtiquetaTamano | null> {
   const row = await tx.etiquetaTamano.findFirst({ where: { id, tenantId, activo: true }, select: { id: true, nombre: true, anchoMm: true, altoMm: true } });
   return row ? { id: row.id, nombre: row.nombre, anchoMm: row.anchoMm.toNumber(), altoMm: row.altoMm.toNumber() } : null;
 }
 
-/**
- * `true` if ANOTHER size of the tenant already has this name, compared
- * case-insensitively (mirrors `uq_etiqueta_tamano_tenant_nombre`, which
- * remains the authority). `excludeId` lets an edit ignore the row itself.
- */
+/** Case-insensitive duplicate check mirroring `uq_etiqueta_tamano_tenant_nombre` (DB index is authoritative). */
 export async function existeNombre(tx: Prisma.TransactionClient, tenantId: string, nombre: string, excludeId?: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM fsj.etiqueta_tamano
@@ -64,7 +46,7 @@ export async function existeNombre(tx: Prisma.TransactionClient, tenantId: strin
   return rows.length > 0;
 }
 
-/** Locks the row (`SELECT ... FOR UPDATE`) BEFORE the caller reads its state, so a concurrent edit/baja can not interleave (same discipline as modules/unidades). */
+/** Acquires `FOR UPDATE` before caller reads state to prevent concurrent edit/baja races. */
 export async function lockEtiquetaTamano(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM fsj.etiqueta_tamano WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid FOR UPDATE
@@ -72,12 +54,7 @@ export async function lockEtiquetaTamano(tx: Prisma.TransactionClient, tenantId:
   return rows.length === 1;
 }
 
-/**
- * Locks EVERY active size of the tenant (`SELECT ... FOR UPDATE`) and returns
- * their ids. Used by the baja so the "at least one active size" rule is checked
- * against rows no concurrent baja can change; `ORDER BY id` fixes the lock order
- * so two bajas can not deadlock on each other.
- */
+/** Locks all active sizes in `id` order (`FOR UPDATE`) so concurrent bajas cannot deadlock or leave zero active sizes. */
 export async function lockEtiquetaTamanosActivos(tx: Prisma.TransactionClient, tenantId: string): Promise<string[]> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM fsj.etiqueta_tamano WHERE tenant_id = ${tenantId}::uuid AND activo ORDER BY id FOR UPDATE

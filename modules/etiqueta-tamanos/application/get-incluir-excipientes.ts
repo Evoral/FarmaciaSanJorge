@@ -1,8 +1,4 @@
-/**
- * Where the toma's "Incluir excipientes en la etiqueta" switch starts (`etiqueta_hoja.incluir_excipientes`, migration
- * 0117). Two gates, like the sheet (./get-etiqueta-hoja.ts, ./get-hoja-para-imprimir.ts): the admin screen reads it with
- * `config.ver`; the toma, whose "Imprimir etiquetas" generates the etiquetas, with `etiquetas.generar`.
- */
+/** Two permission gates (`config.ver` for admin, `etiquetas.generar` for printing). */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { getIncluirExcipientes as getIncluirExcipientesRepo } from "../infrastructure/etiqueta-hoja-repository";

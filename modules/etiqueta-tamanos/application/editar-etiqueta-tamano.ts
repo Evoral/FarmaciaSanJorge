@@ -1,15 +1,6 @@
 /**
- * `editarEtiquetaTamano`: changes the name and/or the measures of a size.
- * ADMINISTRADOR only (`config.editar`). Past
- * etiquetas are not affected: the size is only used at the moment of
- * printing (the PDF is rendered on demand, nothing stores the size). The
- * measures must fit the sheet at least once (openspec/specs/hoja-etiquetas/spec.md R5),
- * so a size that does not fit is edited to fit (or deactivated).
- *
- * Locks the row FIRST and reads its current state with a fresh statement
- * afterwards -- same discipline as modules/unidades/application/editar-unidad.ts
- * (see modules/proveedores/application/dar-de-baja-proveedor.ts for the race
- * it closes).
+ * Past etiquetas are unaffected (PDFs are rendered on demand); measures must fit the sheet (`openspec/specs/hoja-etiquetas/spec.md` R5).
+ * Locks the row before reading to prevent concurrent edit/baja races.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
@@ -22,7 +13,6 @@ import { NOMBRE_DUPLICADO_MESSAGE } from "./crear-etiqueta-tamano";
 import { exigirQueEntreEnHoja } from "./entra-en-hoja";
 import { medidaMmInput } from "./medida-mm";
 
-/** Exported for tests/unit/etiqueta-tamanos-validacion.test.ts. */
 export const editarEtiquetaTamanoInput = z
   .object({
     id: uuid,
@@ -32,7 +22,7 @@ export const editarEtiquetaTamanoInput = z
   })
   .strict();
 
-/** PRE-parse shape (raw `FormData` strings): `execute()` still runs the real zod parse. */
+/** Pre-parse shape (raw `FormData` strings). */
 export interface EditarEtiquetaTamanoInput {
   id: string;
   nombre: string;

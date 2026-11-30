@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * Form for configurable red background on preparado etiquetas (`/admin/configuracion/etiquetas`, migration 0130).
- * Mirrors `incluir-excipientes-form.tsx`: uses `ReauthAwareForm`, keeps user input on error, and responds to container
- * queries down to 375px.
- */
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";
 import { TONOS_FONDO_ROJO, type TonoFondoRojoKey } from "../domain/etiqueta-fondo";
 import { FORMA_FARMACEUTICA_LABELS } from "@/shared/labels/enum-labels";

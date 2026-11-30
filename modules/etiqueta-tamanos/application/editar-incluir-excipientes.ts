@@ -1,8 +1,4 @@
-/**
- * `editarIncluirExcipientes`: whether the toma's "Incluir excipientes en la etiqueta" switch starts on (migration 0117;
- * every tenant starts off). ADMINISTRADOR only (`config.editar`), audited like the sheet: `fsj.etiqueta_hoja` has no
- * surrogate id, so the audit row's `entidadId` is the tenant. Etiquetas already generated keep their content.
- */
+/** `fsj.etiqueta_hoja` has no surrogate id, so `entidadId` in audit is `tenantId`; existing etiquetas keep their content. */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { getIncluirExcipientes, lockEtiquetaHoja, upsertIncluirExcipientes } from "../infrastructure/etiqueta-hoja-repository";

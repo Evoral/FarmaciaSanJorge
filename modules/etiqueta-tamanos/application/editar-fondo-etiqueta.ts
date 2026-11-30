@@ -1,8 +1,4 @@
-/**
- * `editarFondoEtiqueta`: configurable red background for the preparado's etiqueta (migration 0130).
- * ADMINISTRADOR only (`config.editar`), audited like the sheet: `fsj.etiqueta_hoja` has no
- * surrogate id, so the audit row's `entidadId` is the tenant.
- */
+/** `fsj.etiqueta_hoja` has no surrogate id, so `entidadId` in audit is `tenantId`. */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { getFondoEtiqueta, lockEtiquetaHoja, upsertFondoEtiqueta } from "../infrastructure/etiqueta-hoja-repository";
@@ -11,7 +7,6 @@ import { FORMAS_FARMACEUTICAS } from "@/modules/recetas/domain/receta";
 
 export const editarFondoEtiquetaInput = z
   .object({
-    // A forma checked twice is stored once.
     formasFondoRojo: z.array(z.enum(FORMAS_FARMACEUTICAS)).transform((formas) => [...new Set(formas)]),
     tonoFondoRojo: z.enum(TONOS_FONDO_ROJO_KEYS),
   })

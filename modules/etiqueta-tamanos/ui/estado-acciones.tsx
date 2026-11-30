@@ -1,11 +1,6 @@
 "use client";
 
-/**
- * Baja / reactivación of a tamaño de etiqueta (`/admin/configuracion/etiquetas/[id]`).
- * Both need a motivo (kept in the audit trail) and recent re-authentication, so
- * this composes the shared card + motivo field with `ReauthAwareForm` -- the same
- * shape as modules/usuarios/ui/estado-acciones.tsx.
- */
+/** Baja/reactivación require a motivo (audit trail) and recent re-authentication via `ReauthAwareForm`. */
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";
 import { CollapsibleActionCard, MotivoField } from "@/shared/ui/motivo-form";
 import { darDeBajaEtiquetaTamanoAction, reactivarEtiquetaTamanoAction } from "./actions";

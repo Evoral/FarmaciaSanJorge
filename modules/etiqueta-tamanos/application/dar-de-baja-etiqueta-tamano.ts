@@ -1,11 +1,6 @@
 /**
- * `darDeBajaEtiquetaTamano`: deactivates a size (`activo = false`) so it is no
- * longer offered when printing. The row is never deleted (fsj_app has no
- * DELETE) and can be reactivated. ADMINISTRADOR only (`config.editar`); the
- * motivo goes to the audit trail (the table has
- * no motivo column). The tenant must keep at least one ACTIVE size (the print
- * dialog would have nothing to offer): the active rows are locked before the
- * check, so two concurrent bajas can not both pass it.
+ * Deactivates a size (never deleted; `fsj_app` has no DELETE); `motivo` goes to the audit trail.
+ * Locks all active sizes first so concurrent bajas cannot leave zero active sizes for printing.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";

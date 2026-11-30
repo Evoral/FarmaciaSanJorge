@@ -1,8 +1,3 @@
-/**
- * `listEtiquetaTamanos`: every size of the farmacia, deactivated ones
- * included, for the admin screen (`/admin/configuracion/etiquetas`).
- * `config.ver` (ADMINISTRADOR only, like the rest of Configuración).
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { listEtiquetaTamanos as listEtiquetaTamanosRepo } from "../infrastructure/etiqueta-tamano-repository";

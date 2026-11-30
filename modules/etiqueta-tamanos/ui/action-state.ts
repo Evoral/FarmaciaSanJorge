@@ -1,10 +1,4 @@
-/**
- * Shared Server Action result shape for `/admin/configuracion/etiquetas`.
- * Own copy per module (same convention as modules/parametros/ui/action-state.ts).
- * Every command of this module requires recent re-authentication, so the
- * `reauth-required` variant is how a Server Action surfaces
- * `StepUpRequiredError` -- see modules/auth/ui/reauth-aware-form.tsx.
- */
+/** `"reauth-required"` surfaces `StepUpRequiredError` to `ReauthAwareForm`. */
 export type EtiquetaTamanoActionState =
   | { status: "idle" }
   | { status: "error"; message: string; fields?: string[] }

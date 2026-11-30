@@ -1,11 +1,4 @@
-/**
- * `reactivarEtiquetaTamano`: the mirror of `darDeBajaEtiquetaTamano` -- the
- * size is offered again when printing. ADMINISTRADOR only (`config.editar`);
- * the motivo goes to the audit trail. A size
- * that does not fit the sheet is not reactivated (openspec/specs/hoja-etiquetas/spec.md
- * R5): the form only has the motivo, so the refusal is a plain domain error and
- * the administrator edits the size first.
- */
+/** Refuses reactivation if the size no longer fits the sheet (`openspec/specs/hoja-etiquetas/spec.md` R5); admin must edit it first. */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { DomainError, NotFoundError } from "@/shared/errors";

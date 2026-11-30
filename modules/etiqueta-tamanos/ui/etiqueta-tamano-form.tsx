@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Crear/editar tamaño de etiqueta (`/admin/configuracion/etiquetas`). Nombre
- * plus the label's ancho x alto in mm (decimal comma or dot, one decimal). Uses
- * `ReauthAwareForm` (keeps what was typed on an error). The page provides
- * the surrounding panel.
- */
 import { useRouter } from "next/navigation";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";
 import { areaUtilMm } from "@/modules/etiqueta-tamanos/domain/etiqueta-hoja";
@@ -17,14 +11,12 @@ import { MedidaMmField } from "./medida-mm-field";
 export interface EtiquetaTamanoFormProps {
   mode: "crear" | "editar";
   tamano?: { id: string; nombre: string; anchoMm: number; altoMm: number };
-  /** The sheet the size has to fit (spec R5): its printable area is the largest size, shown in the help text. */
+  /** Sheet used to show max printable area (`openspec/specs/hoja-etiquetas/spec.md` R5). */
   hoja?: HojaEtiqueta;
   disabled: boolean;
-  /** Where to go after a successful create (the list, which closes the "Nuevo tamaño" panel). */
   volverA?: string;
 }
 
-/** `100` -> "100", `42.5` -> "42,5": what an es-AR user types. */
 function medidaParaInput(valor: number | undefined): string {
   if (valor === undefined) return "";
   return String(valor).replace(".", ",");

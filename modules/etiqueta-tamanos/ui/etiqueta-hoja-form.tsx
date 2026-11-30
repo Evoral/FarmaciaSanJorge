@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * Edit the sheet the etiquetas are printed on (`/admin/configuracion/etiquetas`):
- * ancho x alto and margen in mm (decimal comma or dot, one decimal). Uses
- * `ReauthAwareForm` (it keeps what was typed on an error and marks the offending field). The page provides the surrounding panel.
- */
 import { useRouter } from "next/navigation";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";
 import { HOJA_MM_MAX, HOJA_MM_MIN, MARGEN_MM_MAX, MARGEN_MM_MIN } from "@/modules/etiqueta-tamanos/domain/etiqueta-hoja";
@@ -16,11 +11,9 @@ import { MedidaMmField } from "./medida-mm-field";
 export interface EtiquetaHojaFormProps {
   hoja: HojaEtiqueta;
   disabled: boolean;
-  /** Where to go after a successful save (the list, which closes the edit panel). */
   volverA?: string;
 }
 
-/** `210` -> "210", `4.5` -> "4,5": what an es-AR user types. */
 function medidaParaInput(valor: number): string {
   return String(valor).replace(".", ",");
 }

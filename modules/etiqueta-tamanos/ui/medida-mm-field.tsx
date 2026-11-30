@@ -1,11 +1,6 @@
 "use client";
 
-/**
- * One etiqueta measure typed in mm (label ancho/alto, sheet ancho/alto/margen),
- * with the live equivalent in cm under it so a user who thinks in cm can check
- * what they typed ("100" -> "= 10 cm"). The input stays uncontrolled (the form
- * keeps what was typed on an error); the preview only reads it.
- */
+/** Input stays uncontrolled so form values are preserved on error; local state only drives the cm preview. */
 import { useState } from "react";
 import { Decimal } from "decimal.js";
 import { interpretarNumero } from "@/shared/decimal/numero-ingresado";
@@ -19,7 +14,6 @@ export interface MedidaMmFieldProps {
   disabled: boolean;
 }
 
-/** "100" -> "10 cm", "42,5" -> "4,25 cm"; `null` while the text is not a number. */
 export function equivalenteEnCm(texto: string): string | null {
   const numero = interpretarNumero(texto);
   if (!numero.ok) return null;

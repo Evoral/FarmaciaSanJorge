@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * Where the toma's "Incluir excipientes en la etiqueta" switch starts (`/admin/configuracion/etiquetas`, migration
- * 0117). Uses `ReauthAwareForm` like the sheet's form; the page provides the surrounding panel.
- */
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";
 import { editarIncluirExcipientesAction } from "./actions";
 

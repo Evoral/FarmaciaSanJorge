@@ -1,6 +1,5 @@
 "use server";
 
-/** Server Actions for `/admin/configuracion/etiquetas`. */
 import { revalidatePath } from "next/cache";
 import { crearEtiquetaTamano } from "@/modules/etiqueta-tamanos/application/crear-etiqueta-tamano";
 import { editarEtiquetaHoja } from "@/modules/etiqueta-tamanos/application/editar-etiqueta-hoja";
