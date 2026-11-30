@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * `/admin/accesos/usuarios/[id]` state-machine actions (M03, FASE 3 point 3.5):
- * shows exactly the transitions legal from the usuario's CURRENT estado
- * (mirrors modules/usuarios/domain/estado-usuario.ts, narrowed to what an
- * ADM may trigger -- reactivar is SUSPENDIDO-only, per task). BAJA is
- * never offered as a source state (terminal, DP-02 pending) -- the UI
- * says so explicitly instead of silently omitting a button.
- */
 import { suspenderUsuarioAction, reactivarUsuarioAction, darDeBajaUsuarioAction } from "./actions";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";
 import type { ButtonVariant } from "@/shared/ui/form-parts";

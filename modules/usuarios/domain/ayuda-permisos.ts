@@ -1,10 +1,4 @@
-/**
- * Plain-language help for every role-assignable permiso, shown as a hover
- * hint in the role editor (`/admin/accesos/roles`). It EXTENDS the short
- * `fsj.permiso.descripcion` with what the permiso lets a usuario do in
- * practice. Typed over every assignable code, so a new permiso without help
- * text is a compile error.
- */
+/** Hover help for role-assignable permisos in the role editor; typed so missing help is a compile error. */
 import type { Permiso, PERMISO_CATALOGO } from "@/modules/auth/domain/permisos";
 
 type PermisoAsignable = { [K in Permiso]: (typeof PERMISO_CATALOGO)[K] extends "sistema" ? never : K }[Permiso];
@@ -85,7 +79,6 @@ const AYUDA_PERMISO: Readonly<Record<PermisoAsignable, string>> = {
   "ayuda.consultar": "Usar el chat de ayuda para consultar cómo realizar tareas en el sistema.",
 };
 
-/** Help text for `codigo`, or `undefined` for a code without one (e.g. a `sistema` permiso). */
 export function ayudaDePermiso(codigo: Permiso): string | undefined {
   return Object.hasOwn(AYUDA_PERMISO, codigo) ? AYUDA_PERMISO[codigo as PermisoAsignable] : undefined;
 }

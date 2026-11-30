@@ -1,24 +1,4 @@
-/**
- * `editarRol` (DP-03 RESUELTA 2026-10-01): changes nombre, descripción and
- * permisos of a role of the session's tenant. `codigo` never changes
- * (INV-ROL-001).
- *
- * Rules (modules/usuarios/domain/roles.ts, also DB-enforced where noted):
- *   - ADMINISTRADOR (locked: consulta/gestion, no operativo) and SISTEMA cannot be edited
- *     (INV-ROL-002); SISTEMA is reported as not found (it is never shown).
- *   - The actor cannot edit a role they hold.
- *   - Escalation: the actor cannot add a permiso outside their grantable
- *     set (held permisos, plus every operativo one for an ADMINISTRADOR);
- *     permisos of the role outside that set are kept untouched
- *     (`otorgablesDelActor` / `resolverPermisosDeRol`).
- *
- * The role row is locked first (`lockRol`), so a concurrent edit/delete of
- * the same role waits and then reads the committed state -- keeps the
- * escalation check and the audit `valorAnterior` truthful. Audited as EDITAR_ROL (before/after: nombre,
- * descripción, sorted permisos). Takes effect on the next request of every
- * usuario holding the role (permisos are re-read per request, see
- * modules/auth/infrastructure/session-repository.ts).
- */
+/** Edits a tenant role (INV-ROL-001/002). Changes take effect on each usuario's next request. */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
 import { DomainError, NotFoundError, ValidationError } from "@/shared/errors";

@@ -1,17 +1,6 @@
 /**
- * Shared steps of the role / usuarios use cases (not use cases themselves):
- *
- *   - `otorgablesDelActor`: the actor's own role codes and their GRANTABLE
- *     permisos -- what they hold, plus every `operativo` permiso when they
- *     hold ADMINISTRADOR (grant authority exception, see
- *     modules/usuarios/domain/roles.ts#permisosOtorgables). Read from the
- *     DB inside the command's transaction, not from the session.
- *   - `resolverRolesAAsignar` (crearUsuario / cambiarRoles): resolves the
- *     role codes a usuarios form submitted against the SESSION's tenant
- *     roles (DP-03: roles are per-tenant data since migration 0054, so the
- *     codes cannot be a hardcoded zod enum any more), and applies the
- *     escalation rule for assignments -- nobody hands a usuario a role whose
- *     effective permisos fall outside their grantable set.
+ * Loads the actor's grantable permisos from the DB (not the stale session) and validates
+ * assigned role codes against the tenant's roles to prevent privilege escalation.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import type { Permiso } from "@/modules/auth/domain/permisos";

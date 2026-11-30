@@ -1,6 +1,5 @@
 "use server";
 
-/** Server Actions for `/admin/accesos/usuarios/[id]` (M03, FASE 3 points 3.3-3.6). */
 import { editarUsuario } from "@/modules/usuarios/application/editar-usuario";
 import { cambiarRoles } from "@/modules/usuarios/application/cambiar-roles";
 import { suspenderUsuario } from "@/modules/usuarios/application/suspender-usuario";
@@ -12,7 +11,6 @@ import { StepUpRequiredError } from "@/shared/errors";
 import { actionError } from "@/shared/ui/action-error";
 import type { UsuarioActionState } from "@/modules/usuarios/ui/action-state";
 
-/** The failure shapes of `UsuarioActionState`, so `fromError` can be returned from any of its actions. */
 type FailureState = { status: "reauth-required" } | { status: "error"; message: string; fields?: string[] };
 
 function fromError(error: unknown, fallback: string): FailureState {
@@ -46,7 +44,6 @@ export async function editarUsuarioAction(_prevState: UsuarioActionState, formDa
 }
 
 export async function cambiarRolesAction(_prevState: UsuarioActionState, formData: FormData): Promise<UsuarioActionState> {
-  // Passed through raw: cambiarRoles validates each code against the session tenant's roles (DP-03).
   const roles = formData.getAll("roles").map(String);
   try {
     await cambiarRoles({ usuarioId: String(formData.get("usuarioId") ?? ""), roles });
@@ -103,7 +100,7 @@ export async function restablecerCredencialAction(_prevState: RestablecerCredenc
   }
 }
 
-/** openspec/specs/contrasena-temporal/spec.md. Not an acción with PIN (`PERMISOS_CON_PIN_*`), so no `conOperador`. */
+/** openspec/specs/contrasena-temporal/spec.md: not an acción with PIN (`PERMISOS_CON_PIN_*`), so no `conOperador`. */
 export async function restablecerPinAction(_prevState: UsuarioActionState, formData: FormData): Promise<UsuarioActionState> {
   try {
     await restablecerPin({ usuarioId: String(formData.get("usuarioId") ?? "") });

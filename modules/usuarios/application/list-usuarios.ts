@@ -1,12 +1,3 @@
-/**
- * `listUsuarios` (M03, FASE 3 point 3.1). Read-only: search by
- * nombre/apellido/email/dni, filter by estado/rol, offset pagination
- * (plan §16 3.1 allows either cursor or offset -- offset is the simpler
- * correct choice for an admin table with a bounded row count per tenant).
- * The technical user (es_tecnico) is always excluded -- see
- * modules/usuarios/infrastructure/usuario-repository.ts's module doc
- * comment.
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { codigoRolAsignableSchema } from "../domain/roles";
@@ -43,7 +34,7 @@ export const listUsuariosQuery = defineQuery({
   },
 });
 
-/** `zonaHoraria`: the tenant's time zone, so `ultimoAcceso` is shown in pharmacy time, not the server's (UTC on Vercel). */
+/** `zonaHoraria`: tenant time zone so `ultimoAcceso` formats in pharmacy time, not server UTC. */
 export async function listUsuarios(input: ListUsuariosInput): Promise<ListUsuariosResult & { zonaHoraria: string }> {
   return listUsuariosQuery.execute(input);
 }

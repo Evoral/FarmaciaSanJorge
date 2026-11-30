@@ -1,13 +1,4 @@
-/**
- * `getRol` (DP-03): one role of the session's tenant for its detail/edit
- * page, plus what the editor needs to render it -- the role-assignable
- * permiso catalog (with human descriptions and categories), the codes of
- * the roles the ACTOR holds (an actor cannot edit or delete a role they
- * hold, see modules/usuarios/domain/roles.ts#motivoNoGestionable) and the
- * actor's GRANTABLE permisos (the editor disables the rest; the commands
- * re-check). `null` for an unknown id or the hidden SISTEMA role (the page
- * renders not-found for both, never distinguishing them).
- */
+/** Returns `null` for unknown IDs and the internal `SISTEMA` role alike so callers never distinguish them. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";

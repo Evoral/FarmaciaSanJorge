@@ -1,16 +1,6 @@
 /**
- * The temporary-password pair shared by `crearUsuario` and
- * `restablecerCredencial` (openspec/specs/contrasena-temporal/spec.md): the
- * Administrador types it twice and it must satisfy the TEMPORARY password
- * policy (6 characters, no uppercase; the usuario's own password keeps the
- * full policy). The
- * refinement is applied by each command (`.superRefine(refinarPasswordTemporal)`)
- * so a mismatch is reported on the repeat field and policy errors on the
- * password field, exactly like the "Nueva contraseña" forms.
- *
- * A cuenta de sector never changes its own password (openspec/specs/cuentas-de-sector/spec.md):
- * the one the Administrador sets is definitive, so it gets the full policy
- * (`erroresDePasswordAsignada(password, true)`).
+ * Shared password-pair validation (openspec/specs/contrasena-temporal/spec.md).
+ * Cuentas de sector use the full policy because their password is definitive (openspec/specs/cuentas-de-sector/spec.md).
  */
 import { z } from "zod";
 import { validatePassword, validateTemporaryPassword } from "@/shared/auth/policy";

@@ -1,6 +1,6 @@
 "use client";
 
-/** `/admin/accesos/usuarios/[id]` "Datos" tab form (M03, FASE 3 point 3.3). Carries the loaded snapshot as hidden `version*` fields for optimistic concurrency -- see editarUsuario's doc comment. The page provides the surrounding panel. A cuenta de sector shows the same fields as its alta (nombre del sector + email); `editarUsuario` derives the rest. */
+// Hidden `version*` fields carry the loaded snapshot for optimistic concurrency.
 import { editarUsuarioAction } from "./actions";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";
 

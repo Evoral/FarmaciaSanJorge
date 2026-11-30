@@ -1,17 +1,3 @@
-/**
- * `eliminarRol` (DP-03 RESUELTA 2026-10-01): deletes a role of the session's
- * tenant. Only roles with protection `NINGUNA` (the default
- * FARMACEUTICO, the older defaults ATENCION_PUBLICO / SOLO_CONSULTA /
- * LABORATORIO (seeded before migration 0106) and custom roles) and
- * only while NO usuario holds it -- the error says how many do
- * (INV-ROL-004 / the composite FK from usuario_rol are the DB backstops).
- * ADMINISTRADOR / SISTEMA (INV-ROL-002) and DIRECTOR_TECNICO (INV-ROL-003)
- * are never deletable. The actor cannot delete a role they hold.
- *
- * Locks the role row first (same reason as editar-rol.ts). Audited as ELIMINAR_ROL with the role's last
- * nombre, descripción and sorted permisos. Its rol_permiso rows go with it
- * (ON DELETE CASCADE).
- */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
 import { DomainError, NotFoundError } from "@/shared/errors";

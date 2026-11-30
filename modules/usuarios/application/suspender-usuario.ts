@@ -1,19 +1,4 @@
-/**
- * `suspenderUsuario` (M03, FASE 3 point 3.5, INV-USR-004/005). Only
- * ACTIVO -> SUSPENDIDO. Requires a motivo (no password re-authentication, user
- * decision 2026-10-21), and revokes every session for the usuario immediately
- * (task's binding decision) -- a suspended usuario must not be able to keep
- * using an already-open session. (No activation credentials exist any more:
- * openspec/specs/contrasena-temporal/spec.md.)
- *
- * M3 (security review): the target row is locked FIRST
- * (`lockUsuarioYAdministradoresActivos`, single ordered statement -- see
- * that function's doc comment in admin-guard.ts for why), and `actual`
- * (which supplies `estadoAnterior` for both `usuario_estado_historial` and
- * the `registro_auditoria` row) is read AFTER the lock, so it reflects the
- * true current state under concurrency instead of an earlier, unlocked
- * snapshot that a racing admin action could have already invalidated.
- */
+/** Suspends an ACTIVO usuario and revokes all open sessions immediately so active sessions cannot continue. */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { DomainError, NotFoundError } from "@/shared/errors";
@@ -42,8 +27,7 @@ export const suspenderUsuarioCommand = defineCommand({
       throw new DomainError("No podés suspender tu propia cuenta.");
     }
 
-    // M3: lock the target row (+ the last-admin guard set, same statement)
-    // BEFORE reading it -- see admin-guard.ts's LOCK ORDER doc comment.
+    // Lock before reading so estadoAnterior is read from a serialized snapshot.
     const { idsAdminsActivos } = await lockUsuarioYAdministradoresActivos(tx, session.tenantId, input.usuarioId);
 
     const actual = await loadUsuarioParaAccion(tx, session.tenantId, input.usuarioId);

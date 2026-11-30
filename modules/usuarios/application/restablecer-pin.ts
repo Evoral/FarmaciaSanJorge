@@ -1,21 +1,6 @@
 /**
- * `restablecerPin` (openspec/specs/contrasena-temporal/spec.md): the Administrador clears
- * a usuario's PIN, e.g. because they forgot it. Only the PIN columns change
- * (hash, failed-attempt counter, block -- RP4): the password, the estado and
- * the roles stay, and no session is revoked (RP5). The PIN is mandatory, so
- * the "configurar-pin" step follows by derivation (`derivarPasosPendientes`)
- * on the usuario's next request; no new column or flag is written.
- *
- * Same permiso as `restablecerCredencial` (RP1) and the same "no sobre sí
- * mismo" rule (RP2): a usuario changes their own PIN from «Mi cuenta». Rejected
- * for a BAJA usuario, a cuenta de sector, an admin-only usuario (neither has a
- * PIN) and a usuario without a PIN (RP3).
- *
- * Locks the target row FIRST via `lockUsuarioYAdministradoresActivos` (RP6,
- * same statement/order as every other state-changing usuarios command -- see
- * admin-guard.ts's LOCK ORDER doc comment): a double click or two
- * Administradores at once yield one success and one "no tiene un PIN
- * configurado", never two audit rows.
+ * Clears a usuario's PIN without touching password, estado, roles, or sessions (openspec/specs/contrasena-temporal/spec.md).
+ * Mandatory PIN setup is re-triggered by `derivarPasosPendientes` on the next request.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
@@ -39,8 +24,7 @@ export const restablecerPinCommand = defineCommand({
       throw new DomainError("No podés restablecer tu propio PIN. Cambialo desde Mi cuenta.");
     }
 
-    // RP6: lock the target row first -- see admin-guard.ts's LOCK ORDER doc
-    // comment. `idsAdminsActivos` is unused here (no last-admin check).
+    // Lock before reading so concurrent calls serialize instead of emitting duplicate audit rows.
     await lockUsuarioYAdministradoresActivos(tx, session.tenantId, input.usuarioId);
 
     const actual = await loadUsuarioParaRestablecerPin(tx, session.tenantId, input.usuarioId);
@@ -66,7 +50,7 @@ export const restablecerPinCommand = defineCommand({
       audit: {
         entidadId: input.usuarioId,
         motivo: "Restablecimiento de PIN por el Administrador.",
-        // Never the PIN nor its hash (RP7).
+        // Never audit the PIN or its hash (RP7).
         valorAnterior: { pinBloqueado: actual.pinBloqueado },
         valorNuevo: { pin: "restablecido", pinBloqueado: false },
       },

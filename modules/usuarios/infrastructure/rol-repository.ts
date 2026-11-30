@@ -1,15 +1,6 @@
 /**
- * Prisma-backed access to the per-tenant role catalog (`fsj.rol` /
- * `fsj.rol_permiso`, migration 0054) and the global `fsj.permiso` catalog,
- * for DP-03's role management (modules/usuarios/application/*-rol*.ts) and
- * for the usuarios forms that pick roles. Same discipline as
- * usuario-repository.ts: runs inside the caller's tenant transaction, and
- * every query filters `tenantId` explicitly on top of RLS (plan §8: never
- * rely on RLS alone when the tenant is already known).
- *
- * The SISTEMA role is never returned by a listing here (it is hidden from
- * every admin screen); lookups by id/codigo DO return it, so the use cases
- * can reject it with a precise message instead of a misleading "not found".
+ * Per-tenant role repository. Filters `tenantId` explicitly on top of RLS; listings hide
+ * `SISTEMA`, while lookups by id/codigo return it so use cases can reject it explicitly.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { categoriaDePermiso, isPermiso, esPermisoAsignableARol, PERMISO_CODES, PERMISOS_DE_ADMINISTRADOR, type Permiso } from "@/modules/auth/domain/permisos";
@@ -21,11 +12,8 @@ export interface RolDetalle {
   nombre: string;
   descripcion: string | null;
   esAdministrador: boolean;
-  /** EFFECTIVE permisos, sorted: every consulta/gestion permiso of the catalog for `esAdministrador` (never operativo), the rol_permiso rows otherwise. */
   permisos: Permiso[];
-  /** usuarios currently holding the role (any estado). */
   cantidadUsuarios: number;
-  /** How many of `cantidadUsuarios` are cuentas de sector (`usuario.es_sector`); the rest are personal accounts. */
   cantidadUsuariosDeSector: number;
 }
 
@@ -43,7 +31,7 @@ type RolDetalleRow = Prisma.RolGetPayload<{ select: typeof ROL_DETALLE_SELECT }>
 
 function permisosEfectivos(esAdministrador: boolean, codigos: readonly string[]): Permiso[] {
   if (esAdministrador) return [...PERMISOS_DE_ADMINISTRADOR].sort();
-  // isPermiso: never trust an unrecognized DB string into the Permiso union (same guard as the session loader).
+  // Never trust an unrecognized DB string into the Permiso union.
   return codigos.filter(isPermiso).sort();
 }
 
@@ -63,7 +51,6 @@ function toRolDetalle(row: RolDetalleRow): RolDetalle {
   };
 }
 
-/** Every role of the tenant except SISTEMA, ADMINISTRADOR first, then by nombre. */
 export async function listRolesDelTenant(tx: Prisma.TransactionClient, tenantId: string): Promise<RolDetalle[]> {
   const rows = await tx.rol.findMany({
     where: { tenantId, codigo: { not: ROL_SISTEMA } },
@@ -73,19 +60,12 @@ export async function listRolesDelTenant(tx: Prisma.TransactionClient, tenantId:
   return rows.map(toRolDetalle);
 }
 
-/** `null` when no role with that id exists in the tenant. Returns SISTEMA too (callers decide). */
 export async function findRolById(tx: Prisma.TransactionClient, tenantId: string, rolId: string): Promise<RolDetalle | null> {
   const row = await tx.rol.findUnique({ where: { tenantId_id: { tenantId, id: rolId } }, select: ROL_DETALLE_SELECT });
   return row ? toRolDetalle(row) : null;
 }
 
-/**
- * Row-locks the role (`SELECT ... FOR UPDATE`) for the rest of the
- * transaction, so two concurrent edits/deletes of the SAME role serialize:
- * the second one re-reads the permisos AFTER the first commits, which keeps
- * its escalation check and its audit `valorAnterior` truthful. Returns
- * `false` when the role does not exist in the tenant.
- */
+/** Row-locks the role (`FOR UPDATE`) so concurrent edits/deletes serialize and see committed permisos. */
 export async function lockRol(tx: Prisma.TransactionClient, tenantId: string, rolId: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT r.id FROM fsj.rol r
@@ -95,13 +75,11 @@ export async function lockRol(tx: Prisma.TransactionClient, tenantId: string, ro
   return rows.length === 1;
 }
 
-/** Every role code of the tenant (SISTEMA included) -- the uniqueness set for `generarCodigoRol`. */
 export async function listCodigosDeRol(tx: Prisma.TransactionClient, tenantId: string): Promise<Set<string>> {
   const rows = await tx.rol.findMany({ where: { tenantId }, select: { codigo: true } });
   return new Set(rows.map((row) => row.codigo));
 }
 
-/** `true` if ANOTHER role of the tenant already uses this nombre (case-insensitive -- same rule as the DB's rol_tenant_nombre_key). */
 export async function existeNombreDeRol(tx: Prisma.TransactionClient, tenantId: string, nombre: string, excludeRolId?: string): Promise<boolean> {
   const row = await tx.rol.findFirst({
     where: {
@@ -137,12 +115,6 @@ export async function updateDatosDeRol(
   await tx.rol.update({ where: { tenantId_id: { tenantId, id: rolId } }, data: { nombre: datos.nombre, descripcion: datos.descripcion } });
 }
 
-/**
- * Makes the role's rol_permiso rows EXACTLY `permisos` (delete the extra
- * pairs, insert the missing ones -- untouched pairs are left alone).
- * `permisos` must already be catalog-validated; the FK to fsj.permiso is
- * the backstop.
- */
 export async function reemplazarPermisosDeRol(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -173,7 +145,6 @@ export async function deleteRol(tx: Prisma.TransactionClient, tenantId: string, 
   await tx.rol.delete({ where: { tenantId_id: { tenantId, id: rolId } } });
 }
 
-/** Codes of every role the usuario holds (the actor's own roles, for "you cannot manage a role you hold"). */
 export async function codigosDeRolesDelUsuario(tx: Prisma.TransactionClient, tenantId: string, usuarioId: string): Promise<string[]> {
   const rows = await tx.usuarioRol.findMany({
     where: { tenantId, usuarioId },
@@ -187,11 +158,9 @@ export interface RolAsignableRow {
   codigo: string;
   nombre: string;
   esAdministrador: boolean;
-  /** EFFECTIVE permisos (see `RolDetalle.permisos`). */
   permisos: Permiso[];
 }
 
-/** The tenant's roles with these codes (SISTEMA included if asked -- the caller rejects it). Unknown codes are simply absent from the result. */
 export async function findRolesPorCodigo(tx: Prisma.TransactionClient, tenantId: string, codigos: readonly string[]): Promise<RolAsignableRow[]> {
   const rows = await tx.rol.findMany({
     where: { tenantId, codigo: { in: [...codigos] } },
@@ -220,7 +189,6 @@ export interface RolOpcion {
   nombre: string;
 }
 
-/** Role picker options for the usuarios forms/filters: every role but SISTEMA, by nombre. */
 export async function listRolesAsignables(tx: Prisma.TransactionClient, tenantId: string): Promise<RolOpcion[]> {
   return tx.rol.findMany({
     where: { tenantId, codigo: { not: ROL_SISTEMA } },
@@ -229,11 +197,6 @@ export async function listRolesAsignables(tx: Prisma.TransactionClient, tenantId
   });
 }
 
-/**
- * The role-assignable part of the global permiso catalog, in
- * `PERMISO_CODES` order, with each permiso's human description. A DB row
- * whose code is not in `PERMISO_CODES` is skipped (never offered).
- */
 export async function listCatalogoPermisos(tx: Prisma.TransactionClient): Promise<PermisoCatalogo[]> {
   const rows = await tx.permiso.findMany({ select: { codigo: true, descripcion: true } });
   const orden = new Map<string, number>(PERMISO_CODES.map((codigo, index) => [codigo, index]));

@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * `/admin/accesos/usuarios/[id]` "Roles" tab (M03, FASE 3 point 3.4). Submits the FULL desired role set; requires
- * re-authentication (handled by ReauthAwareForm). The options are the tenant's roles (DP-03: per-tenant data, loaded
- * by the page via `listRolesAsignables`, SISTEMA never included); `cambiarRoles` re-validates every code server-side.
- */
 import { cambiarRolesAction } from "./actions";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";
 

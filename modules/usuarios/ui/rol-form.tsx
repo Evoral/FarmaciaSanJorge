@@ -1,23 +1,6 @@
 "use client";
 
-/**
- * Create/edit form for a role (DP-03, `/admin/accesos/roles/nuevo` and
- * `/admin/accesos/roles/[id]`). Permisos are grouped by module (prefix
- * before the first dot) with their human description, plus a per-module
- * "select all" toggle. Checkbox state is CONTROLLED (a `Set`), so neither
- * React 19's form auto-reset nor a failed submit loses the selection.
- *
- * Each permiso shows its category (operativo / consulta / gestión) as a
- * small badge; each module card shows how many of its permisos are on.
- * An info icon next to each permiso shows its plain-language help (`ayudaDePermiso`).
- *
- * Disabled (never submitted) checkboxes:
- *   - permisos outside the ACTOR's grantable set (held permisos, plus every
- *     operativo one for an ADMINISTRADOR) -- they cannot grant or remove
- *     them (escalation rule; the command keeps them as they are);
- *   - the session basics (`PERMISOS_BASE_DE_ROL`), always included.
- * Both are UX only: the command re-applies the same rules server-side.
- */
+// Controlled `Set` preserves checkbox state across React 19 form resets and failed submits.
 import { useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";
@@ -32,12 +15,9 @@ import { crearRolAction, editarRolAction } from "./rol-actions";
 const BASE: ReadonlySet<string> = new Set(PERMISOS_BASE_DE_ROL);
 
 export interface RolFormProps {
-  /** Absent = create. */
   rol?: { id: string; nombre: string; descripcion: string | null; permisos: readonly Permiso[] };
   catalogo: readonly PermisoCatalogo[];
-  /** The ACTOR's grantable permisos (computed server-side, see modules/usuarios/application/roles-asignables.ts). */
   otorgables: readonly string[];
-  /** Read-only rendering (no `roles.gestionar`, or a role the actor holds). */
   disabled?: boolean;
 }
 
@@ -183,12 +163,10 @@ const CATEGORIA_TONE: Record<PermisoCatalogo["categoria"], BadgeTone> = {
   sistema: "neutral",
 };
 
-/** Small category badge next to each permiso (operativo / consulta / gestión). */
 export function CategoriaBadge({ categoria }: { categoria: PermisoCatalogo["categoria"] }) {
   return <ToneBadge tone={CATEGORIA_TONE[categoria]}>{CATEGORIA_PERMISO_LABELS[categoria]}</ToneBadge>;
 }
 
-/** Info icon with the permiso's plain-language help; nothing when it has none. */
 export function AyudaPermiso({ codigo, descripcion }: Pick<PermisoCatalogo, "codigo" | "descripcion">) {
   const ayuda = ayudaDePermiso(codigo);
   return ayuda ? (

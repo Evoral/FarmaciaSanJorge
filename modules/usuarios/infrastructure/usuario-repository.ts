@@ -1,30 +1,15 @@
 /**
- * Prisma-backed access to `fsj.usuario` / `fsj.usuario_rol` /
- * `fsj.usuario_estado_historial` for M03 (FASE 3 points 3.1-3.8). Every
- * function here runs inside an ALREADY OPEN tenant transaction (`tx`,
- * handed in by `shared/usecase.ts`'s
- * `defineCommand`/`defineQuery`) -- nothing here opens its own transaction
- * or imports `shared/db/transaction` (that import is ESLint-forbidden
- * outside `modules/auth`, see eslint.config.mjs).
- *
- * `es_tecnico = true` (the per-tenant SISTEMA user) is filtered out of every
- * read here (the `SISTEMA` role is handled by rol-repository.ts) -- the task requires that user and
- * role to never appear in any admin listing/picker/action (plan §9 M03
- * "NO HACER": roles/usuarios never exposes the technical user).
+ * Usuario repository. Filters `tenantId` explicitly on top of RLS and excludes `es_tecnico = true`
+ * so the per-tenant technical user is never exposed in admin listings or actions.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import type { EstadoUsuario as PrismaEstadoUsuario } from "@/generated/prisma/enums";
 import { esSoloAdministrador } from "@/modules/auth/domain/pasos-pendientes";
 
-// ============================================================================
-// Listing / detail (3.1, 3.7)
-// ============================================================================
-
 export interface ListUsuariosFilter {
   tenantId: string;
   search?: string;
   estado?: PrismaEstadoUsuario;
-  /** A role codigo of the tenant (format-validated by the use case; an unknown one simply matches no usuario). */
   rolCodigo?: string;
   page: number;
   pageSize: number;
@@ -38,9 +23,7 @@ export interface UsuarioListItem {
   dni: string;
   estado: PrismaEstadoUsuario;
   ultimoAcceso: Date | null;
-  /** Migration 0077: a cuenta de sector (shared session per work area). */
   esSector: boolean;
-  /** The usuario's roles, by display name (rol.nombre is per-tenant data since migration 0054). */
   roles: { codigo: string; nombre: string }[];
 }
 
@@ -131,24 +114,14 @@ export interface UsuarioDetalle {
   ultimoAcceso: Date | null;
   fechaBaja: Date | null;
   motivoBaja: string | null;
-  /** Migration 0077: a cuenta de sector (shared session per work area). */
   esSector: boolean;
   roles: string[];
-  /** openspec/specs/contrasena-temporal/spec.md: PIN state for the detail's "PIN" panel. Booleans only -- the hash never leaves this file. */
+  /** openspec/specs/contrasena-temporal/spec.md: booleans only -- hash never leaves this file. */
   pinConfigurado: boolean;
   pinBloqueado: boolean;
-  /** Every role is the locked ADMINISTRADOR (`esSoloAdministrador`): such a usuario has no PIN. */
   soloAdministrador: boolean;
 }
 
-/**
- * `null` for a nonexistent usuario OR the (hidden) technical user --
- * callers treat both as "not found". `tenantId` is an explicit,
- * defense-in-depth filter (N1, security review) on top of RLS -- same
- * discipline as every other repository function in this file (plan §8 "no
- * filtrar tenant a mano como única defensa", i.e. never RELY on RLS alone
- * when the tenant is already known).
- */
 export async function getUsuarioDetalle(tx: Prisma.TransactionClient, tenantId: string, usuarioId: string): Promise<UsuarioDetalle | null> {
   const row = await tx.usuario.findUnique({
     where: { id: usuarioId, tenantId },
@@ -206,13 +179,6 @@ export interface UsuarioParaAccion {
   numeroMatricula: string | null;
 }
 
-/**
- * Minimum shape every mutating use case
- * (suspender/reactivar/baja/restablecer/cambiarRoles/editar) needs before
- * deciding anything. `null` for a nonexistent usuario or the technical
- * user. `tenantId` is an explicit, defense-in-depth filter (N1, security
- * review) on top of RLS -- see `getUsuarioDetalle`'s doc comment above.
- */
 export async function loadUsuarioParaAccion(tx: Prisma.TransactionClient, tenantId: string, usuarioId: string): Promise<UsuarioParaAccion | null> {
   const row = await tx.usuario.findUnique({
     where: { id: usuarioId, tenantId },
@@ -250,16 +216,10 @@ export interface UsuarioParaRestablecerPin {
   estado: PrismaEstadoUsuario;
   esSector: boolean;
   soloAdministrador: boolean;
-  /** Whether a PIN is set -- never the hash itself. */
   tienePin: boolean;
   pinBloqueado: boolean;
 }
 
-/**
- * What `restablecerPin` (openspec/specs/contrasena-temporal/spec.md) needs about the
- * target, read AFTER the caller locked the row (`lockUsuarioYAdministradoresActivos`).
- * `null` for a nonexistent usuario or the technical user, like `loadUsuarioParaAccion`.
- */
 export async function loadUsuarioParaRestablecerPin(tx: Prisma.TransactionClient, tenantId: string, usuarioId: string): Promise<UsuarioParaRestablecerPin | null> {
   const row = await tx.usuario.findUnique({
     where: { id: usuarioId, tenantId },
@@ -285,25 +245,15 @@ export async function loadUsuarioParaRestablecerPin(tx: Prisma.TransactionClient
   };
 }
 
-/** The columns that clear a PIN: no hash, counter and block reset. Shared by `limpiarPin` and `cambiarEstadoUsuario`. */
 function datosPinLimpio(now: Date) {
   return { pinHash: null, pinIntentosFallidos: 0, pinBloqueado: false, pinActualizadoEn: now };
 }
 
-/**
- * Clears the usuario's PIN (openspec/specs/contrasena-temporal/spec.md, RP4). Touches
- * nothing else: password, `debe_cambiar_password`, estado and roles stay.
- * The "configurar-pin" step then follows by derivation (`derivarPasosPendientes`).
- */
+/** Clears PIN only; password, estado and roles stay (openspec/specs/contrasena-temporal/spec.md). */
 export async function limpiarPin(tx: Prisma.TransactionClient, usuarioId: string, now: Date): Promise<void> {
   await tx.usuario.update({ where: { id: usuarioId }, data: datosPinLimpio(now) });
 }
 
-// ============================================================================
-// Uniqueness pre-checks (3.2/3.3 -- field-level duplicate errors, plan §16 3.2/3.3)
-// ============================================================================
-
-/** `true` if some OTHER usuario already has this email (globally unique -- DP-40). `excludeUsuarioId` lets editarUsuario ignore the row being edited. */
 export async function existeEmail(tx: Prisma.TransactionClient, email: string, excludeUsuarioId?: string): Promise<boolean> {
   const row = await tx.usuario.findFirst({
     where: { email, ...(excludeUsuarioId ? { id: { not: excludeUsuarioId } } : {}) },
@@ -312,7 +262,6 @@ export async function existeEmail(tx: Prisma.TransactionClient, email: string, e
   return row !== null;
 }
 
-/** `true` if some OTHER usuario in the SAME tenant already has this dni (unique per tenant). */
 export async function existeDni(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -326,10 +275,6 @@ export async function existeDni(
   return row !== null;
 }
 
-// ============================================================================
-// Writes: crear / editar (3.2 / 3.3)
-// ============================================================================
-
 export interface NuevoUsuarioInput {
   tenantId: string;
   nombre: string;
@@ -337,9 +282,8 @@ export interface NuevoUsuarioInput {
   email: string;
   dni: string;
   numeroMatricula: string | null;
-  /** Migration 0077: a cuenta de sector. Only ever set here (immutable, INV-SEC-002). */
+  /** Immutable (INV-SEC-002). */
   esSector?: boolean;
-  /** argon2id hash of the temporary password the Administrador typed (openspec/specs/contrasena-temporal/spec.md). */
   passwordHash: string;
   creadoPorId: string;
 }
@@ -355,8 +299,7 @@ export async function insertUsuario(tx: Prisma.TransactionClient, input: NuevoUs
       numeroMatricula: input.numeroMatricula ?? undefined,
       esSector: input.esSector ?? false,
       creadoPorId: input.creadoPorId,
-      // Active from the start, with a temporary password the usuario must replace (and a PIN to set) at first login.
-      // A cuenta de sector never changes its password: the one the Administrador set is definitive.
+      // Cuentas de sector never change their own password; the admin-set password is definitive.
       passwordHash: input.passwordHash,
       estado: "ACTIVO",
       debeCambiarPassword: !input.esSector,
@@ -372,13 +315,6 @@ export interface AsignarRolInput {
   asignadoPorId: string;
 }
 
-/**
- * Assigns the tenant's role `rolCodigo` (codes are unique PER TENANT since
- * migration 0054). The use case has already checked that the role exists
- * in the tenant and is assignable (`findRolesPorCodigo`,
- * modules/usuarios/infrastructure/rol-repository.ts); the composite FK
- * (tenant_id, rol_id) and INV-ROL-005 are the DB backstops.
- */
 export async function insertUsuarioRol(tx: Prisma.TransactionClient, input: AsignarRolInput): Promise<void> {
   const rol = await tx.rol.findUnique({
     where: { tenantId_codigo: { tenantId: input.tenantId, codigo: input.rolCodigo } },
@@ -415,18 +351,7 @@ export interface EditarUsuarioVersion {
   numeroMatricula: string | null;
 }
 
-/**
- * Optimistic-concurrency UPDATE (plan's "el usuario fue modificado por otra
- * persona, recargá"): there is no `actualizado_en`/version column on
- * `fsj.usuario` yet (migration 0002 does not have one, and this task must
- * not add a migration), so the WHERE clause uses the exact field values the
- * edit form was loaded with (`version`) as the compare-and-swap key --
- * functionally equivalent to a version column for THIS table, since these
- * are exactly the columns this command can change. Returns `false` when
- * zero rows matched (either the row no longer exists, or it changed since
- * `version` was read) -- the caller distinguishes those by re-checking
- * existence.
- */
+/** Optimistic-concurrency CAS using the loaded field values, as `fsj.usuario` has no version column. */
 export async function updateUsuarioDatosPersonales(
   tx: Prisma.TransactionClient,
   input: EditarUsuarioInput,
@@ -452,10 +377,6 @@ export async function updateUsuarioDatosPersonales(
   return result.count === 1;
 }
 
-// ============================================================================
-// Estado (3.5 / 3.6): usuario.estado + usuario_estado_historial, together
-// ============================================================================
-
 export interface CambiarEstadoInput {
   tenantId: string;
   usuarioId: string;
@@ -464,23 +385,10 @@ export interface CambiarEstadoInput {
   motivo: string | null;
   cambiadoPorId: string;
   now: Date;
-  /** BAJA-specific columns (plan schema: usuario.fecha_baja/motivo_baja) -- set only when estadoNuevo === 'BAJA'. */
   bajaColumns?: { fechaBaja: Date; motivoBaja: string };
 }
 
-/**
- * Updates `usuario.estado` (+ BAJA columns when applicable) and appends
- * one `usuario_estado_historial` row, atomically (both statements run
- * inside the caller's `tx`).
- *
- * PIN re-auth feature (task requirement, user decision 2026-09-23):
- * whenever `estadoNuevo !== 'ACTIVO'`, the PIN is cleared in the SAME
- * statement/transaction as the estado change -- this covers
- * suspenderUsuario -> SUSPENDIDO and darDeBajaUsuario -> BAJA without each
- * call site needing to remember to do it separately, and WITHOUT clearing it
- * on `reactivarUsuario` nor on `restablecerCredencial` (-> ACTIVO, the
- * callers that must NOT lose the PIN).
- */
+/** Updates estado + historial atomically; clears PIN whenever `estadoNuevo !== "ACTIVO"` (kept on reactivation). */
 export async function cambiarEstadoUsuario(tx: Prisma.TransactionClient, input: CambiarEstadoInput): Promise<void> {
   await tx.usuario.update({
     where: { id: input.usuarioId },
@@ -503,13 +411,7 @@ export async function cambiarEstadoUsuario(tx: Prisma.TransactionClient, input: 
   });
 }
 
-/**
- * "Restablecer contraseña" (openspec/specs/contrasena-temporal/spec.md): one UPDATE that
- * replaces the hash with the temporary one, flags `debeCambiarPassword` (not
- * for a cuenta de sector: its password is definitive) and clears the
- * failed-login lock. It NEVER touches the PIN columns (CT5): the
- * usuario keeps their PIN.
- */
+/** Replaces password hash and clears login lock; never touches PIN columns (openspec/specs/contrasena-temporal/spec.md). */
 export async function restablecerPasswordTemporal(tx: Prisma.TransactionClient, usuarioId: string, passwordHash: string, debeCambiarPassword = true): Promise<void> {
   await tx.usuario.update({
     where: { id: usuarioId },
@@ -541,16 +443,6 @@ export async function listUsuarioEstadoHistorial(tx: Prisma.TransactionClient, u
   });
   return rows;
 }
-
-// ============================================================================
-// Designación DT cross-check (cambiarRoles, plan's binding decision: "Removing
-// the DIRECTOR_TECNICO role from a user with a current designation must be
-// rejected"). Read-only against a table owned by M04 (migration 0005) --
-// reading another module's table via the shared Prisma `tx` is not an
-// architecture-boundary violation (only reaching into another module's
-// infrastructure/** files would be); M04's own use cases (FASE 3.9,
-// out of this task's scope) are not touched here.
-// ============================================================================
 
 export async function tieneDesignacionDtVigente(tx: Prisma.TransactionClient, tenantId: string, usuarioId: string): Promise<boolean> {
   const row = await tx.designacionDirectorTecnico.findFirst({

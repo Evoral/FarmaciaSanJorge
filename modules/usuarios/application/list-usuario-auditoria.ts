@@ -1,10 +1,3 @@
-/**
- * `listUsuarioAuditoria` (M03, FASE 3 point 3.7 -- per-user history tab).
- * Read-only query over `fsj.registro_auditoria` filtered to
- * `entidad = 'usuario'` and `entidad_id = usuarioId` (M01's audit trail is
- * the source of truth for "who did what, when" -- `usuario_estado_historial`,
- * exposed separately, only covers estado transitions specifically).
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";
@@ -26,7 +19,6 @@ export interface AuditoriaUsuarioRow {
   valorNuevo: unknown;
   motivo: string | null;
   ocurridoEn: Date;
-  /** `esAdministrador`: flagged "(Admin)" when shown (`shared/format/usuario.ts`). */
   usuario: { id: string; nombre: string; apellido: string; esAdministrador: boolean };
 }
 
@@ -35,7 +27,7 @@ export interface ListUsuarioAuditoriaResult {
   total: number;
   page: number;
   pageSize: number;
-  /** The tenant's time zone -- dates must be formatted in pharmacy time, not the server's (UTC on Vercel). */
+  /** Tenant time zone so dates format in pharmacy time rather than server UTC. */
   zonaHoraria: string;
 }
 

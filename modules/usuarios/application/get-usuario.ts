@@ -1,9 +1,4 @@
-/**
- * `getUsuario` (M03, FASE 3 point 3.7): detail view. Returns `null` for a
- * nonexistent usuario or the (hidden) technical user -- the UI/route
- * renders a not-found page either way, never distinguishing them (that
- * distinction would itself leak the technical user's existence).
- */
+/** Returns `null` for unknown IDs and the hidden technical user alike so callers never distinguish them. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";

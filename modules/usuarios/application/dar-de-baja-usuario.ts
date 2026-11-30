@@ -1,14 +1,3 @@
-/**
- * `darDeBajaUsuario` (M03, FASE 3 point 3.5, INV-USR-004/005). Any of
- * PENDIENTE_ACTIVACION/ACTIVO/SUSPENDIDO -> BAJA, terminal (DP-02
- * unresolved -- no reactivation path exists anywhere in this codebase).
- * Requires motivo (no password re-authentication, user decision 2026-10-21), and revokes every session
- * immediately (task's binding decision), same as suspend.
- *
- * M3 (security review): target row locked first, `actual`/`estadoAnterior`
- * read after -- see suspender-usuario.ts's doc comment / admin-guard.ts's
- * LOCK ORDER section for the full reasoning.
- */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { DomainError, NotFoundError } from "@/shared/errors";
@@ -36,8 +25,7 @@ export const darDeBajaUsuarioCommand = defineCommand({
       throw new DomainError("No podés dar de baja tu propia cuenta.");
     }
 
-    // M3: lock the target row (+ the last-admin guard set, same statement)
-    // BEFORE reading it -- see admin-guard.ts's LOCK ORDER doc comment.
+    // Lock before reading so estadoAnterior is read from a serialized, committed snapshot.
     const { idsAdminsActivos } = await lockUsuarioYAdministradoresActivos(tx, session.tenantId, input.usuarioId);
 
     const actual = await loadUsuarioParaAccion(tx, session.tenantId, input.usuarioId);

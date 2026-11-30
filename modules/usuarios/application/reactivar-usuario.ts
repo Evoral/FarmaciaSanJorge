@@ -1,19 +1,4 @@
-/**
- * `reactivarUsuario` (M03, FASE 3 point 3.5). Only SUSPENDIDO -> ACTIVO
- * (task requirement, narrower than the DB trigger which would also allow
- * PENDIENTE_ACTIVACION -> ACTIVO -- a temporary password does that, see
- * `restablecerCredencial`, not this admin command). BAJA is terminal: reactivating
- * from BAJA is never offered and is rejected with a clear message.
- *
- * M3 (security review): reactivar never removes an ADMINISTRADOR from the
- * ACTIVO set, so it has no last-admin check -- but it still locks the
- * target row FIRST via `lockUsuarioYAdministradoresActivos` (same
- * statement/order every other state-changing usuarios command uses, see
- * admin-guard.ts's LOCK ORDER doc comment) so `estadoAnterior` is read
- * from a locked, up-to-date snapshot, and so this command can never hold a
- * lock in an order that could deadlock against suspender/darDeBaja/
- * restablecerCredencial racing on an overlapping set of usuarios.
- */
+/** Only SUSPENDIDO -> ACTIVO (narrower than DB trigger; PENDIENTE_ACTIVACION -> ACTIVO happens via `restablecerCredencial`). */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { DomainError, NotFoundError } from "@/shared/errors";
@@ -34,9 +19,7 @@ export const reactivarUsuarioCommand = defineCommand({
   input: reactivarUsuarioInput,
   audit: { entidad: "usuario", accion: "REACTIVAR" },
   handler: async ({ tx, session, input }) => {
-    // M3: lock the target row first -- see admin-guard.ts's LOCK ORDER doc
-    // comment. `idsAdminsActivos` is unused here (reactivar has no
-    // last-admin check) but the lock itself is what matters.
+    // Lock before reading so estadoAnterior is read from a serialized snapshot in the shared lock order.
     await lockUsuarioYAdministradoresActivos(tx, session.tenantId, input.usuarioId);
 
     const actual = await loadUsuarioParaAccion(tx, session.tenantId, input.usuarioId);

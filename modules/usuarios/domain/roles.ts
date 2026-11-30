@@ -1,26 +1,7 @@
 /**
- * Role rules (M03, DP-03 RESUELTA 2026-10-01 -- openspec/specs/roles-personalizables/spec.md).
- * Pure: no I/O. Roles are per-tenant rows (`fsj.rol`, migration 0054); the
- * set of roles is DATA, not code. Only the three codes business rules
- * depend on are constants here:
- *
- *   - `ADMINISTRADOR`: locked (`esAdministrador`). Holds every `consulta`
- *     and `gestion` permiso of the catalog -- never an `operativo` one
- *     (modules/auth/domain/permisos.ts#PERMISOS_DE_ADMINISTRADOR) -- and
- *     cannot be edited or deleted. It may still GRANT operativo permisos
- *     to other roles (`permisosOtorgables`). Last-admin protections
- *     (cambiarRoles/suspender/baja, admin-guard.ts) key on it.
- *   - `DIRECTOR_TECNICO`: permisos, nombre and descripción editable; never
- *     deletable (INV-DT-001 keys on the code).
- *   - `SISTEMA`: internal role of the per-tenant technical user (migration
- *     0002). Hidden from every listing/picker, never assignable, untouchable.
- *
- * Every other role (the default FARMACEUTICO -- plus LABORATORIO /
- * ATENCION_PUBLICO / SOLO_CONSULTA in tenants created before migration 0106 --
- * and any custom role) is fully editable and deletable while
- * no usuario holds it. The same rules are enforced by DB triggers
- * (INV-ROL-001..005, migration 0054); the checks here give the clear
- * Spanish message first.
+ * Role rules (openspec/specs/roles-personalizables/spec.md), mirrored from DB triggers (INV-ROL-001..005):
+ * `ADMINISTRADOR` is locked (every consulta/gestion permiso, never operativo), `DIRECTOR_TECNICO` is
+ * editable but never deletable (INV-DT-001), and `SISTEMA` is internal and never shown or assignable.
  */
 import { z } from "zod";
 import type { CategoriaPermiso, Permiso } from "@/modules/auth/domain/permisos";
@@ -28,36 +9,23 @@ import { esPermisoAsignableARol, PERMISOS_BASE_DE_ROL, PERMISOS_OPERATIVOS } fro
 
 export const ROL_ADMINISTRADOR = "ADMINISTRADOR" as const;
 export const ROL_DIRECTOR_TECNICO = "DIRECTOR_TECNICO" as const;
-/** The one non-assignable, internal role code (migration 0002). Used to filter it out of any role/user listing that must never expose it. */
 export const ROL_SISTEMA = "SISTEMA" as const;
 
-/** Roles a cuenta de sector (`usuario.es_sector`, a shared session per work area) can never hold -- INV-SEC-001, migration 0077 (openspec/specs/cuentas-de-sector/spec.md). */
+/** Roles a cuenta de sector can never hold (INV-SEC-001, openspec/specs/cuentas-de-sector/spec.md). */
 export const ROLES_VEDADOS_A_SECTOR: readonly string[] = [ROL_ADMINISTRADOR, ROL_DIRECTOR_TECNICO];
 
-/** Format of every `rol.codigo` (DB CHECK rol_codigo_formato, migration 0054). */
+/** Matches DB CHECK `rol_codigo_formato`. */
 export const CODIGO_ROL_REGEX = /^[A-Z][A-Z0-9_]{0,59}$/;
 
 export const NOMBRE_ROL_MAX = 80;
 export const DESCRIPCION_ROL_MAX = 500;
 
-/**
- * A role code submitted by a usuarios form (crearUsuario/cambiarRoles/
- * listUsuarios filter). Format-checked here; EXISTENCE in the session's
- * tenant is checked by the use case against the DB. SISTEMA is rejected
- * structurally, before any transaction opens.
- */
 export const codigoRolAsignableSchema = z
   .string()
   .trim()
   .regex(CODIGO_ROL_REGEX, "Rol inválido.")
   .refine((codigo) => codigo !== ROL_SISTEMA, "El rol interno del sistema no se puede asignar.");
 
-/**
- * One permiso of a role write, validated against the CATALOG
- * (modules/auth/domain/permisos.ts#PERMISO_CODES minus the permisos that
- * never belong to a role). An unknown code -- or a client-crafted one --
- * fails validation; nothing from the payload is persisted as-is.
- */
 export const permisoDeRolSchema = z.custom<Permiso>(
   (value) => typeof value === "string" && esPermisoAsignableARol(value),
   "Permiso desconocido o que no se puede asignar a un rol.",
@@ -65,18 +33,11 @@ export const permisoDeRolSchema = z.custom<Permiso>(
 
 export const permisosDeRolSchema = z.array(permisoDeRolSchema).max(500);
 
-/** Minimal shape the rules below need -- satisfied by every repository row. */
 export interface RolIdentidad {
   codigo: string;
   esAdministrador: boolean;
 }
 
-/**
- * - `BLOQUEADO`: ADMINISTRADOR -- read-only, every consulta/gestion permiso (never operativo).
- * - `INTERNO`: SISTEMA -- never shown, never assignable.
- * - `NO_ELIMINABLE`: DIRECTOR_TECNICO -- editable, not deletable.
- * - `NINGUNA`: editable, deletable while unassigned.
- */
 export type ProteccionRol = "BLOQUEADO" | "INTERNO" | "NO_ELIMINABLE" | "NINGUNA";
 
 export function proteccionDeRol(rol: RolIdentidad): ProteccionRol {
@@ -86,23 +47,19 @@ export function proteccionDeRol(rol: RolIdentidad): ProteccionRol {
   return "NINGUNA";
 }
 
-/** Assignable to a (human) usuario: every role but SISTEMA. */
 export function esRolAsignable(rol: Pick<RolIdentidad, "codigo">): boolean {
   return rol.codigo !== ROL_SISTEMA;
 }
 
-/** nombre/descripción/permisos can change. */
 export function esRolEditable(rol: RolIdentidad): boolean {
   const proteccion = proteccionDeRol(rol);
   return proteccion !== "BLOQUEADO" && proteccion !== "INTERNO";
 }
 
-/** Can be deleted at all (still subject to "no usuario holds it"). */
 export function esRolEliminable(rol: RolIdentidad): boolean {
   return proteccionDeRol(rol) === "NINGUNA";
 }
 
-/** Why `rol` cannot be edited, or `null` when it can (protection only -- the actor rules are `motivoNoGestionable`). */
 export function motivoNoEditable(rol: RolIdentidad): string | null {
   switch (proteccionDeRol(rol)) {
     case "BLOQUEADO":
@@ -114,7 +71,6 @@ export function motivoNoEditable(rol: RolIdentidad): string | null {
   }
 }
 
-/** Why `rol` cannot be deleted, or `null` when it can. `cantidadUsuarios` = usuarios currently holding it. */
 export function motivoNoEliminable(rol: RolIdentidad, cantidadUsuarios: number): string | null {
   switch (proteccionDeRol(rol)) {
     case "BLOQUEADO":
@@ -134,10 +90,7 @@ export function motivoNoEliminable(rol: RolIdentidad, cantidadUsuarios: number):
   return null;
 }
 
-/**
- * Escalation rule: nobody edits or deletes a role they hold themselves
- * (they would be widening or narrowing their own access).
- */
+/** Escalation rule: nobody edits or deletes a role they hold themselves. */
 export function motivoNoGestionable(rolCodigo: string, rolesDelActor: readonly string[]): string | null {
   return rolesDelActor.includes(rolCodigo) ? "No podés modificar ni eliminar un rol que tenés asignado." : null;
 }
@@ -145,12 +98,8 @@ export function motivoNoGestionable(rolCodigo: string, rolesDelActor: readonly s
 export type ResolucionPermisos = { ok: true; permisos: Permiso[] } | { ok: false; noOtorgables: Permiso[] };
 
 /**
- * The permisos an actor may GRANT (put into or take out of a role, or hand
- * to a usuario through a role): the permisos they hold, plus -- grant
- * authority exception -- EVERY `operativo` permiso when the actor holds the
- * ADMINISTRADOR role. The administrator does not EXERCISE operational acts
- * (they are not in its own effective set) but decides who may. Any other
- * role manager keeps the strict rule: only what they hold.
+ * Grantable permisos: held permisos plus all `operativo` permisos when the actor is ADMINISTRADOR
+ * (admins do not exercise operational acts themselves, but decide who may).
  */
 export function permisosOtorgables(delActor: ReadonlySet<Permiso>, actorEsAdministrador: boolean): Set<Permiso> {
   const otorgables = new Set<Permiso>(delActor);
@@ -161,21 +110,9 @@ export function permisosOtorgables(delActor: ReadonlySet<Permiso>, actorEsAdmini
 }
 
 /**
- * The permisos a role ends up with after a create (`actuales` empty) or
- * edit, applying the escalation rule "nobody grants a permiso outside their
- * grantable set" (`otorgables`, see `permisosOtorgables`):
- *
- *   - a requested permiso outside `otorgables` that the role does not
- *     already have is rejected (`noOtorgables`) -- that would be a grant;
- *   - a permiso outside `otorgables` that the role already has is KEPT
- *     whatever the request says -- the actor cannot manage it in either
- *     direction (the editor shows it disabled, and a disabled checkbox is
- *     never submitted, so its absence from the request means "untouched");
- *   - `PERMISOS_BASE_DE_ROL` are always included (session basics; see
- *     modules/auth/domain/permisos.ts) and never count as a grant.
- *
- * `solicitados` must already be validated against the catalog (zod, see
- * `permisosDeRolSchema`). Result is sorted and de-duplicated.
+ * Computes final role permisos: rejects requested permisos outside `otorgables` unless already held,
+ * keeps existing permisos outside `otorgables` untouched (disabled checkboxes are not submitted),
+ * and always includes `PERMISOS_BASE_DE_ROL`.
  */
 export function resolverPermisosDeRol(params: {
   solicitados: readonly Permiso[];
@@ -202,25 +139,12 @@ export function resolverPermisosDeRol(params: {
   return { ok: true, permisos: [...resultado].sort() };
 }
 
-/**
- * Escalation rule for ASSIGNING roles (crearUsuario/cambiarRoles): the
- * actor cannot hand a usuario a role whose effective permisos fall outside
- * their grantable set (`permisosOtorgables` -- an ADMINISTRADOR may assign
- * roles carrying operativo permisos). Returns the offending permisos
- * (empty = allowed). `permisosDelRol` is the role's EFFECTIVE set.
- */
+/** Escalation rule: actors cannot assign a role with permisos outside `otorgables`. */
 export function permisosFueraDeAlcance(permisosDelRol: readonly Permiso[], otorgables: ReadonlySet<Permiso>): Permiso[] {
   return permisosDelRol.filter((permiso) => !otorgables.has(permiso));
 }
 
-/**
- * Stable `codigo` for a NEW role, derived from its nombre: accents removed,
- * upper case, non-alphanumerics collapsed into `_`, prefixed `ROL_` when it
- * would not start with a letter, at most 50 chars before the uniqueness
- * suffix (`_2`, `_3`, ...) against `existentes` (the tenant's codes,
- * including SISTEMA). Never changes afterwards (INV-ROL-001), even if the
- * nombre does.
- */
+/** Derives an immutable `codigo` (INV-ROL-001) unique against `existentes`. */
 export function generarCodigoRol(nombre: string, existentes: ReadonlySet<string>): string {
   let base = nombre
     .normalize("NFD")
@@ -239,13 +163,11 @@ export function generarCodigoRol(nombre: string, existentes: ReadonlySet<string>
   }
 }
 
-/** Permiso group = prefix before the first dot ("stock.ajuste.registrar" -> "stock"). */
 export function grupoDePermiso(codigo: string): string {
   const punto = codigo.indexOf(".");
   return punto === -1 ? codigo : codigo.slice(0, punto);
 }
 
-/** Display label of each permiso group in the role editor. */
 export const GRUPO_PERMISO_LABELS: Readonly<Record<string, string>> = {
   auth: "Sesión y cuenta",
   usuarios: "Usuarios",
@@ -286,7 +208,6 @@ export interface PermisoCatalogo {
   categoria: CategoriaPermiso;
 }
 
-/** Badge text of each permiso category in the role editor. */
 export const CATEGORIA_PERMISO_LABELS: Readonly<Record<CategoriaPermiso, string>> = {
   operativo: "Operativo",
   consulta: "Consulta",
@@ -300,7 +221,6 @@ export interface GrupoPermisos {
   permisos: PermisoCatalogo[];
 }
 
-/** Groups catalog permisos by module, keeping the catalog order (first appearance of each group). */
 export function agruparPermisos(catalogo: readonly PermisoCatalogo[]): GrupoPermisos[] {
   const grupos = new Map<string, GrupoPermisos>();
   for (const permiso of catalogo) {

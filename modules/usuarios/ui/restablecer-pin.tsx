@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * `/admin/accesos/usuarios/[id]` "Restablecer PIN" action
- * (openspec/specs/contrasena-temporal/spec.md). Two steps like Suspender / Dar de baja
- * (`CollapsibleActionCard` + confirm), without a motivo. On success the card
- * collapses, a toast confirms it and `ReauthAwareForm`'s `router.refresh()`
- * turns the panel's state into "Sin configurar".
- */
 import { restablecerPinAction } from "./actions";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";
 import { CollapsibleActionCard } from "@/shared/ui/motivo-form";

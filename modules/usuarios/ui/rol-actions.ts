@@ -1,14 +1,5 @@
 "use server";
 
-/**
- * Server Actions for `/admin/accesos/roles/**` (DP-03). Every write goes
- * through its `roles.gestionar` command (authorize -> step-up -> zod ->
- * tx -> audit); the raw FormData is only re-shaped here, never trusted:
- * `permisos` is validated against the catalog by the command's zod schema.
- * Disabled checkboxes (permisos the actor lacks, session basics) are never
- * submitted -- the command keeps/adds those itself (see
- * modules/usuarios/domain/roles.ts#resolverPermisosDeRol).
- */
 import { crearRol } from "@/modules/usuarios/application/crear-rol";
 import { editarRol } from "@/modules/usuarios/application/editar-rol";
 import { eliminarRol } from "@/modules/usuarios/application/eliminar-rol";
@@ -33,8 +24,7 @@ function datosDelForm(formData: FormData) {
   return {
     nombre: String(formData.get("nombre") ?? ""),
     descripcion: String(formData.get("descripcion") ?? ""),
-    // The cast only satisfies TypeScript at this untyped FormData boundary --
-    // the command's zod schema (permisosDeRolSchema) is the real, catalog-backed validation.
+    // Cast only satisfies TypeScript at the FormData boundary; `permisosDeRolSchema` validates against the catalog.
     permisos: formData.getAll("permisos").map(String) as Permiso[],
   };
 }

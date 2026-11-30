@@ -1,20 +1,6 @@
 /**
- * `editarUsuario` (M03, FASE 3 point 3.3): edits personal data only (never
- * estado, never roles -- those are separate commands). Optimistic
- * concurrency: the caller must submit the exact field values the edit form
- * was loaded with (`version`) alongside the new values; if the row no
- * longer matches `version`, the update touches zero rows and this rejects
- * with the plan's exact message instead of silently overwriting a
- * concurrent edit. See
- * modules/usuarios/infrastructure/usuario-repository.ts#updateUsuarioDatosPersonales
- * for why this compare-and-swap approach is used instead of a dedicated
- * version/`actualizado_en` column (none exists on `fsj.usuario`, and this
- * task must not add a migration).
- *
- * A cuenta de sector (openspec/specs/cuentas-de-sector/spec.md) is edited the
- * way it is created: only its name (sent as `nombre`) and email. apellido and
- * DNI are derived again from the name (`../domain/cuenta-de-sector.ts`) and it
- * has no matrícula, so the submitted apellido/dni/numeroMatricula are ignored.
+ * Edits personal data with optimistic concurrency (`version` CAS, since `fsj.usuario` has no version column).
+ * Cuentas de sector (openspec/specs/cuentas-de-sector/spec.md) only edit name and email; apellido/DNI re-derive.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
@@ -27,10 +13,8 @@ import { loadUsuarioParaAccion, existeEmail, existeDni, updateUsuarioDatosPerson
 const editarUsuarioInput = z.object({
   id: uuid,
   nombre: nonEmptyString,
-  /** Required for a person; ignored for a cuenta de sector (derived from `nombre`). */
   apellido: z.string().trim().default(""),
   email: emailSchema,
-  /** Required for a person; ignored for a cuenta de sector (derived from `nombre`). */
   dni: z.string().trim().default(""),
   numeroMatricula: textoOpcional(100),
   version: z.object({
@@ -42,7 +26,6 @@ const editarUsuarioInput = z.object({
   }),
 });
 
-/** Pre-default wire shape: a cuenta de sector may omit `apellido` and `dni`. */
 export type EditarUsuarioInput = z.input<typeof editarUsuarioInput>;
 
 export const CONCURRENCY_MESSAGE = "El usuario fue modificado por otra persona, recargá.";
@@ -66,7 +49,6 @@ export const editarUsuarioCommand = defineCommand({
       throw new ConflictError(CONCURRENCY_MESSAGE);
     }
 
-    // A person's DNI is stored digits only (shared/validation/dni.ts), so a dotted one collides with the plain one.
     const identidad = actual.esSector ? identidadDeCuentaDeSector(input.nombre) : { nombre: input.nombre, apellido: input.apellido, dni: normalizarDni(input.dni) };
     if (!identidad) {
       throw new ValidationError("El nombre del sector debe tener al menos una letra o un número.", { fields: ["nombre"] });
@@ -99,7 +81,6 @@ export const editarUsuarioCommand = defineCommand({
       },
     );
     if (!updated) {
-      // Lost a race between the check above and this UPDATE.
       throw new ConflictError(CONCURRENCY_MESSAGE);
     }
 

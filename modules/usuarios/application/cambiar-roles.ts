@@ -1,25 +1,6 @@
 /**
- * `cambiarRoles` (M03, FASE 3 point 3.4). Takes the FULL desired role set
- * and diffs it against the usuario's current roles -- `roles` submitted
- * with zero entries is a zod validation error (INV-U02's "always >= 1
- * role" first line of defense; the DB's deferred constraint trigger is the
- * final one). No password re-authentication (user decision, 2026-10-21;
- * supersedes the original binding decision).
- *
- * Audits ONE row per added/removed role (`ASIGNAR_ROL`/`QUITAR_ROL`, plan
- * §9 M03 historia 4: "auditoría por cada rol") -- this is why `audit` is
- * declared `{ skip: true, ... }` on the command and `auditRecord` is
- * called directly, per-role, inside the handler instead: `defineCommand`'s
- * built-in `audit` option only writes ONE row per invocation, which cannot
- * express "N rows, one per changed role" on its own.
- *
- * DP-03 (migration 0054): roles are per-tenant data, so `roles` is a list
- * of format-checked codes (SISTEMA rejected by zod) and the roles being
- * ADDED are resolved against the session's tenant
- * (`resolverRolesAAsignar`): an unknown code is a validation error, and a
- * role whose permisos exceed the actor's own cannot be granted (escalation
- * rule). The last-admin / own-admin / designated-DT rules below keep keying
- * on the fixed ADMINISTRADOR / DIRECTOR_TECNICO codes.
+ * Diffs the desired role set against current roles (DB trigger enforces >= 1 role, INV-U02).
+ * Uses manual `auditRecord` per changed role because `defineCommand` only writes one row per call.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -45,11 +26,7 @@ export const cambiarRolesCommand = defineCommand({
   input: cambiarRolesInput,
   audit: { skip: true, reason: "Audits one ASIGNAR_ROL/QUITAR_ROL row per changed role via manual auditRecord calls below, not a single command-level entry." },
   handler: async ({ tx, session, input }) => {
-    // Lock FIRST (same single ordered statement as the estado commands, so
-    // no two admin commands can take these locks in different orders), THEN
-    // read: the current roles and estado below come after the lock wait, so
-    // two concurrent role changes on the same user cannot both diff against
-    // a stale role set, and the last-admin check sees committed changes.
+    // Lock before reading so concurrent role/estado changes serialize and last-admin sees committed roles.
     const { idsAdminsActivos } = await lockUsuarioYAdministradoresActivos(tx, session.tenantId, input.usuarioId);
 
     const actual = await loadUsuarioParaAccion(tx, session.tenantId, input.usuarioId);

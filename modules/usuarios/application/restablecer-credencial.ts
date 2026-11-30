@@ -1,27 +1,7 @@
 /**
- * `restablecerCredencial` (M03, FASE 3 point 3.6, INV-U08), reworked by
- * openspec/specs/contrasena-temporal/spec.md: the Administrador types a NEW TEMPORARY
- * password (twice) for the usuario. It replaces the stored hash, sets
- * `debeCambiarPassword` (so the usuario must change it at the next login;
- * not a cuenta de sector, whose password is definitive and so must meet the
- * full policy -- openspec/specs/cuentas-de-sector/spec.md),
- * clears the failed-login lock and revokes every open session. The PIN is
- * deliberately left alone (CT5). The plaintext is hashed here and never
- * persisted, returned nor audited (CT1); the caller hands it over in person.
- *
- * Estado: PENDIENTE_ACTIVACION becomes ACTIVO (a temporary password is all it
- * was waiting for -- `cambiarEstadoUsuario` keeps the PIN when the new state is
- * ACTIVO); ACTIVO stays ACTIVO and SUSPENDIDO stays SUSPENDIDO (resetting a
- * password must not lift a suspension -- `reactivarUsuario` does that). Rejected
- * for a BAJA usuario (terminal) and for the plan §7 matrix condition "no sobre
- * sí mismo".
- *
- * M3 (security review): this command has no last-admin check (resetting a
- * credential does not, by itself, remove the ADMINISTRADOR role), but it
- * still locks the target row FIRST via `lockUsuarioYAdministradoresActivos`
- * -- same statement/order as every other state-changing usuarios command
- * (see admin-guard.ts's LOCK ORDER doc comment) -- so `estadoAnterior` is
- * read from a locked, up-to-date snapshot instead of a stale one.
+ * Sets a new temporary password (definitive for cuentas de sector, openspec/specs/cuentas-de-sector/spec.md),
+ * clears login locks, revokes sessions, and keeps PIN untouched (CT5, openspec/specs/contrasena-temporal/spec.md).
+ * PENDIENTE_ACTIVACION becomes ACTIVO; SUSPENDIDO stays SUSPENDIDO.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
@@ -49,8 +29,7 @@ export const restablecerCredencialCommand = defineCommand({
       throw new DomainError("No podés restablecer tu propia credencial.");
     }
 
-    // M3: lock the target row first -- see admin-guard.ts's LOCK ORDER doc
-    // comment. `idsAdminsActivos` is unused here (no last-admin check).
+    // Lock before reading so estadoAnterior is read from a serialized snapshot.
     await lockUsuarioYAdministradoresActivos(tx, session.tenantId, input.usuarioId);
 
     const actual = await loadUsuarioParaAccion(tx, session.tenantId, input.usuarioId);
@@ -60,7 +39,7 @@ export const restablecerCredencialCommand = defineCommand({
       throw new DomainError("El usuario está dado de baja. La baja es definitiva y no admite restablecimiento de credencial.");
     }
 
-    // The zod refinement applied the temporary policy; a cuenta de sector's password is definitive and needs the full one.
+    // Zod applied the temporary policy; cuentas de sector require the full policy.
     const [errorDePolitica] = actual.esSector ? erroresDePasswordAsignada(input.passwordTemporal, true) : [];
     if (errorDePolitica) {
       throw new ValidationError(errorDePolitica, { fields: ["passwordTemporal"] });
@@ -91,14 +70,13 @@ export const restablecerCredencialCommand = defineCommand({
       audit: {
         entidadId: input.usuarioId,
         valorAnterior: { estado: actual.estado },
-        // Never the password nor its hash (CT1).
+        // Never audit the password or its hash (CT1).
         valorNuevo: { estado: estadoResultante },
       },
     };
   },
 });
 
-/** `esSector`: the password set is definitive (no change pending at login). */
 export async function restablecerCredencial(input: RestablecerCredencialInput): Promise<{ esSector: boolean }> {
   const { esSector } = await restablecerCredencialCommand.execute(input);
   return { esSector };

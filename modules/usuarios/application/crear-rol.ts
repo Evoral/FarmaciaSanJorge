@@ -1,16 +1,3 @@
-/**
- * `crearRol` (DP-03 RESUELTA 2026-10-01): a new custom role for the
- * session's tenant. Its `codigo` is generated from the nombre
- * (modules/usuarios/domain/roles.ts#generarCodigoRol) and never changes;
- * `nombre` must be unique in the tenant (case-insensitive).
- *
- * Escalation rule: the actor can only include permisos of their grantable
- * set -- what they hold, plus every operativo permiso for an
- * ADMINISTRADOR (`otorgablesDelActor` / `resolverPermisosDeRol`); the session basics
- * (`PERMISOS_BASE_DE_ROL`) are always added. Sensitive admin action, but it asks
- * for no password re-authentication (user decision, 2026-10-21). Audited as
- * CREAR_ROL with nombre, descripción and the sorted permiso list.
- */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
 import { DomainError, ValidationError } from "@/shared/errors";

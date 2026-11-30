@@ -1,18 +1,6 @@
 "use client";
 
-/**
- * `/admin/accesos/usuarios/[id]` "Asignar contraseña temporal" action (M03,
- * FASE 3 point 3.6, INV-U08; openspec/specs/contrasena-temporal/spec.md). The
- * Administrador types a new temporary password twice; the usuario's open
- * sessions are closed and they must change it at the next login. Nothing
- * secret comes back, so there is no one-time display.
- *
- * Submits through `useFormSubmit` so a rejected password keeps what was typed
- * (the error's `fields` are marked on the controls). Because the form is not
- * auto-reset, a success remounts the password fields (`key`) to clear them,
- * and `router.refresh()` updates the estado badge (a pending usuario is now
- * active).
- */
+// Remounts password fields via `key` on success because `useFormSubmit` does not auto-reset.
 import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { restablecerCredencialAction } from "./actions";

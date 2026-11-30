@@ -1,6 +1,5 @@
 "use server";
 
-/** Read-only suggestions for the `/admin/accesos/usuarios` search: a thin wrapper over `listUsuarios` (same `usuarios.listar` permiso, same nombre/apellido/email/DNI search). */
 import { listUsuarios } from "@/modules/usuarios/application/list-usuarios";
 import { ESTADO_USUARIO_LABELS } from "@/shared/labels/enum-labels";
 import type { SugerenciaNavegable } from "@/shared/ui/buscador-navegable";
