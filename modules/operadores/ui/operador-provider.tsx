@@ -1,21 +1,9 @@
 "use client";
 
 /**
- * Mounted once in the authenticated layout (`app/(app)/layout.tsx`) for a
- * cuenta de sector (openspec/specs/cuentas-de-sector/spec.md): provides
- * `shared/ui/operador.tsx`'s context to every form and renders THE prompt
- * that asks the acting empleado's PIN. The PIN alone identifies them (no two
- * usuarios of a farmacia share one): there is no "¿quién sos?" selector
- * (user decision 2026-10-28).
- *
- * The form plumbing (`shared/ui/use-form-submit.ts`) calls `pedir()`; the
- * promise resolves with the credential fields it adds to the submit, or
- * `null` when the empleado cancels. Nothing is verified here: the server
- * checks the PIN in the same request as the act (shared/usecase.ts).
- *
- * Native `<dialog>` + `showModal()`, like shared/ui/route-dialog.tsx: it
- * must open ABOVE the dialogs many of these forms live in, and only another
- * top-layer element can.
+ * Mounted once for cuentas de sector (openspec/specs/cuentas-de-sector/spec.md): PIN alone identifies the empleado
+ * (unique per farmacia, no user selector); verification happens server-side on the same request.
+ * Uses native `<dialog>` + `showModal()` so the prompt renders above any open form dialog (top layer).
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CircleAlert, UserRoundCheck } from "lucide-react";
@@ -30,7 +18,7 @@ interface Pedido {
 }
 
 export interface OperadorProviderProps {
-  /** The acciones the cuenta de sector holds AND the farmacia asks a PIN for (`session.sector.permisosConPin` ∩ `session.permisos`). */
+  /** Intersection of acciones the sector account holds and those configured to require a PIN. */
   permisosConPin: readonly string[];
   children: ReactNode;
 }

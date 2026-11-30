@@ -1,18 +1,7 @@
 /**
- * `configurarAccionesConPin` (openspec/specs/cuentas-de-sector/spec.md): replaces the
- * farmacia's set of acciones that ask for an empleado's PIN in a cuenta de
- * sector. `acciones` is the COMPLETE new set (the screen submits every
- * switch that is on), limited to `PERMISOS_CON_PIN_CONFIGURABLES` by zod.
- *
- * Sensitive: switching an acción off means its acts are attributed to the
- * shared account from then on. `config.editar` (no password
- * re-authentication, user decision 2026-10-21); audited with the full set before and after. It takes
- * effect on each cuenta de sector's next request (the set is read with the
- * session, no cache).
- *
- * `entidadId` is the tenant id: `fsj.accion_con_pin` has no surrogate id and
- * the row describes the farmacia's whole configuration (same choice as
- * modules/parametros/application/editar-parametro.ts).
+ * Replaces the farmacia's PIN-required acciones (openspec/specs/cuentas-de-sector/spec.md); takes effect on the next
+ * request (no cache). Switching one off attributes its acts to the shared account. `entidadId` is `tenantId` because
+ * `fsj.accion_con_pin` has no surrogate id and models the whole farmacia config.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";

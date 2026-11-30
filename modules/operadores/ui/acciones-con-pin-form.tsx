@@ -1,16 +1,6 @@
 "use client";
 
-/**
- * `/admin/configuracion/pin` (openspec/specs/cuentas-de-sector/spec.md): one switch
- * per configurable acción, grouped by module like the role editor
- * (modules/usuarios/ui/rol-form.tsx). On = in a cuenta de sector, that
- * acción asks for the PIN of the empleado performing it and is registered
- * under their name; off = it is registered under the cuenta de sector.
- *
- * Switch state is CONTROLLED (a `Set`), so neither React 19's form
- * auto-reset nor a failed submit loses it. The form submits the complete
- * set of switches that are on.
- */
+/** Controlled `Set` state so switch toggles survive failed submits and React 19 form resets (openspec/specs/cuentas-de-sector/spec.md). */
 import { useMemo, useState } from "react";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";
 import { etiquetaGrupoPermiso, grupoDePermiso } from "@/modules/usuarios/domain/roles";
@@ -19,7 +9,6 @@ import { configurarAccionesConPinAction } from "./actions";
 
 export interface AccionesConPinFormProps {
   acciones: readonly AccionConPin[];
-  /** Read-only rendering (no `config.editar`). */
   disabled?: boolean;
 }
 
