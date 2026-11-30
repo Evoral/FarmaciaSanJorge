@@ -1,16 +1,3 @@
-/**
- * `listDesignaciones` (M04, FASE 3 point 3.9). Read-only: current +
- * historical designations, paginated, optionally filtered to only-vigente
- * or only-historical.
- *
- * Gated on `dt.designar` rather than a separate `dt.ver` -- plan §7's
- * permission matrix for this module only defines `dt.designar`/`dt.cesar`
- * (both ADMINISTRADOR-only per migration 0002's rol_permiso seed), with no
- * dedicated read permission. Reusing `dt.designar` for read access keeps
- * this consistent with that matrix instead of inventing a permission the
- * plan/seed does not have (mirrors how `usuarios.roles.modificar` implies
- * being able to see roles in that module's UI).
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { listDesignaciones as listDesignacionesRepo } from "../infrastructure/designacion-repository";

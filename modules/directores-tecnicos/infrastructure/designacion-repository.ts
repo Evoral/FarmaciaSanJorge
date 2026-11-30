@@ -1,34 +1,9 @@
-/**
- * Prisma-backed access to `fsj.designacion_director_tecnico` for M04
- * (FASE 3 point 3.9). Every function here runs inside an ALREADY OPEN
- * tenant transaction (`tx`, handed in by `shared/usecase.ts`'s
- * `defineCommand`/`defineQuery`) -- nothing here opens its own transaction
- * or imports `shared/db/transaction` (ESLint-forbidden outside
- * `modules/auth`, see eslint.config.mjs).
- *
- * The DB is authoritative for every INV-DT-XXX invariant (triggers +
- * EXCLUDE constraint, migrations 0005/0021) -- this file does not
- * re-implement any of them, it only shapes reads/writes and surfaces
- * whatever the DB rejects (mapDbError, called by `withTenantTransaction`,
- * turns that into the right `AppError`).
- */
+/** DB triggers and EXCLUDE constraints are authoritative for all `INV-DT-*` invariants. */
 import type { Prisma } from "@/generated/prisma/client";
 import type { EstadoUsuario as PrismaEstadoUsuario } from "@/generated/prisma/enums";
 import type { CaracterDesignacion } from "../domain/designacion";
 import { SELECT_ROL_ADMINISTRADOR, esAdministradorDe } from "@/shared/db/usuario-administrador";
 
-// ============================================================================
-// Read: fresh usuario.estado, for designarDirectorTecnico's app-level
-// ACTIVO pre-check (FASE 3 point 3.9 review finding M1), plus the name for
-// the audit row. A thin, scoped read of exactly what that command needs --
-// this module cannot import
-// modules/usuarios/infrastructure (eslint.config.mjs's appBoundaryPatterns
-// forbids any modules/**/*.ts from reaching into another module's
-// infrastructure/ layer, not just app/**), so it reads fsj.usuario itself
-// here, the same way listUsuariosElegibles below already does.
-// ============================================================================
-
-/** `null` if the usuario does not exist (or belongs to another tenant). */
 export async function getUsuarioParaDesignar(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -40,17 +15,12 @@ export async function getUsuarioParaDesignar(
   });
 }
 
-// ============================================================================
-// Write: designar (INSERT-only -- INV-DT-001/002/005 are DB-enforced on INSERT)
-// ============================================================================
-
 export interface NuevaDesignacionInput {
   tenantId: string;
   usuarioId: string;
   caracter: CaracterDesignacion;
   matricula: string;
   expedienteDesignacion: string | null;
-  /** `YYYY-MM-DD` -- see shared/validation's `fechaIso`. */
   vigenteDesde: string;
   registradoPorId: string;
 }
@@ -70,11 +40,6 @@ export async function insertDesignacion(tx: Prisma.TransactionClient, input: Nue
   });
 }
 
-// ============================================================================
-// Write: cese (UPDATE of exactly vigente_hasta + motivo_cese -- the only
-// columns fsj_app is granted UPDATE on; INV-DT-003/004 are DB-enforced)
-// ============================================================================
-
 export interface DesignacionParaCese {
   id: string;
   usuarioId: string;
@@ -85,7 +50,6 @@ export interface DesignacionParaCese {
   motivoCese: string | null;
 }
 
-/** `null` if the designacion does not exist (or belongs to another tenant). */
 export async function getDesignacionParaCese(tx: Prisma.TransactionClient, tenantId: string, designacionId: string): Promise<DesignacionParaCese | null> {
   const row = await tx.designacionDirectorTecnico.findUnique({
     where: { id: designacionId, tenantId },
@@ -101,12 +65,7 @@ export interface CesarDesignacionInput {
   motivoCese: string;
 }
 
-/**
- * Cese is final: only ever writes `vigente_hasta` + `motivo_cese`. INV-DT-003
- * (immutable once set) and INV-DT-004 (retroactive-cese-vs-signed-cierre
- * guard, migration 0021) fire as DB triggers and surface through
- * `mapDbError` -- this function does not attempt to pre-validate either.
- */
+/** Cese is final: `fsj_app` is only granted UPDATE on `vigente_hasta` and `motivo_cese` (`INV-DT-003`/`004` DB-enforced). */
 export async function cesarDesignacion(tx: Prisma.TransactionClient, input: CesarDesignacionInput): Promise<void> {
   await tx.designacionDirectorTecnico.update({
     where: { id: input.designacionId, tenantId: input.tenantId },
@@ -117,13 +76,9 @@ export async function cesarDesignacion(tx: Prisma.TransactionClient, input: Cesa
   });
 }
 
-// ============================================================================
-// Reads: listado (current + historical) and detalle
-// ============================================================================
-
 export interface ListDesignacionesFilter {
   tenantId: string;
-  /** `true` = only vigente_hasta IS NULL (no cese registered yet); `false` = only ya cesadas; omitted = both. */
+  /** `true` = `vigenteHasta IS NULL`; `false` = already ceased; omitted = both. */
   soloVigentes?: boolean;
   page: number;
   pageSize: number;
@@ -200,12 +155,7 @@ export async function listDesignaciones(tx: Prisma.TransactionClient, filter: Li
   };
 }
 
-// ============================================================================
-// Read: "quien es DT vigente hoy" -- direct WHERE against today's date
-// (simpler than a $queryRaw call to fsj.es_dt_vigente(), and equivalent for
-// "today" -- fsj.es_dt_vigente() is meant for a SPECIFIC business date,
-// e.g. cierre.fecha, used by other modules out of this task's scope).
-// ============================================================================
+// Direct WHERE against today's date; `fsj.es_dt_vigente()` is for a specific business date (e.g. `cierre.fecha`).
 
 export interface DtVigenteHoyItem {
   designacionId: string;
@@ -253,9 +203,7 @@ export async function dtVigenteHoy(tx: Prisma.TransactionClient, tenantId: strin
     };
   }
 
-  // INV-DT-002 guarantees at most one VIGENTE TITULAR at any moment -- take
-  // the first (and only) match rather than asserting length === 1 here
-  // (a defensive read should not itself throw on an unexpected DB state).
+  // INV-DT-002 guarantees at most one vigente TITULAR; defensive `find` avoids throwing on unexpected DB state.
   const titular = rows.find((row) => row.caracter === "TITULAR");
   const suplentes = rows.filter((row) => row.caracter === "SUPLENTE");
 
@@ -265,17 +213,11 @@ export async function dtVigenteHoy(tx: Prisma.TransactionClient, tenantId: strin
   };
 }
 
-// ============================================================================
-// Read: usuarios elegibles para designar (role DIRECTOR_TECNICO, ACTIVO,
-// current tenant) -- for the "nuevo" designation form's usuario picker.
-// ============================================================================
-
 export interface UsuarioElegible {
   id: string;
   nombre: string;
   apellido: string;
   dni: string;
-  /** Also the Administrador: flagged "(Admin)" in the picker (`shared/format/usuario.ts`). */
   esAdministrador: boolean;
 }
 
