@@ -1,15 +1,6 @@
 /**
- * Etiqueta content (M11, point 8.5): what goes on the printed label, modeled
- * on the farmacia's real label (openspec/specs/etiqueta-preparado/spec.md): top band
- * with the brand, the director técnico, the domicilio and the two phones;
- * "Rp/" with the fórmula; the paciente, receta number, dosis, quantity with
- * its forma, vía and fracción de dosis, and the vencimiento; the médico. Pure, no I/O. `infrastructure/etiqueta-pdf.ts`
- * lays this out; `formatearContenidoEtiqueta` is its plain-text record,
- * persisted as `etiqueta.contenido`.
- *
- * DP-28 is still OPEN. Every rule the pharmacist has not confirmed yet is
- * isolated in ONE named constant or function below, marked PENDING (DP-28),
- * so changing it later is a one-line edit.
+ * Etiqueta content rules (openspec/specs/etiqueta-preparado/spec.md).
+ * `infrastructure/etiqueta-pdf.ts` lays out `ContenidoEtiqueta`; `formatearContenidoEtiqueta` serializes it for `etiqueta.contenido`.
  */
 import { dec } from "@/shared/decimal";
 import { formatNumero } from "@/shared/format/cantidad";
@@ -23,22 +14,19 @@ type FormaFarmaceutica = keyof typeof FORMA_FARMACEUTICA_LABELS;
 
 export interface ComponenteEtiqueta {
   drogaNombre: string;
-  /** Decimal string as prescribed; `null` for CS/CSP. */
   cantidad: string | null;
   unidadSimbolo: string;
   modoExpresion: ModoExpresion;
-  /** Snapshot of the droga's clase = DROGA when the receta was saved. */
   esPrincipioActivo: boolean;
-  /** The droga's current `tipo_control` is PSICOTROPICO: its Rp/ line reads "Droga (ps)" (user decision, 2026-10-22). */
+  /** When true, its Rp/ line reads "Droga (ps)". */
   esPsicotropico?: boolean;
-  /** 0-based load order (migration 0129): the Rp/ lists the componentes as the receta was loaded; null = before it. */
+  /** 0-based load order (`null` = legacy record without order). */
   posicion?: number | null;
 }
 
 export interface DatosEtiqueta {
   formaFarmaceutica: string;
   cantidadUnidades: number;
-  /** Decimal string: the ítem's "Cantidad de ... a preparar" (`item_receta.cantidad_total`), for forms not counted in units. */
   cantidadTotal?: string | null;
   unidadTotalSimbolo?: string | null;
   componentes: readonly ComponenteEtiqueta[];
@@ -52,90 +40,55 @@ export interface DatosEtiqueta {
   /** The DT TITULAR (never a suplente) vigente on the confirmation date, else the current one; `null` if none. */
   directorTecnico: { nombre: string; apellido: string; matricula: string } | null;
   tenantDomicilio: string | null;
-  /** Farmacia phones (`tenant.telefono_fijo` / `telefono_celular`, migration 0089). */
   tenantTelefonoFijo: string | null;
   tenantTelefonoCelular: string | null;
-  /** The ítem's prescribed posología (free text), printed as "Dosis". */
   posologia: string | null;
-  /** Decimal string in (0, 1]: how much of a dose one unit holds (`item_receta.fraccion_dosis_por_unidad`). */
   fraccionDosisPorUnidad: string;
-  /**
-   * `YYYY-MM-DD` snapshot taken when the preparación was confirmed
-   * (`preparacion.fecha_vencimiento`, migration 0068); `null` for one
-   * confirmed before that, which keeps the blank "Vence" line.
-   */
+  /** `YYYY-MM-DD` snapshot at confirmation; `null` keeps the blank "Vence" line. */
   fechaVencimiento: string | null;
-  /** The tipo chosen at confirmation (`preparacion.tipo_vencimiento`, migration 0096); `null` before 0096. */
   tipoVencimiento: TipoVencimientoPreparado | null;
-  /** The excipiente used and the insumos adicionales of clase EXCIPIENTE, as the libro's fórmula writes them ("Ludipress 0,795 g"). */
   excipientes?: readonly string[];
 }
 
 export interface OpcionesEtiqueta {
-  /** The toma's "Incluir excipientes en la etiqueta" switch (migration 0117): Rp/ also lists the excipientes. */
   incluirExcipientes?: boolean;
 }
 
 export interface ContenidoEtiqueta {
-  /** Name already in capitals. `null` prints a blank line. */
   directorTecnico: { nombre: string; matricula: string } | null;
   domicilio: string | null;
-  /** `null` leaves the phone's line blank. */
   telefonoFijo: string | null;
   celular: string | null;
-  /** "Droga cantidad unidad", one per line. */
   rp: string[];
   vence: string;
   recetaNumero: string;
-  /** Units per day ("2 cáp/día", `dosisEtiqueta`), or the posología as prescribed when it cannot be read; `null` when the receta has none. */
   dosis: string | null;
   cantidad: number;
-  /** "100 g": the cantidad a preparar of a form not counted in units (R11); printed instead of `cantidad` (then 1). */
   cantidadTotal?: string;
-  /** Forma label agreeing with `cantidad` ("Cápsulas", "Crema"). */
   forma: string;
-  /** `null` when the vía cannot be derived from the forma. */
   via: string | null;
-  /** "1/2 Dosis" when one unit holds a fraction of a dose; `null` for a whole dose. */
   fraccionDosis: string | null;
   conservacion: string;
   medico: string;
-  /** `null` when the asiento has no paciente text. */
   paciente: string | null;
 }
 
-// ----------------------------------------------------------------------------
-// PENDING (DP-28) rules
-// ----------------------------------------------------------------------------
-
-/**
- * DP-28 "Número de receta" (resolved 2026-10-07): the "Receta N" is the libro recetario asiento number.
- * A printable etiqueta always has one (it is written when the preparación is confirmed); the fallback to
- * the receta's número interno is only defensive.
- */
+/** Uses the libro recetario asiento number; falls back to `recetaNumeroInterno` defensively. */
 export function numeroRecetaEtiqueta(datos: Pick<DatosEtiqueta, "asientoNumeroCorrelativo" | "recetaNumeroInterno">): string {
   return datos.asientoNumeroCorrelativo ?? datos.recetaNumeroInterno;
 }
 
-/** The blank "Vence" line, for a preparación with no `fecha_vencimiento` (confirmed before migration 0068): filled in by hand. */
+/** Blank "Vence" line for legacy preparaciones without `fecha_vencimiento` (filled by hand). */
 export const VENCE_ETIQUETA = "Vence: ______";
 
-/**
- * DP-28 "Vencimiento" (resolved 2026-10-07): "Vence: MM/YY" from the
- * `YYYY-MM-DD` snapshot -- the month and year of the expiry date, e.g.
- * "2026-03-31" -> "Vence: 03/26". A tipo counted in days prints the day too,
- * "Vence: 04/11/26" (openspec/specs/vencimiento-preparado/spec.md R12). `null` keeps `VENCE_ETIQUETA`.
- */
+/** Formats "Vence: MM/YY", or "Vence: DD/MM/YY" for day-counted tipos (openspec/specs/vencimiento-preparado/spec.md R12). */
 export function formatearVenceEtiqueta(fechaVencimiento: string | null, tipo: TipoVencimientoPreparado | null = null): string {
   if (fechaVencimiento === null) return VENCE_ETIQUETA;
   const [anio, mes, dia] = fechaVencimiento.split("-");
   return esTipoVencimientoEnDias(tipo) ? `Vence: ${dia}/${mes}/${anio!.slice(-2)}` : `Vence: ${mes}/${anio!.slice(-2)}`;
 }
 
-/**
- * PENDING (DP-28): vía per forma, singular/plural. SUSPENSION is ambiguous (oral or topical), so it has none. A solución
- * is loaded as internal or external use (migration 0135): its vía line says which.
- */
+/** SUSPENSION is ambiguous (oral or topical), so it has no default vía. */
 const VIA_POR_FORMA: Readonly<Record<FormaFarmaceutica, readonly [singular: string, plural: string] | null>> = {
   CAPSULA: ["Oral", "Orales"],
   COMPRIMIDO: ["Oral", "Orales"],
@@ -152,34 +105,22 @@ const VIA_POR_FORMA: Readonly<Record<FormaFarmaceutica, readonly [singular: stri
   SUSPENSION: null,
 };
 
-/** The vía agrees in number with the quantity ("30 Cápsulas / Orales", "1 Cápsula / Oral"). */
 export function viaDeAdministracion(forma: string, cantidad: number): string | null {
   const via = VIA_POR_FORMA[forma as FormaFarmaceutica];
   if (!via) return null;
   return cantidad === 1 ? via[0] : via[1];
 }
 
-/**
- * "Rp/" lists every principio activo and nothing else (DP-28, confirmed
- * 2026-10-07). PENDING (DP-28): when none is flagged, every componente except
- * the CS/CSP excipient, so the label is never left without a fórmula. In
- * `ordenarComponentes` order.
- */
+/** Lists every principio activo; falls back to all non-CS/CSP components when none is flagged so the label is never empty. */
 export function componentesRp(componentes: readonly ComponenteEtiqueta[]): ComponenteEtiqueta[] {
   const ordenados = ordenarComponentes(componentes);
   const activos = ordenados.filter((c) => c.esPrincipioActivo);
   return activos.length > 0 ? activos : ordenados.filter((c) => c.modoExpresion !== "CS" && c.modoExpresion !== "CSP");
 }
 
-/** How an excipiente reads on Rp/ when the switch is on (user decision 2026-11-03: the label declares it as such). */
 export const MARCA_EXCIPIENTE = "(excipiente)";
 
-/**
- * The lines "Incluir excipientes en la etiqueta" adds after the principios activos, each marked "(excipiente)": the
- * receta's componentes Rp/ leaves out (in `ordenarComponentes` order), then the excipiente used and the insumos
- * adicionales of clase EXCIPIENTE. A line already listed is not repeated (a c.s.p. componente and the excipiente used
- * that replaced it often read the same).
- */
+/** Appends non-Rp/ components and excipientes marked "(excipiente)", deduplicated (a c.s.p. component and the excipiente used often match). */
 export function lineasExcipientesRp(datos: Pick<DatosEtiqueta, "componentes" | "excipientes">): string[] {
   const enRp = new Set(componentesRp(datos.componentes));
   const lineas = [
@@ -191,20 +132,11 @@ export function lineasExcipientesRp(datos: Pick<DatosEtiqueta, "componentes" | "
   return [...new Set(lineas)].map((linea) => `${linea} ${MARCA_EXCIPIENTE}`);
 }
 
-/** Rp/ lines that fit in one column of the label. */
 export const LINEAS_RP_POR_COLUMNA = 7;
 
-/** At most two columns: the label prints up to 14 Rp/ lines. */
 export const MAX_LINEAS_RP = LINEAS_RP_POR_COLUMNA * 2;
 
-/**
- * Rp/ lines as laid out on the label (DP-28, confirmed 2026-10-07: every
- * principio activo goes on the label). Up to 7 lines: one column. 8 to 14:
- * two balanced columns, the first one taking the odd line (9 -> 5 + 4).
- * Beyond 14, the first 13 are printed and the last slot says how many were
- * left out. Only the PRINTED label is capped; `etiqueta.contenido` keeps
- * every line.
- */
+/** Lays out up to 7 lines in 1 column, 8–14 in 2 balanced columns, and caps printed labels at 14 (keeping all lines in `etiqueta.contenido`). */
 export function columnasRp(rp: readonly string[]): string[][] {
   if (rp.length === 0) return [];
   const lineas = rp.length > MAX_LINEAS_RP ? [...rp.slice(0, MAX_LINEAS_RP - 1), `… y ${rp.length - (MAX_LINEAS_RP - 1)} más`] : [...rp];
@@ -213,16 +145,11 @@ export function columnasRp(rp: readonly string[]): string[][] {
   return [lineas.slice(0, corte), lineas.slice(corte)];
 }
 
-/** The label shows the paciente (2026-10-19: the farmacia's current label does). */
 export const MOSTRAR_PACIENTE_EN_ETIQUETA = true;
 
-/** Forms counted in units ("60 Cápsulas"), the only ones whose unit can hold a fraction of a dose. */
 export const FORMAS_POR_UNIDAD: ReadonlySet<string> = new Set(["CAPSULA", "COMPRIMIDO", "OVULO", "SUPOSITORIO"]);
 
-/**
- * R11: a form not counted in units (crema, jarabe, solución...) prints the "Cantidad de ... a preparar" as loaded in the
- * receta ("100 g"), not a unit count; `null` for forms counted in units or when no total was loaded.
- */
+/** Forms not counted in units print `cantidadTotal` (openspec/specs/etiqueta-preparado/spec.md R11) instead of a unit count. */
 export function cantidadTotalEtiqueta(forma: string, cantidadTotal: string | null | undefined, unidadTotalSimbolo: string | null | undefined): string | null {
   if (FORMAS_POR_UNIDAD.has(forma) || !cantidadTotal || !dec(cantidadTotal).greaterThan(0)) return null;
   const unidad = textoDeUnaLinea(unidadTotalSimbolo);
@@ -236,7 +163,6 @@ const FRACCIONES_ETIQUETA: ReadonlyArray<{ valor: number; texto: string }> = [
   { valor: 0.25, texto: "1/4" },
 ];
 
-/** "1/2 Dosis" for a capsule holding half a dose; `null` for a whole dose or a form not counted in units. */
 export function fraccionDosisEtiqueta(forma: string, fraccionDosisPorUnidad: string): string | null {
   const valor = dec(fraccionDosisPorUnidad);
   if (!FORMAS_POR_UNIDAD.has(forma) || !valor.greaterThan(0) || valor.greaterThanOrEqualTo(1)) return null;
@@ -244,7 +170,6 @@ export function fraccionDosisEtiqueta(forma: string, fraccionDosisPorUnidad: str
   return `${texto} Dosis`;
 }
 
-/** Abbreviation of each unit-counted form for the "Dosis" line. */
 const UNIDAD_DOSIS: Readonly<Record<string, string>> = {
   CAPSULA: "cáp",
   COMPRIMIDO: "comp",
@@ -253,11 +178,8 @@ const UNIDAD_DOSIS: Readonly<Record<string, string>> = {
 };
 
 /**
- * "Dosis" as the paciente reads it: units to take per day (2026-10-19, the farmacia writes "2 cáp/día" for
- * "Media dosis cada 12 horas"). Units per toma = doses per toma / dose fraction of one unit (one unit per toma when
- * the unit already holds the prescribed fraction, openspec/specs/importacion-receta-pdf/spec.md), times the tomas per day
- * ("cada N horas" -> 24 / N, "N veces al día"). Falls back to the posología as written when the form is not counted
- * in units or the text states no frequency.
+ * Units per day (`tomasPorDia * dosisPorToma / fraccionDosisPorUnidad`, openspec/specs/importacion-receta-pdf/spec.md);
+ * falls back to raw posología when not unit-counted or unreadable.
  */
 export function dosisEtiqueta(forma: string, posologia: string | null, fraccionDosisPorUnidad: string): string | null {
   const texto = textoDeUnaLinea(posologia);
@@ -269,7 +191,6 @@ export function dosisEtiqueta(forma: string, posologia: string | null, fraccionD
   return `${formatNumero(porDia, 2)} ${unidad}/día`;
 }
 
-/** Collapses whitespace (the snapshot is one line per field); blank -> `null`. */
 export function textoDeUnaLinea(valor: string | null | undefined): string | null {
   const limpio = (valor ?? "").trim().replace(/\s+/g, " ");
   return limpio === "" ? null : limpio;
@@ -284,11 +205,6 @@ export function conservacionEtiqueta(tipo: TipoVencimientoPreparado | null): str
   return tipo === "ACUOSA_SIN_CONSERVANTE" ? CONSERVACION_HELADERA_ETIQUETA : CONSERVACION_ETIQUETA;
 }
 
-// ----------------------------------------------------------------------------
-// Formatting
-// ----------------------------------------------------------------------------
-
-/** "Mazindol (ps) 2 mg", "Ácido salicílico 0,3 g" (es-AR decimals): a psicotrópico is marked next to its name. */
 export function formatearLineaRp(componente: Pick<ComponenteEtiqueta, "drogaNombre" | "cantidad" | "unidadSimbolo" | "esPsicotropico">): string {
   const droga = componente.esPsicotropico ? `${componente.drogaNombre} (ps)` : componente.drogaNombre;
   if (componente.cantidad === null) return droga;
@@ -311,7 +227,7 @@ const PLURAL_FORMA: Readonly<Record<FormaFarmaceutica, string>> = {
   LOCION: "Lociones",
 };
 
-/** The etiqueta's singular where it differs from the app's label: the vía line already says the use (migration 0135). */
+/** Overrides app labels where the vía line already states the use. */
 const SINGULAR_FORMA_ETIQUETA: Readonly<Partial<Record<FormaFarmaceutica, string>>> = {
   SOLUCION_USO_INTERNO: "Solución",
   SOLUCION_USO_EXTERNO: "Solución",
@@ -322,7 +238,7 @@ export function formaSegunCantidad(forma: string, cantidad: number): string {
   return PLURAL_FORMA[forma as FormaFarmaceutica] ?? forma;
 }
 
-/** "Médico: Ana Gómez  -  MAT:1234", as on the farmacia's label (2026-10-19: no MP/MN prefix). */
+/** Intentionally omits MP/MN prefix to match the farmacia's label. */
 export function formatearMedicoEtiqueta(datos: Pick<DatosEtiqueta, "medicoNombre" | "medicoApellido" | "medicoMatricula">): string {
   return `Médico: ${datos.medicoNombre} ${datos.medicoApellido}  -  MAT:${datos.medicoMatricula}`;
 }
@@ -352,11 +268,7 @@ export function armarContenidoEtiqueta(datos: DatosEtiqueta, opciones: OpcionesE
   };
 }
 
-/**
- * Why a CONFIRMADA preparación's etiqueta can no longer be generated or printed (openspec/specs/reserva-stock-preparacion/spec.md
- * R22), `null` when it can: its receta was ANULADA, or its asiento in the libro recetario was dejado sin efecto
- * (anulado or rectificado) -- the preparado is no longer valid.
- */
+/** Reason a CONFIRMADA preparación's etiqueta cannot be printed (openspec/specs/reserva-stock-preparacion/spec.md R22), or `null` if printable. */
 export function motivoEtiquetaNoImprimible(datos: { recetaEstado: string; asientoSinEfecto: boolean; asientoNumeroCorrelativo: string | null }): string | null {
   if (datos.recetaEstado === "ANULADA") return "La receta está anulada: no se pueden imprimir sus etiquetas.";
   if (datos.asientoSinEfecto) {
@@ -366,25 +278,23 @@ export function motivoEtiquetaNoImprimible(datos: { recetaEstado: string; asient
   return null;
 }
 
-/** URL of the etiqueta PDF route for a preparación: the size (`etiqueta_tamano.id`) and the cell (columna, fila, 1-based) of the sheet chosen in the print dialog (openspec/specs/hoja-etiquetas/spec.md R7). */
 export function hrefEtiquetaPdf(preparacionId: string, tamanoId: string, celda: { columna: number; fila: number }): string {
   return `/api/preparaciones/${encodeURIComponent(preparacionId)}/etiqueta/pdf?tamano=${encodeURIComponent(tamanoId)}&columna=${celda.columna}&fila=${celda.fila}`;
 }
 
-/** One etiqueta of the multi-etiqueta PDF: `<preparacionId>.<tamanoId>.<columna>.<fila>` (ids are uuids, never a "."). */
+/** `<preparacionId>.<tamanoId>.<columna>.<fila>` (ids are uuids, never contain "."). */
 export interface EtiquetaEnPdf {
   preparacionId: string;
   tamanoId: string;
   celda: { columna: number; fila: number };
 }
 
-/** The toma's single "Imprimir" (openspec/specs/hoja-etiquetas/spec.md R14): every etiqueta in ONE PDF, in this order. */
+/** Single-PDF batch print URL (openspec/specs/hoja-etiquetas/spec.md R14), preserving order. */
 export function hrefEtiquetasPdf(etiquetas: readonly EtiquetaEnPdf[]): string {
   const query = etiquetas.map((e) => `e=${encodeURIComponent(`${e.preparacionId}.${e.tamanoId}.${e.celda.columna}.${e.celda.fila}`)}`).join("&");
   return `/api/preparaciones/etiquetas/pdf?${query}`;
 }
 
-/** The inverse of `hrefEtiquetasPdf`'s `e` value, as raw text (the use case validates it); `null` when malformed. */
 export function leerEtiquetaEnPdf(valor: string): { preparacionId: string; tamanoId: string; columna: string; fila: string } | null {
   const partes = valor.split(".");
   if (partes.length !== 4 || partes.some((parte) => parte === "")) return null;
@@ -392,7 +302,6 @@ export function leerEtiquetaEnPdf(valor: string): { preparacionId: string; taman
   return { preparacionId, tamanoId, columna, fila };
 }
 
-/** Plain-text record of the label, persisted to `etiqueta.contenido`: the same fields the PDF prints, in reading order. */
 export function formatearContenidoEtiqueta(contenido: ContenidoEtiqueta): string {
   const dt = contenido.directorTecnico;
   const lineas = [
@@ -427,16 +336,12 @@ const PREFIJO_TELEFONO_FIJO = "Teléfono fijo ";
 const PREFIJO_CELULAR = "Celular ";
 const PREFIJO_DOSIS = "Dosis: ";
 const PREFIJO_FRACCION = "Por unidad: ";
-/** R11 quantity line: "Cantidad: 100 g — Crema — Uso externo" (a unit count line starts with digits, never with this). */
+/** Distinguishes R11 quantity lines ("Cantidad: ...") from unit-count lines that start with digits. */
 const PREFIJO_CANTIDAD_TOTAL = "Cantidad: ";
 
 /**
- * The inverse of `formatearContenidoEtiqueta`: the persisted `etiqueta.contenido` snapshot back into the fields the
- * PDF lays out, so every print (first or reprint) shows exactly what was recorded when the etiqueta was generated --
- * never a rebuild from live data (openspec/specs/vencimiento-preparado/spec.md R7). `null` when the text is not in this
- * layout (an etiqueta stored by an older formatter): the caller then rebuilds it from the preparación's data, as
- * before. `formatearContenidoEtiqueta` + this function round-trip every `ContenidoEtiqueta` whose free texts are
- * single-line (the formatter's own precondition: it joins lines with "\n").
+ * Parses `etiqueta.contenido` back into `ContenidoEtiqueta` so reprints match the original snapshot
+ * (openspec/specs/vencimiento-preparado/spec.md R7); returns `null` for legacy layouts.
  */
 export function parsearContenidoEtiqueta(texto: unknown): ContenidoEtiqueta | null {
   if (typeof texto !== "string" || texto.length === 0) return null;
@@ -455,7 +360,7 @@ export function parsearContenidoEtiqueta(texto: unknown): ContenidoEtiqueta | nu
     return null;
   }
 
-  // The domicilio and phone lines are omitted when null (a text stored before 0089 has no phone lines).
+  // Domicilio and phone lines are omitted when null (also absent in legacy snapshots).
   const esTelefono = (l: string | undefined) => !!l && (l.startsWith(PREFIJO_TELEFONO_FIJO) || l.startsWith(PREFIJO_CELULAR));
   let domicilio: string | null = null;
   if (lineas[i] !== "Rp/" && !esTelefono(lineas[i])) domicilio = lineas[i++] ?? null;
@@ -465,7 +370,6 @@ export function parsearContenidoEtiqueta(texto: unknown): ContenidoEtiqueta | nu
   if (lineas[i]?.startsWith(PREFIJO_CELULAR)) celular = lineas[i++]!.slice(PREFIJO_CELULAR.length);
   if (lineas[i++] !== "Rp/") return null;
 
-  // Rp/ lines run up to the "Vence" line, which is followed by "Receta N ...".
   const indiceReceta = lineas.findIndex((l, j) => j > i && l.startsWith(PREFIJO_RECETA) && lineas[j - 1]?.startsWith(PREFIJO_VENCE));
   if (indiceReceta < 0) return null;
   const rp = lineas.slice(i, indiceReceta - 1);

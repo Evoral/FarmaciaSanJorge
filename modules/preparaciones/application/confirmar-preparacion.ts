@@ -1,99 +1,11 @@
 /**
- * `confirmarPreparacion` (M11, FASE 8 point 8.3). The LEGAL CORE of the
- * system: ONE `defineCommand`, ONE transaction (`shared/usecase.ts`'s
- * `withTenantTransaction`) -- confirming a preparación moves stock AND
- * writes the pharmacy's official book (libro recetario), atomically.
+ * Atomic confirmation of a preparación (`confirmarPreparacionEnTx`, shared with `confirmarReservasReceta`):
+ * moves stock (`EGRESO_PREPARACION`), snapshots vencimiento, and returns libro data for `registrarAsientoRecetaEnTx`.
  *
- * Pipeline (`shared/usecase.ts`, in this exact order):
- *   1. requireSession -> authorize('preparaciones.confirmar') ->
- *      zod.parse (no re-authentication since the 2026-10-21 decision; INV-X02
- *      below) -> zod.parse -- ALL before a transaction is even opened.
- *   2. withTenantTransaction opens the transaction (READ COMMITTED, Postgres
- *      default) and this handler runs inside it:
- *      a. Lock `preparacion` FOR UPDATE; verify INICIADA (friendly message
- *         -- INV-P05 is the DB backstop).
- *      b. Friendly pre-check that today's jornada has no `cierre_diario`
- *         yet (INV-C03 is the DB backstop -- see
- *         `existeCierreParaJornada`'s doc comment).
- *      b2. Lock the receta FOR UPDATE and re-read its estado: only
- *         PENDIENTE_PREPARACION / EN_PREPARACION may get an asiento (an
- *         ANULADA or terminal receta is refused, never silently skipped);
- *         the preparación's ficha must still be the ítem's LATEST version
- *         (openspec/specs/reserva-stock-preparacion/spec.md R19/R24). The receta is
- *         locked BEFORE the partidas: preparación -> receta -> partidas, the
- *         order of every preparación command (R23).
- *      c-e. `planificarConsumoEnTx`: the líneas are the ficha's; the
- *         partidas are chosen by the SYSTEM (openspec/specs/reserva-stock-preparacion/spec.md
- *         R1, DT decision 2026-10-15): every eligible partida of each
- *         línea's droga ("automatica"), or the partidas a reserva holds
- *         ("reservada", "Imprimir etiquetas"), locked in ONE id-ordered
- *         statement (S11 -- see `lockPartidasParaConfirmacion`), re-read,
- *         and split per línea by `repartirLinea` (domain/reparto-linea.ts:
- *         abiertas first, then FEFO; non-manual líneas in ACTIVE terms via
- *         `proponerRepartoActivo`, domain/potencia.ts -- `cantidadAPesar` is
- *         the active ingredient required, stock moves in PHYSICAL units and
- *         each movimiento records `potencia_aplicada`; manual-enrase líneas
- *         take the typed quantity, no purity correction). UNITS: the línea's
- *         quantity is in the línea's unit (its magnitud's base, e.g. g);
- *         stock is in the droga's unidad base (e.g. mg); the requirement is
- *         converted BEFORE the split, so every stock quantity is in the
- *         droga's unidad base, while the libro recetario (detalle + fórmula)
- *         and the "faltan X" message stay in the línea's unit. Expired
- *         partidas, insufficient stock, INV-S15 desvío and INV-S18's motivo
- *         are checked; then one `EGRESO_PREPARACION` per split line (the DB
- *         trigger updates the balance, sets `fecha_apertura`, and -- via a
- *         DEFERRED constraint trigger -- requires a matching
- *         `asiento_contralor` row when the contralor is active, which this
- *         handler inserts explicitly right after each movimiento of a
- *         controlled droga).
- *      f. The ítem's libro data -- its fórmula text, its `detalle_asiento`
- *         lines and the controlled movimientos still owed an
- *         `asiento_contralor` -- is RETURNED, not written: D8 (one asiento
- *         per receta, openspec/specs/libro-recetario-y-contralor/spec.md §1) writes
- *         ONE `asiento_recetario` for every ítem confirmed in the
- *         transaction, after the last one (`registrarAsientoRecetaEnTx`,
- *         ./registrar-asiento-receta.ts). Insumos (droga.clase
- *         EXCIPIENTE/MATERIAL, migration 0063) consume stock like any line
- *         but are left out of the detalle and the fórmula text -- unless
- *         EVERY line is an insumo, in which case all are recorded (an
- *         ítem never ends up without its fórmula).
- *      g. UPDATE `preparacion` -> CONFIRMADA, `preparada_por_id` = the
- *         SESSION user (INV-P06 -- never from input), and snapshot
- *         `fecha_vencimiento` = the confirmation's jornada (tenant-local,
- *         `fsj.jornada_actual`) + the tenant's `meses_vencimiento_preparado`
- *         calendar months (DP-28 "Vencimiento"; migration 0068). It is a
- *         snapshot: changing the parameter later never moves it.
- *      h. UPDATE the receta's estado: PENDIENTE_PREPARACION ->
- *         EN_PREPARACION on its FIRST confirmation (starting or reserving a
- *         preparación no longer moves it -- openspec/specs/reserva-stock-preparacion/spec.md),
- *         then EN_PREPARACION -> PREPARADA once EVERY item_receta of the
- *         receta has a CONFIRMADA preparación (INV-P03.4). Both are forward
- *         moves the DB state machine allows, one after the other.
- *      i. `audit.record` runs automatically after this handler returns
- *         (shared/usecase.ts's `defineCommand`, SAME transaction).
- *   3. Any failure at any point -> the WHOLE transaction rolls back --
- *      nothing above ever partially persists (see tests/preparaciones-confirmar-atomicidad.test.ts).
- *
- * Steps 2a-2h live in `confirmarPreparacionEnTx`, so the toma workspace's
- * "Imprimir etiquetas" (`confirmarReservasReceta`, ./confirmar-reservas-receta.ts,
- * via ./confirmar-desde-reservas.ts) runs the very same confirmation from each
- * preparación's reserva de stock (migration 0071,
- * openspec/specs/reserva-stock-preparacion/spec.md), every ítem of the receta in one
- * transaction, then writes the receta's ONE asiento and the etiquetas; the
- * reservas are deleted in that same transaction.
- *
- * This command (the legacy single path, /preparaciones/[id]: a preparación
- * INICIADA without reserva, from before R16) writes a por-receta asiento with
- * that single preparación, and is refused while another ítem of the receta is
- * not CONFIRMADA (`validarConfirmacionIndividual`, domain/asiento-receta.ts):
- * those ítems are registered together from the toma. The checks of 2c-2e (`planificarConsumoEnTx`) also
- * validate the reserva itself (./reservar-stock-preparacion.ts). Stock
- * reserved by OTHER preparaciones INICIADA is never available here.
- *
- * Every `INV-XXX` the DB can still raise (defense in depth beyond the
- * pre-checks above) is caught and mapped to a clear Spanish message via
- * `mensajeParaInvariante` (domain/mensajes-invariantes.ts) before it
- * reaches the caller.
+ * Lock order: `preparacion -> receta -> partidas` (id-ordered in one statement).
+ * Controlled-droga movimientos require an `asiento_contralor` (deferred DB constraint trigger), written with the
+ * receta's single asiento. The legacy single path (`preparaciones.confirmar`) refuses if another ítem is not CONFIRMADA.
+ * DB `INV-XXX` errors are mapped via `comoErrorDeDominio` before leaving the command.
  */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -151,25 +63,19 @@ import { autorizacionDePesadaReal } from "./co-firma-pesada-real";
 import { consumirExcipienteEnTx } from "./excipiente-preparacion";
 import { consumirInsumosEnTx } from "./insumos-preparacion";
 
-/**
- * What a user may type for a línea (2026-10-15: the partidas are chosen by the system, R1): the real quantity of an
- * enrase manual línea, only when INV-S18 asks for it the motivo de apertura adicional and, only when the droga's
- * partidas differ in purity (R25), the partidas the línea is weighed from. A línea with nothing to type is not sent.
- */
+/** Per-línea user input (partidas are system-chosen except when candidates differ in purity, R25). */
 export const lineaEntradaInput = z.object({
   lineaPesajeId: uuid,
-  /** Required (and validated > 0) for esEnraseManual or equivalenciaManual lines. */
   cantidadManual: decimalString.optional(),
-  /** Migration 0133 (UI7): true when a se_dosifica_en_ui droga line is weighed manually due to missing equivalence. */
+  /** True when a `se_dosifica_en_ui` droga line is weighed manually due to missing equivalence. */
   equivalenciaManual: z.boolean().optional(),
   motivoAperturaAdicional: nonEmptyString.optional(),
-  /** The partidas chosen to weigh from (openspec/specs/pesada-real/spec.md; the form pre-checks the automatic plan's). Required when the línea's candidates differ in purity/activity (R25). */
+  /** Required when candidate partidas differ in purity/activity (openspec/specs/reserva-stock-preparacion/spec.md R25). */
   partidaIds: z.array(uuid).optional(),
-  /** Non-manual líneas: the real weighed (physical) quantity, in the línea's unit (or unidadStock for ACTIVIDAD). Ignored for manual lines. */
+  /** Physical weighed quantity in the línea's unit (or unidadStock for ACTIVIDAD). Ignored for manual lines. */
   cantidadReal: decimalString.optional(),
 });
 
-/** The parsed entrada (`cantidadManual` already a `Decimal`). */
 export type LineaEntrada = z.infer<typeof lineaEntradaInput>;
 
 export interface LineaEntradaInput {
@@ -182,16 +88,14 @@ export interface LineaEntradaInput {
 }
 
 /**
- * The DT co-firma of a pesada real outside the tolerance (openspec/specs/pesada-real/spec.md). Set ONLY by the public wrappers
- * (`confirmarPreparacion`, `reservarStockPreparacion`, `recalcularReservaStock`) from `autorizacionDePesadaReal`'s
- * password check -- never from client input. The DB re-checks it is a DT vigente (migration 0088).
+ * DT co-firma (openspec/specs/pesada-real/spec.md): set ONLY by public wrappers from `autorizacionDePesadaReal`,
+ * never from client input. DB re-checks DT vigente.
  */
 export const pesadaAutorizadaPorIdInput = uuid.optional();
 
-/** openspec/specs/vencimiento-preparado/spec.md R10: the tipo chosen when confirming; missing = `ESTANDAR`. */
+/** Per-preparación tipo (openspec/specs/vencimiento-preparado/spec.md R10); defaults to `ESTANDAR`. */
 export const tipoVencimientoInput = z.enum(TIPOS_VENCIMIENTO_PREPARADO).default(TIPO_VENCIMIENTO_DEFAULT);
 
-/** What the reserva / confirmation form sends for a pesada real outside the tolerance (verified, never stored as typed). */
 export interface CoFirmaPesadaInput {
   dtUsuarioId?: string;
   dtPassword?: string;
@@ -210,44 +114,34 @@ export interface ConfirmarPreparacionInput extends CoFirmaPesadaInput {
   tipoVencimiento?: TipoVencimientoPreparado;
 }
 
-/** A reserva's línea as stored (migration 0071): the partidas it holds plus the línea's entrada. Internal, never client input. */
+/** Internal representation of a reserved línea; never client input. */
 export interface LineaReservada {
   lineaPesajeId: string;
   partidaIds: string[];
   cantidadManual?: Decimal;
   equivalenciaManual?: boolean;
   motivoAperturaAdicional?: string;
-  /** Non-manual línea weighed for real: physical, línea unit (or unidadStock for ACTIVIDAD) (openspec/specs/pesada-real/spec.md). */
   cantidadReal?: Decimal;
-  /** The DT who co-signed `cantidadReal` outside the tolerance. */
   pesadaAutorizadaPorId?: string;
 }
 
-/** The candidates of the automatic plan, read before locking: the ficha's líneas and, per droga, its eligible (available, not expired) partidas. */
 export interface CandidatosAutomaticos {
   lineas: LineaParaPantalla[];
   partidaIdsPorDroga: ReadonlyMap<string, readonly string[]>;
 }
 
-/**
- * Where the partidas of each línea come from (openspec/specs/reserva-stock-preparacion/spec.md R1):
- *   - "automatica": every eligible partida of the línea's droga, split abiertas first then FEFO; only the partidas the
- *     split draws from are "chosen". `candidatos` may be passed when the caller already locked them (Registrar pérdida).
- *   - "reservada": the partidas a reserva holds ("Imprimir etiquetas"), re-split against fresh balances.
- */
+/** "automatica": system splits eligible partidas (abiertas first, then FEFO); "reservada": re-splits only the reserved partidas. */
 export type SeleccionDePartidas =
   | {
       modo: "automatica";
       entradas: readonly LineaEntrada[];
       candidatos?: CandidatosAutomaticos;
-      /** A fresh DT co-firma (openspec/specs/pesada-real/spec.md), for every línea whose pesada real is outside the tolerance. */
       pesadaAutorizadaPorId?: string;
-      /** Per línea, a reserva's stored co-firma still valid for the same pesada real (`autorizacionesDeReserva`). */
+      /** Stored co-firma from a reserva, still valid for the same pesada real. */
       autorizacionesPorLinea?: ReadonlyMap<string, string>;
     }
   | { modo: "reservada"; lineas: readonly LineaReservada[] };
 
-/** What `confirmarPreparacion` returns: the preparación and its receta's asiento; `fechaVencimiento` is the `YYYY-MM-DD` snapshot written on the preparación. */
 export interface ConfirmacionResultado {
   id: string;
   asientoId: string;
@@ -256,7 +150,7 @@ export interface ConfirmacionResultado {
   tipoVencimiento: TipoVencimientoPreparado;
 }
 
-/** A movimiento of a controlled droga (contralor activo): its `asiento_contralor` EGRESO needs the receta's asiento id (INV-L08, same transaction). */
+/** Controlled-droga movimiento whose `asiento_contralor` EGRESO needs the receta's asiento id (INV-L08, same tx). */
 export interface EgresoControlado {
   movimientoId: string;
   drogaId: string;
@@ -265,20 +159,13 @@ export interface EgresoControlado {
   cantidad: string;
 }
 
-/**
- * What a per-ítem confirmation (`confirmarPreparacionEnTx`) returns: the preparación is CONFIRMADA and its stock moved,
- * but the libro is not written yet (D8) -- its fórmula, detalle lines and pending contralor egresos go into the receta's
- * ONE asiento (`registrarAsientoRecetaEnTx`, ./registrar-asiento-receta.ts), in the same transaction.
- */
+/** Returned by `confirmarPreparacionEnTx` so the caller writes the receta's single asiento in the same transaction. */
 export interface ConfirmacionDeItem {
   id: string;
   fechaVencimiento: string;
   tipoVencimiento: TipoVencimientoPreparado;
-  /** The receta's id and snapshot data (paciente, médico), read under its lock. */
   contexto: RecetaContextoAsiento;
-  /** The ítem's own fórmula (`formatearFormulaTexto`). */
   formulaTexto: string;
-  /** The ítem's detalle lines, in ficha order. */
   detalles: DetalleDeItem[];
   egresosControlados: EgresoControlado[];
 }
@@ -286,15 +173,11 @@ export interface ConfirmacionDeItem {
 export const confirmarPreparacionCommand = defineCommand({
   name: "preparaciones.confirmar",
   permiso: "preparaciones.confirmar",
-  // No `requireRecentReauth` (user decision, 2026-10-21): the session -- or the PIN in a
-  // cuenta de sector -- identifies who confirms.
+  // No requireRecentReauth: session (or PIN in cuenta de sector) identifies who confirms.
   input: confirmarPreparacionInput,
   audit: { entidad: "preparacion", accion: TipoAccion.CONFIRMAR },
   handler: async ({ tx, session, input }) => {
-    // A preparación holding a reserva de stock is confirmed only by "Imprimir etiquetas" in the toma workspace
-    // (confirmar-reservas-receta.ts), which also generates its etiqueta and writes the receta's ONE asiento (D8).
-    // Checked under the preparación's lock (confirmarPreparacionEnTx re-locks it, same transaction), the same order
-    // as every other preparación command.
+    // Reserved preparaciones confirm only via "Imprimir etiquetas" from the receta; lock preparación before checking.
     if (!(await lockPreparacionParaAccion(tx, session.tenantId, input.preparacionId))) {
       throw new NotFoundError("Preparación no encontrada.");
     }
@@ -302,10 +185,7 @@ export const confirmarPreparacionCommand = defineCommand({
       throw new DomainError("Esta preparación tiene stock reservado: se confirma con \"Imprimir etiquetas\" desde la receta.");
     }
 
-    // D8: this path writes a por-receta asiento with this single preparación, so every OTHER ítem of the receta must
-    // already be CONFIRMADA. Read under the receta's lock (preparación -> receta, the order of every preparación
-    // command; confirmarPreparacionEnTx re-locks it): every confirmation locks the receta, so no sibling ítem can be
-    // confirmed in between. A preparación no longer INICIADA gets confirmarPreparacionEnTx's own message instead.
+    // Lock receta after preparación (same order as every command) so no sibling ítem can confirm concurrently.
     const preparacion = await getPreparacionParaAccion(tx, session.tenantId, input.preparacionId);
     if (!preparacion) throw new NotFoundError("Preparación no encontrada.");
     const contextoInicial = await getRecetaContextoAsiento(tx, session.tenantId, preparacion.itemRecetaId);
@@ -358,24 +238,14 @@ export const confirmarPreparacionCommand = defineCommand({
 });
 
 /**
- * Steps 2a-2h of this file's doc comment, inside the caller's transaction:
- * also run by `confirmarDesdeReservasEnTx` (./confirmar-desde-reservas.ts, the
- * toma workspace's "Imprimir etiquetas") on a preparación whose stock was
- * reserved. The caller declares the permiso and the audit, and
- * MUST then write the receta's asiento with the returned libro data
- * (`registrarAsientoRecetaEnTx`) in the same transaction -- INV-P04 and
- * INV-L08 (deferred) refuse the COMMIT otherwise. The preparación's own
- * reservas (migration 0071) are available to it and are deleted at the end:
- * its movimientos now hold that stock.
+ * Runs confirmación inside the caller's tx (shared with `confirmarDesdeReservasEnTx`).
+ * Caller must write the receta's asiento in the same tx (INV-P04 / INV-L08 deferred).
  */
 export async function confirmarPreparacionEnTx(
   tx: Prisma.TransactionClient,
   session: AuthenticatedSession,
   input: { preparacionId: string; seleccion: SeleccionDePartidas; tipoVencimiento: TipoVencimientoPreparado },
 ): Promise<ConfirmacionDeItem> {
-  // ------------------------------------------------------------------
-  // 1-2. Lock + verify INICIADA; friendly INV-C03 pre-check.
-  // ------------------------------------------------------------------
   const locked = await lockPreparacionParaAccion(tx, session.tenantId, input.preparacionId);
   if (!locked) throw new NotFoundError("Preparación no encontrada.");
 
@@ -392,10 +262,6 @@ export async function confirmarPreparacionEnTx(
     );
   }
 
-  // ------------------------------------------------------------------
-  // 2b. The receta, locked BEFORE the partidas and re-read under the lock;
-  //     the preparación's ficha must still be the ítem's latest version.
-  // ------------------------------------------------------------------
   const contexto = await getRecetaContextoAsiento(tx, session.tenantId, preparacion.itemRecetaId);
   if (!contexto) throw new NotFoundError("No se pudo resolver el contexto de la receta para el asiento.");
   if (!(await lockRecetaParaTransicion(tx, session.tenantId, contexto.recetaId))) throw new NotFoundError("Receta no encontrada.");
@@ -411,18 +277,10 @@ export async function confirmarPreparacionEnTx(
   }
 
   const detalles: Array<{ lineaPesajeId: string; descripcion: string; cantidad: string; unidadTexto: string; orden: number; esInsumo: boolean }> = [];
-  // Movimientos of a controlled droga (contralor activo) collected here --
-  // their asiento_contralor row needs the receta's asiento_recetario id,
-  // which does not exist until every ítem of the transaction is confirmed
-  // (D8): returned to the caller.
+  // Controlled-droga movimientos wait for the receta's asiento_recetario id (written after all ítems confirm).
   const movimientosControlados: EgresoControlado[] = [];
 
   try {
-    // ------------------------------------------------------------------
-    // 3-5. Líneas match the ficha, partidas locked, every split computed
-    //      and validated (`planificarConsumoEnTx`); then, per línea (ficha
-    //      order), write EGRESO_PREPARACION (+ asiento_contralor).
-    // ------------------------------------------------------------------
     const plan = await planificarConsumoEnTx(tx, session.tenantId, {
       preparacionId: input.preparacionId,
       fichaTecnicaId: preparacion.fichaTecnicaId,
@@ -475,7 +333,7 @@ export async function confirmarPreparacionEnTx(
         }
       }
 
-      // The libro records the REAL weighed (physical) amount, in the línea's unit (or unidadStock for ACTIVIDAD lines).
+      // Libro records the physical weighed amount (in unidadStock for ACTIVIDAD lines).
       const esActividad = linea.unidad.tipoMagnitud === "ACTIVIDAD";
       detalles.push({
         lineaPesajeId: linea.id,
@@ -487,41 +345,22 @@ export async function confirmarPreparacionEnTx(
       });
     }
 
-    // The excipiente (migration 0092): descontado from its reserva, no línea, no contralor, no detalle (it is in
-    // the fórmula through excipiente_texto).
+    // Excipiente and insumos consume from their own reservas (no línea, no contralor, no detalle).
     await consumirExcipienteEnTx(tx, session, { preparacionId: input.preparacionId, jornada });
-    // The material and insumos adicionales (migration 0110): the same, the EXCIPIENTE adicionales go into the fórmula.
     await consumirInsumosEnTx(tx, session, { preparacionId: input.preparacionId, jornada });
 
-    // ------------------------------------------------------------------
-    // 6. The ítem's libro data (written by the caller in the receta's ONE
-    //    asiento, D8): detalle lines (weighed, insumos left out) and the
-    //    fórmula de la prescripción -- the ítem AS PRESCRIBED, every
-    //    componente plus the excipiente used (domain/formula-prescripcion.ts).
-    // ------------------------------------------------------------------
     const soloInsumos = detalles.every((d) => d.esInsumo);
     const detallesLibro = detalles.filter((d) => soloInsumos || !d.esInsumo).map((d) => ({ lineaPesajeId: d.lineaPesajeId, descripcion: d.descripcion, cantidad: d.cantidad, unidadTexto: d.unidadTexto, orden: d.orden }));
     const itemPrescripto = await getItemPrescriptoDePreparacion(tx, session.tenantId, input.preparacionId);
     if (!itemPrescripto) throw new NotFoundError("No se encontró el ítem de la receta de esta preparación.");
     const formulaTexto = formatearFormulaPrescripcion(itemPrescripto);
 
-    // ------------------------------------------------------------------
-    // 7. preparación -> CONFIRMADA (preparada_por_id = SESIÓN, INV-P06).
-    // ------------------------------------------------------------------
-    // `jornada` is fsj.jornada_actual(tenant): the tenant-local date of the
-    // elaboración. Same transaction, so the parameter read is consistent with
-    // the confirmation it dates.
+    // `jornada` is tenant-local (`fsj.jornada_actual`), read in the same tx as the expiry snapshot.
     const mesesVencimiento = await getMesesVencimientoPreparado(tx, session.tenantId);
     const fechaVencimiento = calcularVencimientoPorTipo(jornada, input.tipoVencimiento, mesesVencimiento);
     await updatePreparacionConfirmada(tx, session.tenantId, input.preparacionId, session.usuario.id, fechaVencimiento, input.tipoVencimiento);
 
-    // ------------------------------------------------------------------
-    // 8. receta (locked at 2b): PENDIENTE_PREPARACION -> EN_PREPARACION con
-    //    la primera confirmación; EN_PREPARACION -> PREPARADA una vez que
-    //    TODOS los ítems tienen una preparación CONFIRMADA (INV-P03.4).
-    //    Re-read: an earlier ítem of the same "Imprimir etiquetas" may have
-    //    moved it already.
-    // ------------------------------------------------------------------
+    // Re-read: an earlier ítem in the same batch may have already moved the receta to EN_PREPARACION.
     const estadoReceta = await getRecetaEstado(tx, session.tenantId, contexto.recetaId);
     if (!estadoReceta || !ESTADOS_RECETA_EN_LABORATORIO.has(estadoReceta)) {
       throw new DomainError(`La receta está en estado ${estadoReceta ?? "desconocido"}: no se puede confirmar la preparación.`);
@@ -533,10 +372,6 @@ export async function confirmarPreparacionEnTx(
       await updateRecetaEstado(tx, session.tenantId, contexto.recetaId, "PREPARADA");
     }
 
-    // ------------------------------------------------------------------
-    // 9. The reserva de stock (if any) is consumed: the movimientos above
-    //    now hold that stock (migration 0071).
-    // ------------------------------------------------------------------
     await deleteReservasDePreparacion(tx, session.tenantId, input.preparacionId);
 
     return {
@@ -554,11 +389,8 @@ export async function confirmarPreparacionEnTx(
 }
 
 /**
- * `withTenantTransaction` (shared/db/transaction.ts) only calls `mapDbError`
- * AFTER the whole handler has already thrown -- too late for a handler's own
- * catch to react to it. Mapping explicitly turns a raw Postgres/Prisma error
- * into an `InvariantViolationError` (and then a clear Spanish `DomainError`)
- * BEFORE it leaves the command, never a raw driver message.
+ * `withTenantTransaction` only calls `mapDbError` AFTER the handler has thrown (too late for an inner catch).
+ * Mapping explicitly turns DB invariant errors into actionable Spanish `DomainError`s before leaving the command.
  */
 export function comoErrorDeDominio(e: unknown): Error {
   const mapped = mapDbError(e);
@@ -568,41 +400,29 @@ export function comoErrorDeDominio(e: unknown): Error {
   return mapped;
 }
 
-/** One línea of a validated consumption: steps 3-5 of the confirmation's checks, nothing written. */
 export interface LineaPlanificada {
   linea: LineaParaPantalla;
-  /** The partidas the línea draws from (automatic: exactly the split's; reservada: the reserved ones) and the línea's entrada. */
   elegido: LineaReservada;
-  /** In the LÍNEA's unit (`linea.unidadSimbolo`). Manual enrase: the typed (physical) quantity; otherwise the ficha's frozen cantidadAPesar (active). What the fórmula text records. */
+  /** Línea unit (or manual physical quantity). */
   cantidadRequerida: Decimal;
-  /** `cantidadRequerida` in the droga's unidad base (`linea.unidadStock`): what the split covers. */
+  /** `cantidadRequerida` in the droga's unidad base (`linea.unidadStock`). */
   cantidadRequeridaStock: Decimal;
-  /** The system-computed split: PHYSICAL `cantidad` per partida, in the droga's unidad base (a stock quantity); `potenciaAplicada` null = no purity correction (manual enrase). */
+  /** Physical split in the droga's unidad base; `potenciaAplicada` null = manual enrase. */
   split: readonly ParteDeReparto[];
-  /** What the split weighs in total (physical), converted back to the LÍNEA's unit: what the libro's detalle records. */
+  /** Physical total in the línea's unit. */
   totalFisico: Decimal;
-  /** INV-S15: the partidas drawn from differ from the system's own proposal (`false` for the automatic plan unless the user chose the lots, R25). */
   esDesvio: boolean;
-  /** The partidas drawn from, as read after the lock. */
   partidas: readonly PartidaFresca[];
-  /** A non-manual línea weighed for real (openspec/specs/pesada-real/spec.md): what `fsj.pesada_real` records. Línea unit. */
   pesada: PesadaPlanificada | null;
 }
 
 export interface PesadaPlanificada {
-  /** The physical (purity-corrected) weight the plan expected. */
   esperada: Decimal;
   real: Decimal;
   margen: Decimal;
-  /** Only when the pesada is outside the tolerance. */
   autorizadoPorId: string | null;
 }
 
-/**
- * The automatic plan's candidates (R1), read BEFORE locking (the caller locks them, or `planificarConsumoEnTx` does):
- * the ficha's líneas and every eligible partida of their drogas -- available to `preparacionId` (its own reservas
- * count, other preparaciones' do not) and not expired on `jornada`.
- */
 export async function candidatosAutomaticosEnTx(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -620,23 +440,13 @@ export async function candidatosAutomaticosEnTx(
   return { lineas, partidaIdsPorDroga };
 }
 
-/** Every partida id of the candidates (deduplicated): what the automatic plan locks, in one statement. */
 export function partidaIdsDeCandidatos(candidatos: CandidatosAutomaticos): string[] {
   return [...new Set([...candidatos.partidaIdsPorDroga.values()].flat())];
 }
 
 /**
- * Steps 2c-2e of this file's doc comment WITHOUT the writes: the partidas of
- * every línea (`seleccion`, R1) are locked (one id-ordered statement) and
- * re-read, and each línea's split is computed and validated (cantidad,
- * droga, vencida, stock, INV-S15 desvío, INV-S18 motivo). Stock reserved by
- * OTHER preparaciones INICIADA (migration 0071) is not available;
- * `preparacionId`'s own reservas are. Shared by the confirmation,
- * `reservarStockPreparacion`, `recalcularReservaStock` and
- * `registrarPerdidaReserva`, so a reserva is validated exactly as its
- * confirmation will be. Runs inside the caller's transaction (the partida
- * locks last until it ends). All líneas are validated before the caller
- * writes anything.
+ * Locks and validates all partidas across all líneas in one id-ordered statement without writing;
+ * shared by confirmación, reserva, and pérdida so a reserva is validated identically to its confirmation.
  */
 export async function planificarConsumoEnTx(
   tx: Prisma.TransactionClient,
@@ -646,19 +456,16 @@ export async function planificarConsumoEnTx(
     fichaTecnicaId: string;
     seleccion: SeleccionDePartidas;
     jornada: string;
-    /** Other partidas the caller will lock later in this transaction (the excipiente's): locked here, in the same statement. */
+    /** Additional partidas (e.g. excipiente) locked in the same statement to preserve lock order. */
     partidasAdicionales?: readonly string[];
   },
 ): Promise<LineaPlanificada[]> {
   const { jornada, seleccion } = input;
   const automatica = seleccion.modo === "automatica";
 
-  // ------------------------------------------------------------------
-  // 3. Each ficha línea with the partidas it may draw from and its entrada.
-  // ------------------------------------------------------------------
   let lineasFicha: LineaParaPantalla[];
   const elegidoPorLinea = new Map<string, LineaReservada>();
-  // R25: the partidas the user chose for a línea (automatic plan only), applied below if its candidates differ in purity.
+  // R25: user-chosen partidas, applied below only if candidates differ in purity.
   const elegidasPorUsuario = new Map<string, readonly string[]>();
   if (seleccion.modo === "automatica") {
     const candidatos =
@@ -693,10 +500,6 @@ export async function planificarConsumoEnTx(
     }
   }
 
-  // ------------------------------------------------------------------
-  // 4. Lock EVERY partida, across EVERY línea, in ONE id-ordered
-  //    statement (see this file's doc comment), then re-read them.
-  // ------------------------------------------------------------------
   const todosLosPartidaIds = [...new Set([...elegidoPorLinea.values()].flatMap((l) => l.partidaIds))];
   const lockedPartidaIds = new Set(await lockPartidasParaConfirmacion(tx, tenantId, [...new Set([...todosLosPartidaIds, ...(input.partidasAdicionales ?? [])])]));
   const faltante = todosLosPartidaIds.find((id) => !lockedPartidaIds.has(id));
@@ -706,9 +509,6 @@ export async function planificarConsumoEnTx(
   const partidaPorId = new Map(partidasFrescas.map((p) => [p.id, p]));
   const parametrosPesada = await getParametrosPesadaReal(tx, tenantId);
 
-  // ------------------------------------------------------------------
-  // 5. Per línea (ficha order): resolve cantidad, compute split, validate.
-  // ------------------------------------------------------------------
   const plan: LineaPlanificada[] = [];
   const sinStock: string[] = [];
   const camposSinStock: string[] = [];
@@ -764,8 +564,7 @@ export async function planificarConsumoEnTx(
       return p;
     });
 
-    // INV-S10 on the vencimiento VIGENTE (getPartidasFrescas reads fecha_vencimiento_vigente, migration 0074). The
-    // automatic plan just leaves out a partida that expired since its candidates were read; a reserved one is refused.
+    // INV-S10 on fecha_vencimiento_vigente: automatic plan skips expired lots; reserved lots are refused.
     const vencida = frescas.find((p) => estaVencida(p.fechaVencimiento, jornada));
     if (vencida && !automatica) {
       throw new DomainError(
@@ -790,14 +589,12 @@ export async function planificarConsumoEnTx(
     }
     const candidatas = esEquivalenciaManual ? usables : partidasCompatiblesConLinea(usables, linea.unidad.tipoMagnitud);
 
-    // The lots the user checked (openspec/specs/pesada-real/spec.md: the form pre-checks the automatic plan's): the split runs
-    // over those only (still abiertas first, then FEFO). Required when the candidates differ in purity/activity (R25): the
-    // weight depends on the lot. A reserva already holds the chosen ones.
+    // R25: if candidates differ in purity/activity, split only over the user-chosen lots.
     let aRepartir: readonly PartidaFresca[] = candidatas;
     let porEleccion = false;
     const elegidasLinea = automatica ? elegidasPorUsuario.get(linea.id) : undefined;
     if (automatica && (elegidasLinea || requiereElegirPartida(candidatas, esManual))) {
-      // A chosen partida no longer available (emptied, expired, reserved by another) is left out, never replaced.
+      // A chosen partida no longer available is left out, never silently replaced.
       const elegidas = elegidasLinea ?? [];
       aRepartir = candidatas.filter((p) => elegidas.includes(p.id));
       if (aRepartir.length === 0) {
@@ -808,8 +605,7 @@ export async function planificarConsumoEnTx(
       porEleccion = true;
     }
 
-    // Non-manual: split in ACTIVE terms (purity/activity per partida). Manual: the typed quantity is physical, no
-    // correction (potenciaAplicada & actividadAplicada stay NULL) -- domain/reparto-linea.ts.
+    // Non-manual splits in active terms (purity/activity per lot); manual takes physical quantity without purity correction.
     const resultado = repartirLinea(aRepartir, cantidadRequeridaStock, jornada, esManual, linea.unidadStock);
     if (!resultado.ok) {
       const texto =
@@ -819,15 +615,13 @@ export async function planificarConsumoEnTx(
               !esManual && candidatas.some((p) => tieneCorreccion(factorDePartida(p))) ? " de principio activo" : ""
             }.`;
       if (!automatica) throw new DomainError(texto);
-      // The automatic plan reports every línea short of stock at once.
       sinStock.push(texto);
       if (esManual) camposSinStock.push(`cantidadManual_${linea.id}`);
       if (porEleccion) camposSinStock.push(`partidas_${linea.id}`);
       continue;
     }
 
-    // Pesada real (openspec/specs/pesada-real/spec.md): the línea consumes what the balance showed, drained over the same
-    // partidas; the plan above is what was EXPECTED. Outside the tolerance the DT must have co-signed.
+    // Pesada real (openspec/specs/pesada-real/spec.md): consumes actual balance weight over the same lots; outside tolerance requires DT co-signature.
     let split = resultado.partes;
     let pesada: PesadaPlanificada | null = null;
     if (!esManual && elegido.cantidadReal) {
@@ -858,7 +652,6 @@ export async function planificarConsumoEnTx(
     }
     const usadas = split.map((parte) => parte.partidaId);
 
-    // INV-S15 deviation: the system's OWN proposal over ALL eligible compatible partidas for this droga.
     let esDesvio = false;
     let todasElegibles: readonly (PartidaConPotencia & { elaborada: boolean })[] = candidatas;
     if (porEleccion) {
@@ -872,7 +665,7 @@ export async function planificarConsumoEnTx(
       todasElegibles = elegiblesCompatibles;
     }
 
-    // INV-S18 [PROPUESTA TÉCNICA -- ver domain/preparacion.ts]: compared over every eligible compatible partida, "elegida" = drawn from.
+    // INV-S18: check against all eligible compatible lots.
     const partidasConEstado = todasElegibles.map((p) => ({
       ...p,
       potenciaDeclarada: esManual ? null : p.potenciaDeclarada,

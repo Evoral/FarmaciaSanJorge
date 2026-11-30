@@ -1,23 +1,7 @@
 /**
- * Prisma-backed access to `fsj.preparacion` / `fsj.etiqueta` /
- * `fsj.movimiento_stock` / `fsj.asiento_recetario` / `fsj.detalle_asiento` /
- * `fsj.asiento_preparacion` / `fsj.asiento_contralor` for M11 (FASE 8). Every function runs inside an
- * ALREADY OPEN tenant transaction (`tx`), same convention as every other
- * module's repository (e.g. modules/stock/infrastructure/partida-repository.ts,
- * modules/recetas/infrastructure/receta-repository.ts).
- *
- * Trigger-assigned columns (migrations 0013/0014): `preparacion.item_receta_id`,
- * `asiento_recetario.{libro_id,numero_correlativo,fecha_asiento,hash_integridad,
- * hash_anterior,estado,cierre_diario_id}`, `asiento_contralor.{libro_id,
- * numero_correlativo,fecha_asiento,saldo_anterior,saldo_posterior,
- * hash_integridad,hash_anterior,estado,cierre_diario_id}` are ALL overwritten
- * by a `BEFORE INSERT` trigger regardless of what this file sends -- the
- * placeholder values below (`PLACEHOLDER_UUID`, `0n`, `""`) are never
- * persisted, exactly like `modules/recetas/infrastructure/receta-repository.ts`'s
- * `numeroInterno: 0` placeholder for `receta` (same doc comment there
- * explains why: Postgres validates NOT NULL/CHECK constraints against the
- * FINAL row, after BEFORE ROW triggers run, not against the values the
- * INSERT statement supplied).
+ * Prisma/SQL repository for `preparaciones`. Runs inside an open tenant transaction (`tx`).
+ * Placeholder values (`PLACEHOLDER_UUID`, `PLACEHOLDER_DATE`, `0n`, `""`) are overwritten by `BEFORE INSERT`
+ * DB triggers (Postgres validates NOT NULL/CHECK against the final row after BEFORE triggers run).
  */
 import { listSinonimosVigentes } from "@/shared/db/busqueda-droga";
 import { buscarPersonasPorNombre } from "@/shared/db/busqueda-persona";
@@ -39,10 +23,6 @@ import { simboloParaMostrar } from "@/modules/elaboracion/domain/concentracion";
 const PLACEHOLDER_UUID = "00000000-0000-0000-0000-000000000000";
 const PLACEHOLDER_DATE = new Date(0);
 
-// ============================================================================
-// jornada helper -- own copy per module (see partida-repository.ts's twin).
-// ============================================================================
-
 export async function jornadaActualTenant(tx: Prisma.TransactionClient, tenantId: string): Promise<string> {
   const rows = await tx.$queryRaw<{ jornada: string }[]>`
     SELECT fsj.jornada_actual(${tenantId}::uuid)::text AS jornada
@@ -50,10 +30,6 @@ export async function jornadaActualTenant(tx: Prisma.TransactionClient, tenantId
   if (!rows[0]) throw new Error(`jornadaActualTenant: no row for tenant ${tenantId}`);
   return rows[0].jornada;
 }
-
-// ============================================================================
-// 8.1: iniciar / descartar
-// ============================================================================
 
 export interface FichaParaIniciar {
   id: string;
@@ -65,17 +41,8 @@ export interface FichaParaIniciar {
 }
 
 /**
- * Serializes two concurrent "iniciar" attempts on the SAME ficha (M3
- * discipline) via a transaction-scoped advisory lock -- NOT `SELECT ...
- * FOR UPDATE`. `fsj_app` has UPDATE, DELETE, TRUNCATE REVOKEd on
- * `fsj.ficha_tecnica` (migration 0012), and Postgres requires the UPDATE
- * privilege to take `FOR UPDATE` on a row even when the lock itself never
- * writes -- a `FOR UPDATE` SELECT here fails at runtime with `42501
- * permission denied` (same bug class as `modules/libro/infrastructure/asiento-repository.ts#lockAsientoParaAnular`,
- * found and fixed in the same pass). `pg_advisory_xact_lock` needs no
- * table privilege and is released automatically at COMMIT/ROLLBACK.
- * Returns `false` when no row matches (existence checked via a plain
- * `SELECT`, which only needs the SELECT privilege `fsj_app` already has).
+ * Uses `pg_advisory_xact_lock` instead of `SELECT ... FOR UPDATE` because `fsj_app` has UPDATE revoked on
+ * `fsj.ficha_tecnica` (Postgres requires UPDATE privilege for `FOR UPDATE`, which fails with 42501).
  */
 export async function lockFichaTecnicaParaIniciar(tx: Prisma.TransactionClient, tenantId: string, fichaTecnicaId: string): Promise<boolean> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('ficha_tecnica:' || ${tenantId} || ':' || ${fichaTecnicaId}, 0))`;
@@ -101,7 +68,6 @@ export async function getFichaParaIniciar(tx: Prisma.TransactionClient, tenantId
   };
 }
 
-/** INV-P02's app-level pre-check (the partial unique index is the real backstop) -- any preparación for this ficha that is NOT DESCARTADA. */
 export async function getPreparacionActivaDeFicha(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -113,10 +79,7 @@ export async function getPreparacionActivaDeFicha(
   });
 }
 
-/**
- * The ítem's live preparación (INICIADA or CONFIRMADA) on ANY ficha version -- at most one (migration 0077,
- * `uq_preparacion_item_viva`; openspec/specs/reserva-stock-preparacion/spec.md R19). Call after locking the receta/ítem.
- */
+/** Live preparación (INICIADA or CONFIRMADA) on any ficha version (R19, `uq_preparacion_item_viva`). Call after locking receta/ítem. */
 export async function getPreparacionVivaDeItem(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -128,11 +91,7 @@ export async function getPreparacionVivaDeItem(
   });
 }
 
-/**
- * Locks the `item_receta` row FOR UPDATE: the reserva serializes with `fichas.generar` (which takes the same lock
- * before reading the max version) so a new ficha version can not slip in between the "latest version" check and the
- * INSERT of the preparación. Taken after the receta lock (receta -> ítem, like `editarReceta`). `false` when missing.
- */
+/** Locks `item_receta` `FOR UPDATE` (after receta lock) to serialize with `fichas.generar` between version check and INSERT. */
 export async function lockItemRecetaParaReserva(tx: Prisma.TransactionClient, tenantId: string, itemRecetaId: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM fsj.item_receta WHERE id = ${itemRecetaId}::uuid AND tenant_id = ${tenantId}::uuid FOR UPDATE
@@ -140,7 +99,6 @@ export async function lockItemRecetaParaReserva(tx: Prisma.TransactionClient, te
   return rows.length === 1;
 }
 
-/** The ítem's latest ficha técnica version (`null` when none was generated). */
 export async function getUltimaFichaDeItem(tx: Prisma.TransactionClient, tenantId: string, itemRecetaId: string): Promise<{ id: string; version: number } | null> {
   return tx.fichaTecnica.findFirst({ where: { tenantId, itemRecetaId }, orderBy: { version: "desc" }, select: { id: true, version: true } });
 }
@@ -153,7 +111,7 @@ export async function insertPreparacion(
     data: {
       tenantId: input.tenantId,
       fichaTecnicaId: input.fichaTecnicaId,
-      // item_receta_id is trigger-set from ficha_tecnica_id -- see module doc comment.
+      // Overwritten by BEFORE INSERT trigger.
       itemRecetaId: PLACEHOLDER_UUID,
       iniciadaPorId: input.iniciadaPorId,
     },
@@ -168,7 +126,6 @@ export interface PreparacionParaAccion {
   estado: EstadoPreparacion;
 }
 
-/** Locks the target `preparacion` row `FOR UPDATE` -- M3 discipline, every write below calls this FIRST then re-reads. Returns `false` when no row matches. */
 export async function lockPreparacionParaAccion(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM fsj.preparacion WHERE id = ${id}::uuid AND tenant_id = ${tenantId}::uuid FOR UPDATE
@@ -176,7 +133,7 @@ export async function lockPreparacionParaAccion(tx: Prisma.TransactionClient, te
   return rows.length === 1;
 }
 
-/** Locks EVERY preparación in `ids`, in id order (deterministic, like `lockPartidasParaConfirmacion`), in ONE statement. Returns the LOCKED ids. */
+/** Locks all preparaciones in deterministic id order in one statement. */
 export async function lockPreparacionesParaAccion(tx: Prisma.TransactionClient, tenantId: string, ids: readonly string[]): Promise<string[]> {
   if (ids.length === 0) return [];
   const rows = await tx.$queryRaw<{ id: string }[]>`
@@ -188,10 +145,7 @@ export async function lockPreparacionesParaAccion(tx: Prisma.TransactionClient, 
   return rows.map((r) => r.id);
 }
 
-/**
- * The receta's ítem ids in the order the toma workspace numbers them ("Ítem N"): the SAME relation read as
- * `getRecetaDeToma` (item_receta has no order column). `null` when the receta does not exist in this tenant.
- */
+/** Same relation order as `getRecetaDeToma` ("Ítem N", since `item_receta` has no order column); `null` if receta missing. */
 export async function listItemIdsDeReceta(tx: Prisma.TransactionClient, tenantId: string, recetaId: string): Promise<string[] | null> {
   const receta = await tx.receta.findUnique({ where: { id: recetaId, tenantId }, select: { items: { select: { id: true } } } });
   return receta ? receta.items.map((i) => i.id) : null;
@@ -204,7 +158,6 @@ export interface PreparacionVivaDeItem {
   etiquetaId: string | null;
 }
 
-/** The INICIADA/CONFIRMADA preparaciones of `itemIds` (at most one live per ítem), with their etiqueta if any. Unordered. */
 export async function listPreparacionesVivasDeItems(tx: Prisma.TransactionClient, tenantId: string, itemIds: readonly string[]): Promise<PreparacionVivaDeItem[]> {
   if (itemIds.length === 0) return [];
   const rows = await tx.preparacion.findMany({
@@ -233,14 +186,6 @@ export async function updatePreparacionDescartada(
   });
 }
 
-// ============================================================================
-// Receta state transitions driven by preparación (INV-P03.4, own small copy
-// -- modules cannot reach into another module's infrastructure layer, see
-// modules/usuarios/infrastructure/admin-guard.ts's header comment for the
-// same "own copy per module" discipline).
-// ============================================================================
-
-/** Locks the receta row `FOR UPDATE` before any state-transition decision. Returns `false` when no row matches. */
 export async function lockRecetaParaTransicion(tx: Prisma.TransactionClient, tenantId: string, recetaId: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM fsj.receta WHERE id = ${recetaId}::uuid AND tenant_id = ${tenantId}::uuid FOR UPDATE
@@ -257,14 +202,7 @@ export async function updateRecetaEstado(tx: Prisma.TransactionClient, tenantId:
   await tx.receta.update({ where: { id: recetaId, tenantId }, data: { estado } });
 }
 
-/**
- * `true` when EVERY item_receta of `recetaId` has a CONFIRMADA preparación
- * (INV-PRP-003: at most one per item, via `preparacion.item_receta_id`).
- * Drives INV-P03.4 (EN_PREPARACION -> PREPARADA). Raw SQL: the Prisma
- * schema does not declare a `preparaciones` back-relation on `ItemReceta`
- * (only the plain `item_receta_id` column + its DB-level FK, migration
- * 0013), so this counts through `fsj.preparacion` directly instead.
- */
+/** Raw SQL because `ItemReceta` has no `preparaciones` back-relation in Prisma; drives EN_PREPARACION -> PREPARADA (INV-P03.4). */
 export async function todosLosItemsConfirmados(tx: Prisma.TransactionClient, tenantId: string, recetaId: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ total: number; confirmados: number }[]>`
     SELECT
@@ -279,36 +217,20 @@ export async function todosLosItemsConfirmados(tx: Prisma.TransactionClient, ten
   return row.total > 0 && row.total === row.confirmados;
 }
 
-// ============================================================================
-// 8.2: pantalla de preparación -- líneas de la ficha + contexto de receta.
-// ============================================================================
-
 export interface LineaParaPantalla {
   id: string;
   drogaId: string;
   drogaNombre: string;
-  /** In the línea's unit (its magnitud's base unit, e.g. g): active required. `null` only for esEnraseManual lines. */
   cantidadAPesar: string | null;
   unidadMedidaId: string;
   unidadSimbolo: string;
-  /** The línea's unit, for conversions (`shared/decimal/convertir-unidad.ts`). */
   unidad: UnidadDeConversion;
-  /**
-   * The droga's unidad base (`droga.unidad_base_id`, e.g. mg): the unit EVERY stock quantity is in (partida saldo,
-   * movimiento_stock, reserva_stock, asiento_contralor). A línea's quantity is converted into it before it touches stock.
-   */
   unidadStock: UnidadDeConversion & { id: string; simbolo: string };
   esEnraseManual: boolean;
-  /**
-   * A línea weighed on the balance (openspec/specs/pesada-real/spec.md, "Línea en otra magnitud"): its unit can not be
-   * converted into the stock's (mL prescribed, stock in g: no density), so it works as a manual línea in the STOCK
-   * unit and this keeps what the ficha prescribed, shown as a reference only. `null` otherwise.
-   */
+  /** Reference prescription when the línea's unit cannot convert to stock's (weighed manually in stock unit, openspec/specs/pesada-real/spec.md). */
   cantidadPrescripta: { cantidad: string; simbolo: string } | null;
   orden: number;
-  /** Migration 0120 (`droga.sugerir_dilucion`): the pesada suggests a diluted lot even above the balance. Absent = no. */
   sugerirDilucion?: boolean;
-  /** Migration 0133 (`droga.se_dosifica_en_ui`): allows U.I. lines/lots and manual-equivalence fallback. */
   seDosificaEnUi?: boolean;
 }
 
@@ -351,8 +273,7 @@ export async function getLineasParaPreparacion(tx: Prisma.TransactionClient, ten
       seDosificaEnUi: r.droga.seDosificaEnUi,
     };
     if (r.esEnraseManual || linea.unidad.tipoMagnitud === "ACTIVIDAD" || mismaMagnitud(linea.unidad, unidadStock)) return linea;
-    // Weighed on the balance: the typed quantity is physical, in the stock unit -- what is reserved, descontado and
-    // recorded in the libro's detalle (the fórmula keeps the prescription).
+    // Cross-magnitude line weighed manually in stock unit (libro detalle uses physical; fórmula keeps prescription).
     return {
       ...linea,
       cantidadAPesar: null,
@@ -365,12 +286,6 @@ export async function getLineasParaPreparacion(tx: Prisma.TransactionClient, ten
   });
 }
 
-/**
- * The GLOBAL unit catalog (`fsj.unidad_medida`: no `tenant_id`, no RLS), shaped for `shared/format/cantidad.ts`: the
- * confirmation form shows stock amounts in a readable unit. Read here instead of reaching into
- * modules/unidades/infrastructure (cross-module infrastructure imports are not allowed).
- */
-/** Each droga's unidad base, by droga id (own copy of modules/precios' `getUnidadesBaseDeDrogas`). The draft ficha preview converts its líneas with it (R12, R21). Plain read. */
 export async function getUnidadesBaseDeDrogas(tx: Prisma.TransactionClient, tenantId: string, drogaIds: readonly string[]): Promise<Map<string, UnidadDeConversion>> {
   if (drogaIds.length === 0) return new Map();
   const rows = await tx.droga.findMany({
@@ -392,37 +307,20 @@ export interface PartidaElegible {
   id: string;
   lote: string;
   proveedorNombre: string;
-  /** In the droga's unidad base (`unidadSimbolo`). */
   cantidadDisponible: string;
-  /** Símbolo of the droga's unidad base: the unit of every stock quantity of this partida. */
   unidadSimbolo: string;
-  /**
-   * The vencimiento VIGENTE (`partida.fecha_vencimiento_vigente`, migration 0074: the latest reanálisis, else the
-   * original date), YYYY-MM-DD; null = does not expire (0064). Every expiry decision (INV-S10) uses this one.
-   */
+  /** Vigente expiry (`fecha_vencimiento_vigente`, latest reanálisis or original), YYYY-MM-DD; `null` = no expiry. */
   fechaVencimiento: string | null;
-  /** The vigente date comes from a reanálisis (openspec/specs/reanalisis-partida/spec.md). */
   reanalizada: boolean;
-  fechaApertura: string | null; // ISO instant
-  /** Migration 0058: declared purity (percent), `null` = 100%. */
+  fechaApertura: string | null;
   potenciaDeclarada: string | null;
-  /** Migration 0133: declared activity (U.I./g), `null` for gram lots. */
   actividadDeclarada?: string | null;
-  /** Migration 0111: elaborated in the farmacia as a dilución of the droga (P13 offers it for a dose below the balance). */
   esDilucion: boolean;
-  /** Migration 0115: the name the farmacéutico gave an elaborated lot ("Clonazepam 1:100"); `null` for a bought one. */
   nombreElaborado: string | null;
-  /** Origen ELABORACION_PROPIA (a dilución or a fórmula lot): outside INV-S18. */
   elaborada: boolean;
 }
 
-/**
- * What the OTHER INICIADA preparaciones reserved from partida `p` (migration
- * 0071, openspec/specs/reserva-stock-preparacion/spec.md), as `r.reservado`: a
- * `CROSS JOIN LATERAL` for a query over `fsj.partida p`. Reserved stock is
- * not available to anyone else; `preparacionPropiaId`'s own reservas are
- * (it is the one consuming them), `null` = count every reserva.
- */
+/** `CROSS JOIN LATERAL` summing stock reserved by other INICIADA preparaciones (excludes `preparacionPropiaId`). */
 function reservadoPorOtrasSql(preparacionPropiaId: string | null): Prisma.Sql {
   return Prisma.sql`CROSS JOIN LATERAL (
       SELECT coalesce(sum(rs.cantidad), 0) AS reservado
@@ -433,11 +331,7 @@ function reservadoPorOtrasSql(preparacionPropiaId: string | null): Prisma.Sql {
     ) r`;
 }
 
-/**
- * Every partida of `drogaId` with AVAILABLE balance, ordered by id (S11 determinism) -- `proponerReparto` (reparto.ts)
- * does the vencida/FEFO filtering, this just loads candidates. `cantidadDisponible` is the balance minus what other
- * INICIADA preparaciones reserved (`reservadoPorOtrasSql`; `preparacionPropiaId`'s own reservas stay available to it).
- */
+/** Loads candidate partidas with available balance in deterministic id order (`proponerReparto` filters vencidas/FEFO). */
 export async function listPartidasElegiblesDroga(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -526,16 +420,7 @@ export async function getRecetaContextoAsiento(tx: Prisma.TransactionClient, ten
   };
 }
 
-/**
- * `true` when the tenant's `jornada` (YYYY-MM-DD) already has a
- * `cierre_diario` row -- own minimal copy of a `fsj.cierre_diario` read
- * (M13a belongs to a different module; see this file's header comment for
- * why every repository keeps its own small cross-module reads). Used as a
- * FRIENDLY pre-check before the confirmation writes anything -- the DB's
- * own INV-C03 trigger on `movimiento_stock`/`asiento_recetario` remains the
- * real backstop regardless (see `mensajes-invariantes.ts`'s `INV-C03` entry
- * for the message a race that slips past this pre-check still gets).
- */
+/** Own minimal cross-module read; the DB's INV-C03 trigger remains the real check. */
 export async function existeCierreParaJornada(tx: Prisma.TransactionClient, tenantId: string, jornada: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ exists: boolean }[]>`
     SELECT EXISTS (SELECT 1 FROM fsj.cierre_diario WHERE tenant_id = ${tenantId}::uuid AND fecha = ${jornada}::date) AS exists
@@ -543,11 +428,7 @@ export async function existeCierreParaJornada(tx: Prisma.TransactionClient, tena
   return rows[0]?.exists ?? false;
 }
 
-// ============================================================================
-// 8.3: confirmación -- lock partidas, egresos, asiento, contralor.
-// ============================================================================
-
-/** Locks EVERY partida in `partidaIds`, in id order (deterministic -- plan §9 M11 step 4 "partidas elegidas FOR UPDATE (orden por id)"), in ONE statement. Returns the LOCKED ids (a missing id is simply absent -- caller compares lengths). */
+/** Locks every partida in `partidaIds` in id order (deadlock avoidance); missing ids are absent from the return list. */
 export async function lockPartidasParaConfirmacion(tx: Prisma.TransactionClient, tenantId: string, partidaIds: readonly string[]): Promise<string[]> {
   if (partidaIds.length === 0) return [];
   const rows = await tx.$queryRaw<{ id: string }[]>`
@@ -564,23 +445,15 @@ export interface PartidaFresca {
   drogaId: string;
   lote: string;
   cantidadDisponible: string;
-  /** The vencimiento VIGENTE (`fecha_vencimiento_vigente`, migration 0074), YYYY-MM-DD; null = does not expire (0064). */
+  /** Vigente expiry (`fecha_vencimiento_vigente`), YYYY-MM-DD; `null` = no expiry. */
   fechaVencimiento: string | null;
   fechaApertura: string | null;
-  /** Migration 0058: declared purity (percent), `null` = 100%. */
   potenciaDeclarada: string | null;
-  /** Migration 0133: declared activity (U.I./g), `null` for gram lots. */
   actividadDeclarada?: string | null;
-  /** Origen ELABORACION_PROPIA (a dilución or a fórmula lot): outside INV-S18. */
   elaborada: boolean;
 }
 
-/**
- * Fresh read AFTER `lockPartidasParaConfirmacion` -- M3 discipline (never decide from a pre-lock snapshot).
- * `cantidadDisponible` excludes what OTHER INICIADA preparaciones reserved (never below 0) -- see
- * `reservadoPorOtrasSql`. A reserva is written only under the same partida lock, so this read already sees
- * every committed one.
- */
+/** Reads fresh balances after `lockPartidasParaConfirmacion`, excluding stock reserved by other INICIADA preparaciones. */
 export async function getPartidasFrescas(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -627,15 +500,11 @@ export interface NuevoEgresoInput {
   partidaId: string;
   cantidad: string;
   preparacionId: string;
-  /** `null` only for the preparación's excipiente (migration 0092) or one of its insumos (0110). */
   lineaPesajeId: string | null;
   registradoPorId: string;
   desvioPropuesta: boolean;
-  /** Migration 0058: purity snapshot (percent) used for this consumption; `null` for manual lines or U.I. lots. */
   potenciaAplicada: string | null;
-  /** Migration 0133: activity snapshot (U.I./g) used for this consumption; `null` for gram lots or manual lines. */
   actividadAplicada?: string | null;
-  /** Migration 0133: true when weighed manually due to missing U.I.<->mass equivalence. */
   equivalenciaManual?: boolean;
 }
 
@@ -658,24 +527,15 @@ export async function insertEgresoPreparacion(tx: Prisma.TransactionClient, inpu
   });
 }
 
-// ============================================================================
-// Reservas de stock (migration 0071, openspec/specs/reserva-stock-preparacion/spec.md)
-// ============================================================================
-
-/** One chosen partida of a línea. `cantidadManual`/`motivoAperturaAdicional` belong to the línea (same on each of its rows). */
 export interface ReservaDePreparacion {
   lineaPesajeId: string;
   partidaId: string;
-  /** Physical, in the droga's unidad base (a stock quantity): what the split takes from this partida; "0" = chosen but not needed by the split. */
+  /** Physical, in the droga's unidad base; `"0"` = chosen but not needed by the split. */
   cantidad: string;
-  /** Enrase manual or equivalenciaManual: the quantity the user typed, in the LÍNEA's unit (or unidadStock for equivalenciaManual), converted at planning. */
   cantidadManual: string | null;
-  /** Migration 0133: true when a non-enrase-manual línea is weighed manually (reusing cantidadManual) because no convertible partida exists. */
   equivalenciaManual?: boolean;
   motivoAperturaAdicional: string | null;
-  /** Non-manual línea weighed for real (migration 0088): the physical quantity in the LÍNEA's unit (or unidadStock for ACTIVIDAD). */
   cantidadReal: string | null;
-  /** The DT who co-signed `cantidadReal` outside the tolerance (migration 0088). */
   pesadaAutorizadaPorId: string | null;
 }
 
@@ -700,10 +560,7 @@ export async function insertReservas(
   });
 }
 
-/**
- * The preparación's reservas of its líneas de pesaje, ordered by línea then partida id (the confirmation re-locks
- * partidas in id order anyway). The excipiente's and insumos' (no línea, migrations 0092/0110) are `listReservasSinLinea`'s.
- */
+/** Line-based reservas for a preparación (line-less excipiente/insumo reservas are in `listReservasSinLinea`). */
 export async function listReservasDePreparacion(tx: Prisma.TransactionClient, tenantId: string, preparacionId: string): Promise<ReservaDePreparacion[]> {
   const rows = await tx.reservaStock.findMany({
     where: { tenantId, preparacionId, lineaPesajeId: { not: null } },
@@ -722,7 +579,6 @@ export async function listReservasDePreparacion(tx: Prisma.TransactionClient, te
   }));
 }
 
-/** Distinct droga names weighed with `equivalencia_manual = true` in a preparación's reservas or egresos. */
 export async function listDrogasEquivalenciaManualDePreparacion(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -754,10 +610,6 @@ export async function listDrogasEquivalenciaManualDePreparacion(
   return rows.map((r) => r.droga_nombre);
 }
 
-/**
- * The weighing parameters of the pesada real (openspec/specs/pesada-real/spec.md): `precision_balanza` (GRAMO) and
- * `tolerancia_pesada_porcentaje`, with the registry's defaults for a tenant without the row.
- */
 export async function getParametrosPesadaReal(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -773,7 +625,6 @@ export async function getParametrosPesadaReal(
   };
 }
 
-/** One `fsj.pesada_real` row (migration 0088), written by the confirmation. Quantities in the línea's unit. */
 export async function insertPesadaReal(
   tx: Prisma.TransactionClient,
   input: {
@@ -794,13 +645,12 @@ export async function insertPesadaReal(
   `;
 }
 
-/** Releases (or consumes) every reserva of the preparación. Returns how many rows went. */
 export async function deleteReservasDePreparacion(tx: Prisma.TransactionClient, tenantId: string, preparacionId: string): Promise<number> {
   const { count } = await tx.reservaStock.deleteMany({ where: { tenantId, preparacionId } });
   return count;
 }
 
-/** `clase` (migration 0063): non-DROGA lines are left out of the libro recetario -- see confirmar-preparacion.ts. */
+/** Non-DROGA lines are excluded from the libro recetario. */
 export async function getDrogaTipoControl(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -825,9 +675,7 @@ export interface DetalleAsientoInput {
 
 export interface NuevoAsientoRecetarioInput {
   tenantId: string;
-  /** D8 (migration 0082): the receta the asiento covers. */
   recetaId: string;
-  /** The preparaciones it covers, `orden` 1..n in ítem order (`asiento_preparacion`). */
   preparaciones: { preparacionId: string; orden: number }[];
   pacienteTexto: string;
   medicoTexto: string;
@@ -836,22 +684,7 @@ export interface NuevoAsientoRecetarioInput {
   detalles: DetalleAsientoInput[];
 }
 
-/**
- * INSERT `asiento_preparacion` and `detalle_asiento` rows THEN the por-receta
- * `asiento_recetario` (origen SISTEMA, `receta_id`, no `preparacion_id` --
- * D8, migration 0082), in that order: the asiento's hash (V4) covers its
- * preparaciones and its detalle lines, so the DB's BEFORE INSERT trigger
- * needs them to already exist under the asiento's id (INV-L22, INV-L25),
- * and neither can be added once the asiento exists (INV-L23). This requires
- * an APP-GENERATED id (`randomUUID()`, not the column's `gen_random_uuid()`
- * default) shared by every child row and the asiento itself -- passing `id`
- * explicitly in the `create()` call below is what makes Prisma/Postgres
- * skip the default. Both child FKs to `asiento_recetario` are DEFERRABLE
- * INITIALLY DEFERRED precisely so this "child rows before the parent" order
- * is legal (checked at COMMIT). Trigger-assigned columns on the asiento use
- * placeholders -- see module doc comment.
- */
-/** The ítem of a preparación as prescribed, plus the excipiente and the EXCIPIENTE adicionales used (0110): the libro's fórmula (../domain/formula-prescripcion.ts). */
+/** Prescribed ítem plus excipiente and EXCIPIENTE-class adicionales for the libro's fórmula. */
 export async function getItemPrescriptoDePreparacion(tx: Prisma.TransactionClient, tenantId: string, preparacionId: string): Promise<ItemPrescripto | null> {
   const prep = await tx.preparacion.findUnique({ where: { id: preparacionId, tenantId }, select: { itemRecetaId: true, excipienteTexto: true } });
   if (!prep) return null;
@@ -877,7 +710,7 @@ export async function getItemPrescriptoDePreparacion(tx: Prisma.TransactionClien
     },
   });
   if (!item) return null;
-  // Insumos adicionales of clase EXCIPIENTE go into the fórmula next to the excipiente; the material never does (0110).
+  // EXCIPIENTE-class adicionales go into the fórmula; MATERIAL never does.
   const adicionales = (await listInsumosDePreparacion(tx, tenantId, preparacionId)).filter((i) => i.tipo === "ADICIONAL" && i.clase === "EXCIPIENTE").map((i) => i.texto);
   return {
     formaFarmaceutica: item.formaFarmaceutica,
@@ -898,6 +731,10 @@ export async function getItemPrescriptoDePreparacion(tx: Prisma.TransactionClien
   };
 }
 
+/**
+ * Inserts child rows (`asiento_preparacion`, `detalle_asiento`) before `asiento_recetario` using an app-generated UUID:
+ * the BEFORE INSERT hash trigger requires them to exist, and both child FKs are DEFERRABLE INITIALLY DEFERRED.
+ */
 export async function insertAsientoRecetario(tx: Prisma.TransactionClient, input: NuevoAsientoRecetarioInput): Promise<{ id: string; numeroCorrelativo: string }> {
   const asientoId = randomUUID();
 
@@ -943,7 +780,6 @@ export async function insertAsientoRecetario(tx: Prisma.TransactionClient, input
   return { id: asiento.id, numeroCorrelativo: asiento.numeroCorrelativo.toString() };
 }
 
-/** The receta's por-receta SISTEMA asiento number, if it already has one (INV-L24: at most one -- friendly pre-check before the partial unique index). */
 export async function getAsientoSistemaDeReceta(tx: Prisma.TransactionClient, tenantId: string, recetaId: string): Promise<{ numeroCorrelativo: string } | null> {
   const row = await tx.asientoRecetario.findFirst({ where: { tenantId, recetaId, origen: "SISTEMA" }, select: { numeroCorrelativo: true } });
   return row ? { numeroCorrelativo: row.numeroCorrelativo.toString() } : null;
@@ -960,7 +796,7 @@ export interface NuevoAsientoContralorInput {
   registradoPorId: string;
 }
 
-/** INSERT `asiento_contralor` (tipo EGRESO, por preparación) -- INV-L08. Trigger-assigned columns use placeholders -- see module doc comment. */
+/** Trigger-assigned columns use placeholders (overwritten by BEFORE INSERT trigger). */
 export async function insertAsientoContralorEgreso(tx: Prisma.TransactionClient, input: NuevoAsientoContralorInput): Promise<{ id: string }> {
   return tx.asientoContralor.create({
     data: {
@@ -985,12 +821,7 @@ export async function insertAsientoContralorEgreso(tx: Prisma.TransactionClient,
   });
 }
 
-/**
- * `fechaVencimiento` (`YYYY-MM-DD`) is the snapshot of the preparado's expiry
- * (migration 0068) and `tipoVencimiento` the tipo it was computed from (0096):
- * both are written in the SAME UPDATE that confirms, the only moment the DB
- * lets them change (INV-P07).
- */
+/** Expiry snapshot and tipo must be written in the same UPDATE that confirms (INV-P07). */
 export async function updatePreparacionConfirmada(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -1011,13 +842,7 @@ export async function updatePreparacionConfirmada(
   });
 }
 
-/**
- * `meses_vencimiento_preparado` `parametro` row (DP-28 "Vencimiento"), with
- * the defensive fallback to the default (3) when the tenant has no usable row
- * -- same discipline as `modules/stock/infrastructure/partida-repository.ts#getDiasAlertaVencimiento`.
- * Reads `fsj.parametro` directly because modules cannot reach into another
- * module's infrastructure layer (`modules/parametros`).
- */
+/** Reads `meses_vencimiento_preparado` with defensive fallback to 3. */
 export async function getMesesVencimientoPreparado(tx: Prisma.TransactionClient, tenantId: string): Promise<number> {
   const row = await tx.parametro.findUnique({
     where: { tenantId_clave: { tenantId, clave: "meses_vencimiento_preparado" } },
@@ -1026,38 +851,24 @@ export async function getMesesVencimientoPreparado(tx: Prisma.TransactionClient,
   return parseMesesVencimientoPreparado(row?.valor);
 }
 
-// ============================================================================
-// 8.5: etiqueta
-// ============================================================================
-
-/** Everything the etiqueta shows (domain/etiqueta.ts's `DatosEtiqueta`), plus the fields the audit and the libro snapshot use. */
 export interface PreparacionParaEtiqueta extends DatosEtiqueta {
   id: string;
   confirmadaEn: Date;
   preparadaPorNombre: string;
   preparadaPorApellido: string;
   itemDescripcion: string | null;
-  /** Snapshot texts (INV-L05) from the preparación's SISTEMA asiento_recetario (legacy per-ítem, or its receta's one -- D8). */
   pacienteTexto: string;
   medicoTexto: string;
   formulaTexto: string;
   tenantRazonSocial: string;
   tenantNombreFantasia: string | null;
   tenantMatriculaFarmacia: string | null;
-  /** The receta's current estado (an ANULADA receta prints no etiqueta, openspec/specs/reserva-stock-preparacion/spec.md R22). */
   recetaEstado: EstadoReceta;
-  /**
-   * The preparación's SISTEMA asiento was dejado sin efecto: ANULADO, or it has a rectificativo -- the same
-   * "SIN_EFECTO" rule as the entregas' `estadoAsiento` (modules/entregas/infrastructure/entrega-repository.ts).
-   */
+  /** True when the preparación's SISTEMA asiento was ANULADO or rectificado. */
   asientoSinEfecto: boolean;
 }
 
-/**
- * D8 (migration 0082): a preparación's SISTEMA asiento is its legacy per-ítem one (`asientosRecetario`, origen
- * SISTEMA) or the por-receta one it is linked to (`asientoPreparacion`) -- never both (INV-P04). Select both relations
- * with the same `select` and resolve them here.
- */
+/** A preparación's SISTEMA asiento is either its legacy per-ítem one or the por-receta one, never both (INV-P04). */
 export function asientoSistemaDe<A>(prep: { asientosRecetario: readonly A[]; asientoPreparacion: { asiento: A } | null }): A | undefined {
   return prep.asientosRecetario[0] ?? prep.asientoPreparacion?.asiento;
 }
@@ -1129,7 +940,6 @@ export async function getPreparacionParaEtiqueta(tx: Prisma.TransactionClient, t
     select: { razonSocial: true, nombreFantasia: true, matriculaFarmacia: true, domicilio: true, telefonoFijo: true, telefonoCelular: true, zonaHoraria: true },
   });
   const directorTecnico = await getDtTitularParaEtiqueta(tx, tenantId, jornadaDe(prep.confirmadaEn, tenant.zonaHoraria));
-  // What "Incluir excipientes en la etiqueta" adds besides the receta's own excipientes: as in the libro's fórmula (0110).
   const adicionales = (await listInsumosDePreparacion(tx, tenantId, preparacionId)).filter((i) => i.tipo === "ADICIONAL" && i.clase === "EXCIPIENTE").map((i) => i.texto);
 
   const item = prep.fichaTecnica.itemReceta;
@@ -1147,7 +957,7 @@ export async function getPreparacionParaEtiqueta(tx: Prisma.TransactionClient, t
     fraccionDosisPorUnidad: item.fraccionDosisPorUnidad.toString(),
     posologia: item.posologia,
     componentes: item.componentes.map((c) => ({
-      // The patient's label reads the name the receta was loaded with (synonym, migration 0069); see sinonimos-droga R9.
+      // Patient label shows the synonym the receta was loaded with (sinonimos-droga R9).
       drogaNombre: c.drogaAlias?.texto ?? c.droga.nombre,
       cantidad: c.cantidad === null ? null : c.cantidad.toString(),
       unidadSimbolo: simboloParaMostrar(c.modoExpresion, c.unidadMedida.simbolo, c.unidadReferencia?.simbolo ?? null),
@@ -1180,25 +990,13 @@ export async function getPreparacionParaEtiqueta(tx: Prisma.TransactionClient, t
   };
 }
 
-/**
- * The tenant's default for "Incluir excipientes en la etiqueta" (`fsj.etiqueta_hoja.incluir_excipientes`, migration
- * 0117), for an etiqueta generated without the toma's switch (`/preparaciones/[id]`). Read here, against the shared
- * `tx`: modules only reach their own infrastructure/ (modules/etiqueta-tamanos owns the row). No row = off.
- */
+/** Tenant default for "Incluir excipientes en la etiqueta" (off if no row). */
 export async function getIncluirExcipientesEnEtiqueta(tx: Prisma.TransactionClient, tenantId: string): Promise<boolean> {
   const row = await tx.etiquetaHoja.findFirst({ where: { tenantId }, select: { incluirExcipientes: true } });
   return row?.incluirExcipientes ?? false;
 }
 
-/**
- * The director técnico printed on the etiqueta: ALWAYS the TITULAR, never a
- * SUPLENTE (openspec/specs/etiqueta-preparado/spec.md R8: the titular is in charge of
- * everything), with the matrícula of his designación. The titular vigente on
- * `jornada` (`YYYY-MM-DD`, the confirmation day); if there was none that day,
- * the current titular. Read here, against the shared `tx`, because modules
- * only reach their own infrastructure/ (the libro and stock co-firma
- * repositories do the same).
- */
+/** Always uses the DT TITULAR (never SUPLENTE, openspec/specs/etiqueta-preparado/spec.md R8) vigente on `jornada`, or current titular. */
 export async function getDtTitularParaEtiqueta(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -1247,17 +1045,12 @@ export async function marcarEtiquetaImpresa(tx: Prisma.TransactionClient, tenant
   await tx.etiqueta.updateMany({ where: { id, tenantId, impresa: false }, data: { impresa: true, impresaEn: new Date(), impresaPorId } });
 }
 
-/** Combined shape for the PDF route (`etiqueta` + its already-CONFIRMADA `preparación` snapshot data). Defined here (infra), not in `application/`, so `infrastructure/etiqueta-pdf.ts` can import it without reaching into a sibling application/ file. */
+/** Defined here (infra) so `etiqueta-pdf.ts` can import it without reaching into `application/`. */
 export interface EtiquetaParaImprimirDatos extends PreparacionParaEtiqueta {
   etiquetaId: string;
   generadaEn: Date;
-  /** The persisted `etiqueta.contenido` snapshot: what every print lays out (openspec/specs/vencimiento-preparado/spec.md R7). */
   contenido: string;
 }
-
-// ============================================================================
-// Listados
-// ============================================================================
 
 export interface PreparacionListItem {
   id: string;
@@ -1271,29 +1064,19 @@ export interface PreparacionListItem {
   recetaNumeroInterno: string;
   pacienteNombre: string;
   pacienteApellido: string;
-  /** `null` when no etiqueta was generated yet (domain/listado.ts's `estadoEtiqueta`). */
   etiqueta: { impresa: boolean } | null;
 }
 
-/**
- * The /recetas filters every /preparaciones tab also offers (domain/listado.ts), on the receta behind each row.
- * Same matching as /recetas' list (modules/recetas/infrastructure/receta-repository.ts#buildWhere).
- */
 export interface FiltroRecetaPreparaciones {
-  /** Paciente name (every word, accent-insensitive), or part of its DNI / CUIL. */
   paciente?: string;
-  /** Médico name (every word), or part of its matrícula (case-insensitive). */
   medico?: string;
   pago?: "pagadas" | "impagas";
-  /** `YYYY-MM-DD` on the receta's `fecha_ingreso`, as the tenant's calendar day (inclusive). */
   ingresoDesde?: string;
   ingresoHasta?: string;
-  /** `YYYY-MM-DD` on the receta's `fecha_prescripcion` (a date, inclusive). */
   prescripcionDesde?: string;
   prescripcionHasta?: string;
 }
 
-/** The paciente / médico ids whose name matches `paciente` / `medico` (shared/db/busqueda-persona.ts), read before the statement is built. */
 export interface PersonasDelFiltro {
   pacienteIds?: readonly string[];
   medicoIds?: readonly string[];
@@ -1308,10 +1091,6 @@ async function resolverPersonas(tx: Prisma.TransactionClient, tenantId: string, 
   };
 }
 
-/**
- * `FiltroRecetaPreparaciones` as SQL predicates (each starts with `AND`) on `r` (fsj.receta), `pa` (its paciente)
- * and `tn` (its tenant); an absent filter is a no-op.
- */
 function condicionesRecetaSql(filter: FiltroRecetaPreparaciones & PersonasDelFiltro): Prisma.Sql {
   const paciente = filter.paciente?.trim() || null;
   const medico = filter.medico?.trim() || null;
@@ -1344,7 +1123,6 @@ function condicionesRecetaSql(filter: FiltroRecetaPreparaciones & PersonasDelFil
         AND (${prescripcionHasta}::date IS NULL OR r.fecha_prescripcion <= ${prescripcionHasta}::date)`;
 }
 
-/** `FiltroRecetaPreparaciones` (plus the receta Nº) as a Prisma filter on the receta, for the Prisma-built list. */
 function whereReceta(filter: FiltroRecetaPreparaciones & PersonasDelFiltro & { numeroInterno?: string }, zonaHoraria: string): Prisma.RecetaWhereInput | null {
   const and: Prisma.RecetaWhereInput[] = [];
   if (filter.numeroInterno) and.push({ numeroInterno: BigInt(filter.numeroInterno) });
@@ -1375,12 +1153,9 @@ function whereReceta(filter: FiltroRecetaPreparaciones & PersonasDelFiltro & { n
 export interface ListPreparacionesFilter extends FiltroRecetaPreparaciones {
   tenantId: string;
   estado?: EstadoPreparacion;
-  /** Nº interno de la receta (digits). */
   numeroInterno?: string;
-  /** `YYYY-MM-DD` on `iniciada_en`, as the tenant's calendar day. */
   desde?: string;
   hasta?: string;
-  /** Only CONFIRMADA ones whose etiqueta is missing or never printed. */
   sinEtiquetaImpresa?: boolean;
   page: number;
   pageSize: number;
@@ -1393,7 +1168,6 @@ async function zonaHorariaTenant(tx: Prisma.TransactionClient, tenantId: string)
   return tenant.zonaHoraria;
 }
 
-/** The filters every tab shares (the receta's, the start date) -- `zonaHoraria` turns the calendar days into instants. */
 function whereComun(filter: FiltroComunPreparaciones, zonaHoraria: string): Prisma.PreparacionWhereInput {
   const where: Prisma.PreparacionWhereInput = { tenantId: filter.tenantId };
   const receta = whereReceta(filter, zonaHoraria);
@@ -1407,11 +1181,7 @@ function whereComun(filter: FiltroComunPreparaciones, zonaHoraria: string): Pris
 
 const SIN_ETIQUETA_IMPRESA: Prisma.PreparacionWhereInput = { OR: [{ etiqueta: { is: null } }, { etiqueta: { is: { impresa: false } } }] };
 
-/**
- * Confirmadas also lists the INICIADA preparaciones that hold a reserva ("Marcar como preparada" done, etiquetas not
- * printed yet: openspec/specs/reserva-stock-preparacion/spec.md R26). No Prisma relation to `reserva_stock`, so their ids are read
- * first: reservas only live while a preparación is INICIADA (R4), so this is the lab's work in progress, a handful.
- */
+/** Confirmadas also includes INICIADA preparaciones holding a stock reserva (openspec/specs/reserva-stock-preparacion/spec.md R26). */
 async function wherePestana(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -1446,7 +1216,6 @@ export async function listPreparaciones(
       fichaTecnicaId: true,
       iniciadaEn: true,
       confirmadaEn: true,
-      // Etiqueta state in the SAME query (relationJoins): no N+1.
       etiqueta: { select: { impresa: true } },
       fichaTecnica: {
         select: {
@@ -1482,18 +1251,7 @@ export async function listPreparaciones(
   };
 }
 
-// ============================================================================
-// Pendientes: recetas waiting for the lab to take them (one row per receta)
-// ============================================================================
-
-/**
- * The SQL condition "this ítem still needs a preparación": none of its
- * fichas (any version) has a preparación INICIADA or CONFIRMADA -- a
- * DESCARTADA one puts it back in the queue; an ítem whose asiento was later
- * dejado "sin efecto" keeps its CONFIRMADA preparación, so it is done.
- * (`preparacion.item_receta_id` is trigger-copied from the ficha, so it
- * covers every version.) `ir` must be the `fsj.item_receta` row's alias.
- */
+/** An ítem still needs a preparación when no version has an INICIADA or CONFIRMADA preparación (`item_receta_id` is trigger-copied). */
 const ITEM_SIN_PREPARACION_ACTIVA = Prisma.sql`
   NOT EXISTS (
     SELECT 1
@@ -1512,16 +1270,13 @@ export interface RecetaPendienteFila {
 
 export interface ListRecetasPendientesFilter extends FiltroRecetaPreparaciones, PersonasDelFiltro {
   tenantId: string;
-  /** Nº interno de la receta (digits). */
   numeroInterno?: string;
-  /** `YYYY-MM-DD` on the receta's `fecha_ingreso`, as the tenant's calendar day (inclusive). */
   desde?: string;
   hasta?: string;
   page: number;
   pageSize: number;
 }
 
-/** One row of `listRecetasPendientesSql`: every page column is NULL on the single row of an empty page. */
 export interface ListRecetasPendientesRow {
   total: number;
   zona_horaria: string;
@@ -1532,19 +1287,7 @@ export interface ListRecetasPendientesRow {
   paciente_apellido: string | null;
 }
 
-/**
- * The /preparaciones "Pendientes" tab: recetas PENDIENTE_PREPARACION or
- * EN_PREPARACION that nobody took (`tomada_por_id IS NULL`, migration 0057)
- * and that still have at least one ítem needing a preparación
- * (`ITEM_SIN_PREPARACION_ACTIVA`). A receta without a ficha técnica is
- * listed too (the toma workspace lets the lab generate it).
- *
- * Oldest first, so none is skipped: `fecha_ingreso`, then receta Nº.
- *
- * Built separately (like stock's `listAjustesSql`) so
- * tests/db/preparaciones-pendientes.test.ts runs this EXACT statement on its
- * raw `pg` connection. A page past the end still reports the real total.
- */
+/** Pendientes tab SQL: untaken recetas with at least one pending ítem, oldest first (`fecha_ingreso`, `numero_interno`). */
 export function listRecetasPendientesSql(filter: ListRecetasPendientesFilter): Prisma.Sql {
   const numero = filter.numeroInterno?.replace(/\D/g, "") || null;
   const desde = filter.desde ?? null;
@@ -1619,7 +1362,6 @@ export async function listRecetasPendientes(
   };
 }
 
-/** A pending ítem of a listed receta: what the "Ver" preview shows (as on the receta detail page); `cantidadTotal` is the Decimal as text. */
 export interface ItemPendienteFila {
   recetaId: string;
   itemRecetaId: string;
@@ -1630,12 +1372,10 @@ export interface ItemPendienteFila {
   unidadTotalSimbolo: string | null;
   posologia: string | null;
   duracionTratamientoDias: number | null;
-  /** 1-based position of the ítem in its receta (detail-page order) and the receta's ítem count, for "(ítem N de M)". */
   posicion: number;
   totalItems: number;
 }
 
-/** One row of `listItemsPendientesDeRecetasSql`. */
 export interface ListItemsPendientesRow {
   receta_id: string;
   item_receta_id: string;
@@ -1651,14 +1391,8 @@ export interface ListItemsPendientesRow {
 }
 
 /**
- * The pending ítems of a page of recetas, in ONE statement (no N+1),
- * ordered by receta then position. `item_receta` has no order column: the
- * receta detail page reads a receta's ítems without ORDER BY, which
- * Postgres returns in physical (ctid) order for a scan of one receta's rows
- * (seq scan, or the (tenant_id, receta_id) index, whose duplicates are kept
- * in heap-TID order) -- ordering by ctid reproduces that deterministically.
- * The position is computed over ALL the receta's ítems, before dropping the
- * ones already taken care of. Built separately for tests/db.
+ * Orders by `ctid` to deterministically match the receta detail page's heap scan order (`item_receta` has no order column);
+ * position is computed over all ítems of the receta.
  */
 export function listItemsPendientesDeRecetasSql(tenantId: string, recetaIds: string[]): Prisma.Sql {
   return Prisma.sql`
@@ -1698,7 +1432,6 @@ export function listItemsPendientesDeRecetasSql(tenantId: string, recetaIds: str
   `;
 }
 
-/** Pending ítems by receta id, each receta's in position order; no query for an empty page. */
 export async function listItemsPendientesDeRecetas(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -1727,22 +1460,17 @@ export async function listItemsPendientesDeRecetas(
   return porReceta;
 }
 
-/** One componente of an ítem (the "Ver" preview's and the workspace's table), as on the receta detail page; `cantidad` is the Decimal as text. */
 export interface ComponenteDePendiente {
   id: string;
-  /** Canonical name. */
   drogaNombre: string;
-  /** The synonym the componente was loaded with (migration 0069), shown with the canonical name as a hint. */
   sinonimo: string | null;
   cantidad: string | null;
   unidadMedidaSimbolo: string;
   modoExpresion: ModoExpresion;
   esPrincipioActivo: boolean;
-  /** 0-based load order (migration 0129); null = loaded before it. */
   posicion: number | null;
 }
 
-/** One row of `listComponentesDePendientesSql`. */
 export interface ListComponentesDePendientesRow {
   item_receta_id: string;
   id: string;
@@ -1756,13 +1484,6 @@ export interface ListComponentesDePendientesRow {
   posicion: number | null;
 }
 
-/**
- * The componentes of a page of pending ítems, in ONE statement (no N+1):
- * tenant-scoped, unordered (`listComponentesDePendientes` sorts each
- * ítem's with `ordenarComponentes`). Built separately so
- * tests/db/preparaciones-pendientes.test.ts runs this EXACT statement on its
- * raw `pg` connection. `unidad_medida` is global (no tenant_id).
- */
 export function listComponentesDePendientesSql(tenantId: string, itemIds: string[]): Prisma.Sql {
   return Prisma.sql`
     SELECT
@@ -1862,16 +1583,7 @@ export interface ListRecetasEnCursoRow {
   items: ItemEnCurso[] | null;
 }
 
-/**
- * The /preparaciones "En curso" tab: recetas taken by the lab (migration
- * 0057) that are still PENDIENTE_PREPARACION or EN_PREPARACION and have at
- * least one ítem still to prepare: neither CONFIRMADA nor INICIADA with a
- * reserva. Once every ítem is reserved the receta leaves En curso and waits
- * in Confirmadas for its etiquetas (openspec/specs/reserva-stock-preparacion/spec.md
- * R26); once every ítem is confirmed it is PREPARADA anyway. The `tomada_por_id`/estado
- * predicates match the partial index idx_receta_tenant_tomada_en_curso.
- * Oldest toma first. Built separately for tests/db.
- */
+/** En curso tab SQL: taken recetas with at least one item neither CONFIRMADA nor reserved (matches `idx_receta_tenant_tomada_en_curso`), oldest toma first. */
 export function listRecetasEnCursoSql(filter: ListRecetasEnCursoFilter): Prisma.Sql {
   const numero = filter.numeroInterno?.replace(/\D/g, "") || null;
   const desde = filter.desde ?? null;
@@ -1983,22 +1695,16 @@ export async function listRecetasEnCurso(
   };
 }
 
-// ============================================================================
-// Toma (migration 0057): who took a receta from the queue, and when
-// ============================================================================
-
 export interface TomaDeReceta {
   id: string;
   numeroInterno: string;
   estado: EstadoReceta;
   tomadaPorId: string | null;
-  /** "Apellido, Nombre"; `null` when not taken. */
   tomadaPorNombre: string | null;
   tomadaEn: Date | null;
   zonaHoraria: string;
 }
 
-/** Fresh read of the receta's toma -- call AFTER `lockRecetaParaTransicion` (M3). */
 export async function getTomaDeReceta(tx: Prisma.TransactionClient, tenantId: string, recetaId: string): Promise<TomaDeReceta | null> {
   const receta = await tx.receta.findUnique({
     where: { id: recetaId, tenantId },
@@ -2016,10 +1722,8 @@ export async function getTomaDeReceta(tx: Prisma.TransactionClient, tenantId: st
   };
 }
 
-/** Where each ítem of a receta stands, in detail-page order (ctid -- see `listItemsPendientesDeRecetasSql`). */
 export interface AvanceDeItem {
   itemRecetaId: string;
-  /** 1-based. */
   posicion: number;
   iniciada: boolean;
   confirmada: boolean;
@@ -2039,7 +1743,6 @@ export async function getAvanceItemsDeReceta(tx: Prisma.TransactionClient, tenan
   return rows.map((r) => ({ itemRecetaId: r.item_receta_id, posicion: r.posicion, iniciada: r.iniciada, confirmada: r.confirmada }));
 }
 
-/** Records the toma: `tomada_por_id` + `tomada_en = now()` (the transaction's time). Returns the stored instant. */
 export async function setTomaDeReceta(tx: Prisma.TransactionClient, tenantId: string, recetaId: string, usuarioId: string): Promise<Date> {
   const rows = await tx.$queryRaw<{ tomada_en: Date }[]>`
     UPDATE fsj.receta
@@ -2059,12 +1762,10 @@ export async function clearTomaDeReceta(tx: Prisma.TransactionClient, tenantId: 
   `;
 }
 
-/** What `/preparaciones/[id]`'s "Volver" needs about the preparación's receta (domain/toma.ts#hrefVolverDePreparacion). */
 export interface RecetaDePreparacion {
   recetaId: string;
   estado: EstadoReceta;
   tomada: boolean;
-  /** Ítems without a CONFIRMADA preparación. */
   itemsSinConfirmar: number;
 }
 
@@ -2091,11 +1792,6 @@ export async function getRecetaDePreparacion(tx: Prisma.TransactionClient, tenan
   return row ? { recetaId: row.receta_id, estado: row.estado, tomada: row.tomada, itemsSinConfirmar: row.items_sin_confirmar } : null;
 }
 
-// ============================================================================
-// Toma workspace (/preparaciones/recetas/[recetaId]): the receta, each ítem's
-// latest ficha técnica and its preparación
-// ============================================================================
-
 export interface LineaDeFichaToma {
   drogaId: string;
   drogaNombre: string;
@@ -2105,11 +1801,9 @@ export interface LineaDeFichaToma {
   unidadSimbolo: string;
   esEnraseManual: boolean;
   orden: number;
-  /** A concentration línea's prescription and breakdown ("5 % × 30 mL", migration 0112); null otherwise. */
   prescripcion: string | null;
 }
 
-/** A toma línea with the units the automatic plan needs (línea unit and the droga's unidad base, R12). */
 export interface LineaDeFichaTomaConUnidades extends LineaDeFichaToma {
   unidad: UnidadDeConversion;
   unidadStock: UnidadDeConversion & { simbolo: string };
@@ -2133,26 +1827,18 @@ export interface ItemDeToma {
   posologia: string | null;
   duracionTratamientoDias: number | null;
   componentes: ComponenteDePendiente[];
-  /**
-   * The ficha the ítem works with: its live preparación's (what was reserved/confirmed -- shown and printed even if a
-   * newer version exists, openspec/specs/reserva-stock-preparacion/spec.md R20), else the latest version; `null` when none.
-   */
+  /** Live preparación's ficha (R20), else the latest version; `null` when none. */
   ficha: FichaDeItemToma | null;
-  /** The ítem's CONFIRMADA (first) or INICIADA preparación, on any ficha version; `null` when none (or only DESCARTADA ones). */
   preparacion: PreparacionDeItemToma | null;
 }
 
-/** A partida reserved for an INICIADA preparación (migration 0071), as the toma workspace lists it. */
 export interface ReservaDeItemToma {
   partidaId: string;
   drogaNombre: string;
   lote: string;
-  /** Physical, in the droga's unidad base (`unidadSimbolo`): a stock quantity. */
   cantidad: string;
   unidadSimbolo: string;
-  /** The partida's vencimiento VIGENTE (migration 0074), YYYY-MM-DD; `null` = does not expire. */
   fechaVencimiento: string | null;
-  /** Migration 0133: true when weighed manually due to missing U.I.<->mass equivalence. */
   equivalenciaManual?: boolean;
 }
 
@@ -2160,21 +1846,12 @@ export interface PreparacionDeItemToma {
   id: string;
   estado: "INICIADA" | "CONFIRMADA";
   fichaTecnicaId: string;
-  /** INICIADA only: the partidas with a quantity reserved for it (empty = a preparación from before 0071 or the ficha screen's former "Preparar"). */
   reservas: ReservaDeItemToma[];
-  /**
-   * INICIADA with reservas only: every reserved quantity still fits its partida (saldo físico minus other
-   * preparaciones' reservas, partida not expired). `false` after e.g. a pérdida the same partidas could not absorb:
-   * "Imprimir etiquetas" would fail, the ítem asks for "Modificar reserva".
-   */
+  /** True when all reserved quantities still fit their partidas and none expired; `false` prompts "Modificar reserva". */
   reservaAlcanza: boolean;
-  /** CONFIRMADA only: its etiqueta was already generated (printable). */
   etiquetaGenerada: boolean;
-  /** CONFIRMADA only: its SISTEMA asiento was dejado sin efecto (ANULADO or rectificado): no etiqueta (R22). */
   asientoSinEfecto: boolean;
-  /** The excipiente used, typed in the toma workspace (migration 0083); `null` when not informed. */
   excipiente: string | null;
-  /** INICIADA only: the material and insumos adicionales reserved (migration 0110), in order ("Cápsula N° 0 60 u"). */
   insumos: { tipo: TipoInsumo; texto: string }[];
 }
 
@@ -2187,7 +1864,6 @@ export interface RecetaDeToma {
   fechaIngreso: Date;
   diagnosticoCodigo: string | null;
   diagnosticoDescripcion: string | null;
-  /** Migration 0070 -- the patient's home address as written on this receta. */
   domicilioPaciente: string | null;
   pacienteNombre: string;
   pacienteApellido: string;
@@ -2198,7 +1874,7 @@ export interface RecetaDeToma {
   tomadaPorNombre: string | null;
   tomadaEn: Date | null;
   zonaHoraria: string;
-  /** Same (unordered-by-column) read as the receta detail page, so "Ítem N" matches it. */
+  /** Same unordered read as receta detail page so "Ítem N" matches. */
   items: ItemDeToma[];
 }
 
@@ -2276,7 +1952,7 @@ export async function getRecetaDeToma(tx: Prisma.TransactionClient, tenantId: st
       : await tx.droga.findMany({ where: { tenantId, id: { in: excipienteIds } }, select: { id: true, nombre: true, unidadBase: { select: { simbolo: true } } } })
     ).map((d) => [d.id, { nombre: d.nombre, simbolo: d.unidadBase.simbolo }]),
   );
-  // A live preparación on an older ficha version (from before R20): its own ficha is what the ítem shows.
+  // Live preparación on an older ficha version keeps its own ficha (R20).
   const ultimaFichaIds = new Set(receta.items.flatMap((i) => (i.fichas[0] ? [i.fichas[0].id] : [])));
   const fichaIdsDePreparaciones = [...new Set(preparaciones.map((p) => p.fichaTecnicaId).filter((id) => !ultimaFichaIds.has(id)))];
   const fichasDePreparaciones =
@@ -2290,7 +1966,7 @@ export async function getRecetaDeToma(tx: Prisma.TransactionClient, tenantId: st
           orderBy: [{ preparacionId: "asc" }, { orden: "asc" }],
           select: { preparacionId: true, tipo: true, texto: true },
         });
-  // Only the partidas the split actually draws from (a chosen-but-unneeded one has cantidad 0).
+  // Excludes chosen-but-unneeded rows with cantidad = 0.
   const reservas =
     iniciadaIds.length === 0
       ? []
@@ -2404,7 +2080,6 @@ export async function getRecetaDeToma(tx: Prisma.TransactionClient, tenantId: st
   };
 }
 
-/** What the toma reads of a ficha técnica (latest version or a live preparación's). */
 const SELECT_FICHA_TOMA = {
   id: true,
   version: true,
@@ -2449,8 +2124,7 @@ function fichaDeToma(ficha: Prisma.FichaTecnicaGetPayload<{ select: typeof SELEC
   };
 }
 
-/** One línea's pesada en borrador (migration 0090): the lots in the order they are used and the typed quantities (línea unit). */
-// A type alias (not an interface): it goes into the audit's JSON as is.
+// Type alias (not interface) so it serializes into audit JSON as is.
 export type PesadaBorrador = {
   lineaPesajeId: string;
   partidaIds: string[];
@@ -2459,7 +2133,6 @@ export type PesadaBorrador = {
   motivoAperturaAdicional: string | null;
 };
 
-/** The drafts of a ficha's líneas (migration 0090), by línea id. */
 export async function getBorradoresDeFicha(tx: Prisma.TransactionClient, tenantId: string, fichaTecnicaId: string): Promise<Map<string, PesadaBorrador>> {
   const lineas = await tx.lineaPesaje.findMany({ where: { tenantId, fichaTecnicaId }, select: { id: true } });
   const rows = await tx.pesadaBorrador.findMany({ where: { tenantId, lineaPesajeId: { in: lineas.map((l) => l.id) } } });
@@ -2477,18 +2150,15 @@ export async function getBorradoresDeFicha(tx: Prisma.TransactionClient, tenantI
   );
 }
 
-/** The línea a draft is saved for: its droga and ficha; `null` when it is not this tenant's. */
 export async function getLineaParaBorrador(tx: Prisma.TransactionClient, tenantId: string, lineaPesajeId: string): Promise<{ drogaId: string; fichaTecnicaId: string } | null> {
   return tx.lineaPesaje.findUnique({ where: { id: lineaPesajeId, tenantId }, select: { drogaId: true, fichaTecnicaId: true } });
 }
 
-/** The droga of each partida (only this tenant's are returned). */
 export async function getDrogaDePartidas(tx: Prisma.TransactionClient, tenantId: string, partidaIds: readonly string[]): Promise<Map<string, string>> {
   const rows = await tx.partida.findMany({ where: { tenantId, id: { in: [...partidaIds] } }, select: { id: true, drogaId: true } });
   return new Map(rows.map((r) => [r.id, r.drogaId]));
 }
 
-/** Creates or replaces a línea's draft (migration 0090); returns the previous one for the audit. */
 export async function upsertBorradorPesada(
   tx: Prisma.TransactionClient,
   input: PesadaBorrador & { tenantId: string; actualizadoPorId: string },
@@ -2515,9 +2185,7 @@ export async function upsertBorradorPesada(
     : null;
 }
 
-// ============================================================================
-// Excipiente (migration 0092, openspec/specs/excipiente-preparacion/spec.md)
-// ============================================================================
+// Excipiente (openspec/specs/excipiente-preparacion/spec.md)
 
 /** A droga of clase EXCIPIENTE the toma may choose: its unidad base is the unit of the quantity. */
 export interface ExcipienteParaToma {
@@ -2535,7 +2203,7 @@ export interface ExcipienteParaToma {
   disponible: string;
 }
 
-/** A droga of clase EXCIPIENTE or MATERIAL the toma may choose as an insumo (migration 0110). */
+/** A droga of clase EXCIPIENTE or MATERIAL the toma may choose as an insumo (openspec/specs/insumos-preparacion/spec.md). */
 export interface InsumoParaToma extends ExcipienteParaToma {
   clase: "EXCIPIENTE" | "MATERIAL";
 }
@@ -2583,7 +2251,6 @@ async function listDrogasParaToma(tx: Prisma.TransactionClient, tenantId: string
   }));
 }
 
-/** The vigente drogas of clase EXCIPIENTE, by name, with their vigente synonyms. */
 export async function listExcipientesParaToma(tx: Prisma.TransactionClient, tenantId: string, jornada: string): Promise<ExcipienteParaToma[]> {
   return (await listDrogasParaToma(tx, tenantId, ["EXCIPIENTE"], jornada)).map(({ id, nombre, unidadSimbolo, unidad, sinonimos, disponible }) => ({
     id,
@@ -2595,12 +2262,10 @@ export async function listExcipientesParaToma(tx: Prisma.TransactionClient, tena
   }));
 }
 
-/** The vigente drogas of clase MATERIAL (migration 0110): one excipiente per preparación for now, it has its own row. */
 export async function listInsumosParaToma(tx: Prisma.TransactionClient, tenantId: string, jornada: string): Promise<InsumoParaToma[]> {
   return listDrogasParaToma(tx, tenantId, ["MATERIAL"], jornada);
 }
 
-/** One droga as an excipiente / insumo candidate (any clase, so the caller can refuse a wrong one); `null` when not this tenant's. */
 export async function getDrogaExcipiente(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -2631,18 +2296,13 @@ export async function getDrogaExcipiente(
     : null;
 }
 
-/** A ficha's excipiente draft: droga + weight in its unidad base, of one unit or of the preparado (c.s.p., migration 0113). A type alias: it goes into the audit's JSON as is. */
+// Type alias so it serializes into audit JSON as is.
 export type ExcipienteBorrador = {
   drogaId: string | null;
   cantidad: string | null;
   porUnidad: boolean;
 };
 
-/**
- * The excipiente used, as the screen shows it: the total, plus the breakdown when typed per unidad ("Ludipress
- * 11,925 g (0,3975 g × 30 cápsulas)", migration 0113). The fórmula text alone (a preparación from before 0092) when
- * there is no droga.
- */
 function textoExcipienteUsado(
   preparacion: {
     excipienteTexto: string | null;
@@ -2664,13 +2324,11 @@ function textoExcipienteUsado(
   return `${total} (${textoDesglosePorUnidad(porUnidad.toString(), droga.simbolo, unidades.cantidad, unidades.plural)})`;
 }
 
-/** The excipiente draft of a ficha; `null` when none was saved. */
 export async function getExcipienteBorrador(tx: Prisma.TransactionClient, tenantId: string, fichaTecnicaId: string): Promise<ExcipienteBorrador | null> {
   const row = await tx.excipienteBorrador.findUnique({ where: { tenantId_fichaTecnicaId: { tenantId, fichaTecnicaId } } });
   return row ? { drogaId: row.drogaId, cantidad: row.cantidad?.toString() ?? null, porUnidad: row.porUnidad } : null;
 }
 
-/** Creates or replaces a ficha's excipiente draft; returns the previous one for the audit. */
 export async function upsertExcipienteBorrador(
   tx: Prisma.TransactionClient,
   input: { tenantId: string; fichaTecnicaId: string; actualizadoPorId: string } & ExcipienteBorrador,
@@ -2685,7 +2343,6 @@ export async function upsertExcipienteBorrador(
   return anterior;
 }
 
-/** The preparación's excipiente (migration 0092); `null` when it has none. */
 export async function getExcipienteDePreparacion(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -2698,10 +2355,6 @@ export async function getExcipienteDePreparacion(
   return { drogaId: droga.id, drogaNombre: droga.nombre, cantidad: preparacion.excipienteCantidad.toString(), unidadSimbolo: droga.unidadSimbolo };
 }
 
-/**
- * Sets the preparación's excipiente (while INICIADA, INV-P08): the total, the quantity per dosis when typed so
- * (migration 0113, `null` = c.s.p.) and the text the fórmula carries ("Ludipress 0,8 g" / "Ludipress").
- */
 export async function setExcipienteEstructurado(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -2719,12 +2372,6 @@ export async function setExcipienteEstructurado(
   });
 }
 
-
-/**
- * The reserva rows without línea -- the excipiente's (migration 0092) and the insumos' (0110) -- with the partida's
- * droga; only `drogaId`'s when given. A droga is the excipiente or one insumo, never both (0110), so `drogaId`
- * selects exactly one of them.
- */
 export async function listReservasSinLinea(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -2743,7 +2390,6 @@ export async function listReservasSinLinea(
     .filter((r) => drogaId === undefined || r.drogaId === drogaId);
 }
 
-/** Reserves the split of the excipiente or of one insumo: one row per partida, no línea. */
 export async function insertReservasSinLinea(
   tx: Prisma.TransactionClient,
   input: { tenantId: string; preparacionId: string; reservadaPorId: string; partes: readonly { partidaId: string; cantidad: string }[] },
@@ -2761,26 +2407,19 @@ export async function insertReservasSinLinea(
   });
 }
 
-/** Drops only the línea-less reserva rows of `drogaId` (the excipiente or one insumo, being re-planned). */
 export async function deleteReservasSinLinea(tx: Prisma.TransactionClient, tenantId: string, preparacionId: string, drogaId: string): Promise<void> {
   const partidaIds = (await listReservasSinLinea(tx, tenantId, preparacionId, drogaId)).map((r) => r.partidaId);
   if (partidaIds.length === 0) return;
   await tx.reservaStock.deleteMany({ where: { tenantId, preparacionId, lineaPesajeId: null, partidaId: { in: partidaIds } } });
 }
 
-// ============================================================================
-// Insumos: material and adicionales (migration 0110, openspec/specs/insumos-preparacion/spec.md)
-// ============================================================================
-
-/** One row of a ficha's insumos draft (a type alias: it goes into the audit's JSON as is). */
+// Type alias so it serializes into audit JSON as is.
 export type InsumoBorradorFila = {
   tipo: TipoInsumo;
   drogaId: string | null;
-  /** The droga's unidad base. */
   cantidad: string | null;
 };
 
-/** The ficha's insumos draft, in `orden`. */
 export async function listInsumosBorrador(tx: Prisma.TransactionClient, tenantId: string, fichaTecnicaId: string): Promise<InsumoBorradorFila[]> {
   const rows = await tx.insumoBorrador.findMany({
     where: { tenantId, fichaTecnicaId },
@@ -2790,7 +2429,6 @@ export async function listInsumosBorrador(tx: Prisma.TransactionClient, tenantId
   return rows.map((r) => ({ tipo: r.tipo, drogaId: r.drogaId, cantidad: r.cantidad?.toString() ?? null }));
 }
 
-/** Replaces the ficha's insumos draft (rows in the given order); returns the previous one for the audit. */
 export async function reemplazarInsumosBorrador(
   tx: Prisma.TransactionClient,
   input: { tenantId: string; fichaTecnicaId: string; insumos: readonly InsumoBorradorFila[]; actualizadoPorId: string },
@@ -2813,7 +2451,6 @@ export async function reemplazarInsumosBorrador(
   return anterior;
 }
 
-/** The ficha's ítem forma and number of units (the Material row's cápsulas pre-fill); `null` when not this tenant's. */
 export async function getFormaDeItemDeFicha(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -2828,7 +2465,6 @@ export async function getFormaDeItemDeFicha(
   return { formaFarmaceutica: item.formaFarmaceutica, cantidadUnidades: item.cantidadUnidades, fraccionDosisPorUnidad: item.fraccionDosisPorUnidad.toString() };
 }
 
-/** An insumo the preparación used (migration 0110). */
 export interface InsumoDePreparacion {
   tipo: TipoInsumo;
   drogaId: string;
@@ -2839,7 +2475,7 @@ export interface InsumoDePreparacion {
   texto: string;
 }
 
-/** Records the preparación's insumos in the given order (while INICIADA, INV-P08: the trigger refuses otherwise). */
+/** Must be called while INICIADA (INV-P08 DB trigger refuses otherwise). */
 export async function insertInsumosPreparacion(
   tx: Prisma.TransactionClient,
   input: { tenantId: string; preparacionId: string; insumos: readonly { tipo: TipoInsumo; drogaId: string; cantidad: string; texto: string }[] },
@@ -2850,7 +2486,6 @@ export async function insertInsumosPreparacion(
   });
 }
 
-/** The preparación's insumos, in `orden`, with their droga. */
 export async function listInsumosDePreparacion(tx: Prisma.TransactionClient, tenantId: string, preparacionId: string): Promise<InsumoDePreparacion[]> {
   const rows = await tx.insumoPreparacion.findMany({
     where: { tenantId, preparacionId },
@@ -2870,7 +2505,6 @@ export async function listInsumosDePreparacion(tx: Prisma.TransactionClient, ten
   });
 }
 
-/** The ficha's live preparación (CONFIRMADA first, else INICIADA) for the toma workspace's print; `null` when there is none. */
 export async function getPreparacionVivaDeFicha(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -2884,7 +2518,6 @@ export async function getPreparacionVivaDeFicha(
   return viva ? { id: viva.id, estado: viva.estado as "INICIADA" | "CONFIRMADA" } : null;
 }
 
-/** A confirmed preparación's EGRESO_PREPARACION per línea de pesaje: lot, physical quantity (droga's unidad base) and the factor applied. */
 export interface EgresoDeLineaPesaje {
   lineaPesajeId: string;
   lote: string;

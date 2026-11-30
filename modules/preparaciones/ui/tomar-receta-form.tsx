@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * "Tomar receta" on a /preparaciones "Pendientes" row (`preparaciones.tomarReceta`, domain/toma.ts): records who took the
- * receta and opens its toma workspace (the action redirects there). An error (e.g. someone else took it a moment earlier)
- * shows inline.
- */
 import { SimpleForm } from "@/shared/ui/simple-form";
 import { tomarRecetaAction } from "./actions";
 

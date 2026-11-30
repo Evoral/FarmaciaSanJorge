@@ -1,23 +1,6 @@
 /**
- * `recalcularReservaStock`: the toma workspace's "Recalcular reserva" (formerly "Modificar reserva") on an ítem whose
- * stock is reserved (openspec/specs/reserva-stock-preparacion/spec.md R1b): re-plans the reserva AUTOMATICALLY over every
- * eligible partida (R1: abiertas first, then FEFO) and REPLACES the preparación's reservas, in ONE transaction. Same
- * preparación (still INICIADA), nothing discarded, no stock movement, no asiento. One click from the ítem (e.g. when
- * "Imprimir etiquetas" would fail because an ajuste or an expired partida broke the reserva, R5) or from the dialog,
- * where the enrase manual quantity (and, if INV-S18 asks for it, the motivo) can be changed; what is not sent keeps
- * the current reserva's value.
- *
- * The preparación's OWN current reservas count as available to it (they are the ones being replaced), other
- * preparaciones' do not. Its ficha must still be vigente (R18: the ítem's latest version, built from the ítem's
- * current data) -- a reserva is never re-made on an out-of-date ficha: release it and start again. Nothing can make
- * the ficha stale while the preparación lives (editing the receta and generating a new version are refused), except a
- * weighing parameter change or data from before those rules.
- *
- * Locks (R23): the preparación first (so a concurrent "Liberar reserva"/"Imprimir etiquetas" on it waits), then every
- * candidate partida in id order (inside `planificarConsumoEnTx`).
- *
- * `preparaciones.confirmar`, no re-authentication (same as reserving). Audited as MODIFICAR on the
- * preparación, with the old and the new reserva.
+ * Re-plans and replaces a preparación's stock reservas in one transaction (openspec/specs/reserva-stock-preparacion/spec.md R1b).
+ * Lock order (R23): `preparación -> partidas` (including excipiente and insumos candidates).
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -50,7 +33,6 @@ import {
 
 const recalcularReservaStockInput = z.object({
   preparacionId: uuid,
-  /** Only what changes; a línea not sent keeps the current reserva's enrase quantity and motivo. */
   lineas: z.array(lineaEntradaInput).default([]),
   pesadaAutorizadaPorId: pesadaAutorizadaPorIdInput,
 });
@@ -60,10 +42,6 @@ export interface RecalcularReservaStockInput extends CoFirmaPesadaInput {
   lineas?: LineaEntradaInput[];
 }
 
-/**
- * The current reserva's entradas (enrase quantity, motivo and the partidas it draws from -- the R25 choice, applied by
- * the planner only when the línea's candidates differ in purity) per línea, overridden by what was sent.
- */
 export function entradasDeReserva(reservas: readonly ReservaDePreparacion[], enviadas: readonly LineaEntrada[] = []): LineaEntrada[] {
   const porLinea = new Map<string, LineaEntrada>();
   for (const r of reservas) {
@@ -94,10 +72,7 @@ export function entradasDeReserva(reservas: readonly ReservaDePreparacion[], env
   return [...porLinea.values()];
 }
 
-/**
- * The reserva's stored DT co-firmas (openspec/specs/pesada-real/spec.md) that still hold: a línea keeps its co-firma only while
- * its pesada real is the one the DT authorized. A new pesada outside the tolerance needs a new co-firma.
- */
+/** Keeps a stored DT co-firma (openspec/specs/pesada-real/spec.md) only while `cantidadReal` matches what the DT authorized. */
 export function autorizacionesDeReserva(reservas: readonly ReservaDePreparacion[], entradas: readonly LineaEntrada[]): Map<string, string> {
   const autorizaciones = new Map<string, string>();
   for (const r of reservas) {
@@ -148,7 +123,7 @@ export const recalcularReservaStockCommand = defineCommand({
         jornada,
       });
 
-      // The excipiente (migration 0092) and the insumos (0110) are re-planned too, before anything is deleted.
+      // Re-plan excipiente and insumos before deleting existing reservas.
       const excipiente = await replanificarExcipienteEnTx(tx, session, { preparacionId: input.preparacionId, jornada });
       const insumos = await replanificarInsumosEnTx(tx, session, { preparacionId: input.preparacionId, jornada });
       await deleteReservasDePreparacion(tx, session.tenantId, input.preparacionId);

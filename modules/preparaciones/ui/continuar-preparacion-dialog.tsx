@@ -1,24 +1,6 @@
 "use client";
 
-/**
- * "Recalcular reserva" on a reserved toma workspace ítem (/preparaciones/recetas/[recetaId]), and "Marcar como preparada" only
- * when the session can not use the pesada en la ficha (./pesaje-en-toma.tsx, which normally replaces this dialog for a
- * Pendiente ítem): the ítem's partidas in a dialog, without leaving the receta. Opening it only reads (`getConfirmacionDeFichaAction`, fresh stock on every opening, stock reserved
- * by other preparaciones left out); the form is the same as `/preparaciones/[id]`'s (./confirmar-form.tsx: partidas,
- * enrase, motivo, warnings, re-authentication) and its "Marcar como preparada" creates the preparación and reserves its stock in
- * one transaction (`preparaciones.reservarStock`) -- no stock is descontado and nothing is written to the libro
- * recetario until "Imprimir etiquetas" (openspec/specs/reserva-stock-preparacion/spec.md). On success the dialog closes and the
- * page refreshes; an error stays inside it, keeping what was entered.
- *
- * Also "Recalcular reserva" on a reserved ítem (`objetivo.reservaDePreparacionId`): the same dialog and form, read by
- * `getRecalculoDeReservaAction` (the preparación's own reservas available to it, the enrase quantity prefilled), and its
- * submit re-plans the reserva automatically (`preparaciones.recalcularReserva`).
- *
- * Native `<dialog>` opened with `showModal()`, like ./ver-receta-pendiente-dialog.tsx: focus trap and Escape come from
- * the browser. Unlike that read-only preview, a click on the backdrop does NOT close it (it would lose what was
- * entered); "Cancelar", the close button or Escape do. The re-authentication prompt renders inside the dialog, so it
- * stays interactive on top of it.
- */
+/** Stock reservation/recalculation dialog (openspec/specs/reserva-stock-preparacion/spec.md). No backdrop close so entered data is not lost. */
 import { useId, useRef, useState } from "react";
 import { CircleAlert, FlaskConical, PencilLine, X } from "lucide-react";
 import { toast } from "@/shared/ui/toast";
@@ -27,9 +9,7 @@ import { getConfirmacionDeFichaAction, getRecalculoDeReservaAction } from "./act
 import type { ConfirmacionDeFichaState } from "./action-state";
 
 export interface ContinuarPreparacionDialogProps {
-  /** The ítem's ficha técnica ("Continuar": reserve), or its reserved preparación ("Modificar reserva"). */
   objetivo: { fichaTecnicaId: string } | { reservaDePreparacionId: string };
-  /** The ítem, shown under the dialog's title. */
   itemNombre: string;
 }
 
@@ -70,7 +50,6 @@ export function ContinuarPreparacionDialog({ objetivo, itemNombre }: ContinuarPr
   return (
     <>
       {modificar ? (
-        // A secondary action of the reserved ítem's toolbar: small, like Liberar reserva / Registrar pérdida.
         <button type="button" onClick={abrir} aria-haspopup="dialog" className="btn btn-secondary btn-sm">
           <PencilLine className="size-3.5" aria-hidden />
           Recalcular reserva

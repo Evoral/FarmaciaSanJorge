@@ -1,8 +1,3 @@
-/**
- * What has to be prepared for a receta ítem -- forma farmacéutica, cantidades, posología and componentes -- worded like
- * the receta detail page's ítem card. Shared by the Pendientes "Ver" preview and the toma workspace. Plain
- * presentational component (no hooks): renders from both Server and Client Components.
- */
 import { FORMA_FARMACEUTICA_LABELS, etiquetaDe } from "@/shared/labels/enum-labels";
 import { ComponentesTabla } from "@/modules/recetas/ui/componentes-tabla";
 import type { ComponenteVista } from "@/modules/recetas/ui/componentes-tabla";

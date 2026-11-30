@@ -1,18 +1,6 @@
 /**
- * D8 (openspec/specs/libro-recetario-y-contralor/spec.md §1, migration 0082): the receta's ONE SISTEMA asiento in the libro
- * recetario, written after every ítem of the transaction was confirmed (`confirmarPreparacionEnTx`,
- * ./confirmar-preparacion.ts), inside the caller's transaction -- by "Imprimir etiquetas" (`confirmarReservasReceta`)
- * with every ítem it confirmed, and by the legacy single path (`confirmarPreparacion`) with its one preparación.
- *
- *   1. Friendly INV-L24 pre-check: the receta has no por-receta asiento yet (the partial unique index is the backstop).
- *   2. `asiento_preparacion` + `detalle_asiento` rows, then the `asiento_recetario` (`insertAsientoRecetario`): one
- *      number and one snapshot -- paciente/médico from the receta, the fórmula of each ítem (drogas only) joined by " | ",
- *      the detalle lines of every ítem with a continuous `orden` (domain/asiento-receta.ts). Correlativo and hash (V4)
- *      are assigned by the DB.
- *   3. One `asiento_contralor` EGRESO per controlled movimiento of every ítem, now that the asiento id exists
- *      (INV-L08, same transaction).
- *
- * Not a use case on its own: the caller declares the permiso and the audit.
+ * Writes the receta's single SISTEMA `asiento_recetario` and its `asiento_contralor` EGRESO rows
+ * (openspec/specs/libro-recetario-y-contralor/spec.md) inside the caller's tx; correlativo and hash are DB-assigned.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import type { AuthenticatedSession } from "@/shared/auth/session";
@@ -69,7 +57,7 @@ export async function registrarAsientoRecetaEnTx(
 
     return asiento;
   } catch (e) {
-    // Same mapping as confirmar-preparacion.ts#comoErrorDeDominio (not imported: that module imports this one).
+    // Avoids circular import with confirmar-preparacion.ts.
     const mapped = mapDbError(e);
     throw mapped instanceof InvariantViolationError ? new DomainError(mensajeParaInvariante(mapped.invariantCode), { cause: mapped }) : mapped;
   }

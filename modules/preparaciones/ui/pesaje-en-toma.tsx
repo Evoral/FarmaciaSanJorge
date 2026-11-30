@@ -1,33 +1,8 @@
 "use client";
 
 /**
- * The pesada en la ficha (openspec/specs/pesada-real/spec.md "Pesada en la ficha", migration 0090): on a Pendiente ítem of the
- * toma workspace (/preparaciones/recetas/[recetaId]) the lab fills in its ficha técnica WHILE weighing, línea by
- * línea, instead of at the end in a dialog:
- *   - the lot of every línea: a selector with the droga's eligible partidas in consumption order (abiertas first,
- *     then FEFO), the oldest preselected (`lotesPorDefecto`); with partidas of different purity each option shows it.
- *     When the chosen lot does not cover the línea, "Agregar otro lote" adds another: the chosen lots are drained in
- *     consumption order whatever the order they were picked in (the server's `repartirPesadaReal`). "A pesar" is the
- *     PHYSICAL weight over the chosen lots (purity-corrected, rounded to the balance; the active is the "Teórica"
- *     next to it); split over several lots, each lot's row shows its own share;
- *   - "Cantidad real pesada": what the balance showed (prefilled with the expected weight rounded to the balance,
- *     following the lots until typed; deviation and tolerance under it), or an enrase manual línea's quantity;
- *   - the INV-S18 motivo, only when asked;
- *   - the excipiente used (migration 0092, openspec/specs/excipiente-preparacion/spec.md): a buscador of the drogas of clase
- *     EXCIPIENTE (type to filter, never free text) and its quantity in the droga's unidad base; once one is chosen
- *     its quantity is required to confirm. Reserved oldest lot first with the drogas;
- *   - below it, with the same mechanics (migration 0110, openspec/specs/insumos-preparacion/spec.md): the "Material"
- *     (a buscador of the drogas of clase MATERIAL; for a CAPSULA ítem its quantity is pre-filled with the number of
- *     cápsulas, ignored until a material is chosen) and any number of insumos adicionales ("Agregar insumo", drogas
- *     of clase EXCIPIENTE or MATERIAL), each with its quantity in the droga's unidad base; the whole list is saved
- *     as it changes (`guardarInsumosBorradorAction`).
- * Each línea is saved as soon as it changes (a lot) or its field is left (`guardarBorradorPesadaAction`), so nothing
- * typed is lost. "Marcar como preparada" (`MarcarPreparadaDialog`, in the ítem's footer) only confirms: it lists what
- * was loaded, asks the DT co-firma when a pesada is outside the tolerance and re-authentication, and sends the same
- * fields as before to `reservarStockAction`, which re-validates everything under its locks.
- *
- * `PesajeProvider` holds the state shared by the table (card body) and the dialog (card footer); the plan and the
- * tolerance come from ./confirmar-form.tsx's pure helpers, so both flows compute the same.
+ * Pesada en la ficha (openspec/specs/pesada-real/spec.md, openspec/specs/excipiente-preparacion/spec.md,
+ * openspec/specs/insumos-preparacion/spec.md). Drafts auto-save; `reservarStockAction` re-validates everything under its locks.
  */
 import { createContext, useActionState, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { CircleAlert, FlaskConical, Info, Plus, Trash2, TriangleAlert, X } from "lucide-react";
@@ -63,7 +38,6 @@ type EstadoGuardado = "guardando" | "guardado" | "error";
 
 type DatosInsumos = NonNullable<DatosConfirmacion["insumos"]>;
 
-/** One row of the material / insumos adicionales (migration 0110); `clave` is the client's stable key. */
 interface FilaInsumo {
   clave: string;
   tipo: TipoInsumo;
@@ -81,51 +55,40 @@ interface PesajeContexto {
   planes: PlanDeLinea[];
   pesadas: (PesadaDeLinea | null)[];
   guardados: Record<string, { estado: EstadoGuardado; mensaje?: string }>;
-  /** Replaces a línea's lots (in order) and saves it. */
   setLotes: (lineaId: string, ids: string[]) => void;
   setReal: (lineaId: string, valor: string) => void;
   setManual: (lineaId: string, valor: string) => void;
   setEquivalenciaManual: (lineaId: string, valor: boolean) => void;
   setMotivo: (lineaId: string, valor: string) => void;
-  /** Saves the línea's draft (a field was left); `CLAVE_EXCIPIENTE` saves the excipiente's. */
   guardar: (lineaId: string) => void;
   excipiente: {
     opciones: NonNullable<DatosConfirmacion["excipiente"]>["opciones"];
     drogaId: string | null;
     cantidad: string;
-    /** The ítem's units (migration 0113); `null` when its forma is not counted by units: c.s.p. only. */
+    /** `null` when its forma is not counted by units: c.s.p. only. */
     unidades: NonNullable<DatosConfirmacion["excipiente"]>["unidades"];
-    /** `cantidad` is one unit's weight instead of the preparado's (c.s.p.). */
     porUnidad: boolean;
-    /** Chooses (or clears) the excipiente and saves it. */
     setDroga: (drogaId: string | null) => void;
     setCantidad: (valor: string) => void;
-    /** Switches between per unidad and c.s.p. and saves it. */
     setPorUnidad: (porUnidad: boolean) => void;
   } | null;
-  /** The material (always the first row) and the insumos adicionales (migration 0110). */
   insumos: {
     opciones: DatosInsumos["opciones"];
-    /** The ítem's number of cápsulas (CAPSULA forma), the Material's pre-fill; `null` otherwise. */
+    /** CAPSULA pre-fill; `null` otherwise. */
     capsulas: string | null;
     filas: FilaInsumo[];
-    /** Chooses (or clears) a row's droga and saves the list. */
     setDroga: (clave: string, drogaId: string | null) => void;
     setCantidad: (clave: string, valor: string) => void;
-    /** Adds an empty insumo adicional row (saved once its droga is chosen). */
     agregar: () => void;
-    /** Removes an insumo adicional row and saves the list. */
     quitar: (clave: string) => void;
   } | null;
 }
 
-/** The excipiente's key in the save versions/states (never a línea id: those are uuids). */
+/** Distinct from línea UUIDs in save versions/states. */
 const CLAVE_EXCIPIENTE = "excipiente";
-/** The insumos list's key in the save versions/states, and the Material row's own key. */
 const CLAVE_INSUMOS = "insumos";
 const CLAVE_MATERIAL = "material";
 
-/** The draft's rows still listed (the Material first, always present), the Material pre-filled with the cápsulas. */
 function filasInsumoIniciales(insumos: DatosInsumos | undefined): FilaInsumo[] {
   if (!insumos) return [];
   const listada = (drogaId: string | null, tipo: TipoInsumo) =>
@@ -143,7 +106,6 @@ function filasInsumoIniciales(insumos: DatosInsumos | undefined): FilaInsumo[] {
   ];
 }
 
-/** The drogas used by the other rows and the excipiente, as a stable key ("id,id"): a row's buscador never offers them. */
 function drogasUsadasPorOtras(filas: readonly FilaInsumo[], clave: string, excipienteId: string | null): string {
   return [excipienteId, ...filas.filter((f) => f.clave !== clave).map((f) => f.drogaId)]
     .filter((id): id is string => Boolean(id))
@@ -159,7 +121,6 @@ function usePesaje(): PesajeContexto {
   return contexto;
 }
 
-/** The draft's lots still eligible, else the default ones (`lotesPorDefecto`: the automatic plan's, else the oldest). */
 function lotesIniciales(linea: LineaPantalla, jornada: string): string[] {
   const guardadas = (linea.reserva?.partidaIds ?? []).filter((id) => linea.partidasElegibles.some((p) => p.id === id));
   return guardadas.length > 0 ? guardadas : lotesPorDefecto({ ...linea, reserva: null }, jornada);
@@ -300,10 +261,6 @@ export function PesajeProvider({ datos, children }: { datos: DatosConfirmacion; 
   );
 }
 
-/**
- * The insumos list's hidden save form (migration 0110): same mechanics as `BorradorExcipiente`, the whole list each
- * time -- the Material when it has a droga or a quantity (the cápsulas' count), the adicionales with a droga.
- */
 function BorradorInsumos({
   fichaTecnicaId,
   filas,
@@ -340,7 +297,6 @@ function BorradorInsumos({
   );
 }
 
-/** One insumo row as the forms send it: parallel fields, in order (`insumosDe` in ./actions.ts). */
 function CamposInsumo({ fila }: { fila: FilaInsumo }) {
   return (
     <>
@@ -351,7 +307,6 @@ function CamposInsumo({ fila }: { fila: FilaInsumo }) {
   );
 }
 
-/** The excipiente's hidden save form (migration 0092): same mechanics as `BorradorLinea`. */
 function BorradorExcipiente({
   fichaTecnicaId,
   drogaId,
@@ -391,7 +346,6 @@ function BorradorExcipiente({
   );
 }
 
-/** One línea's hidden save form: submitted whenever `version` changes (operator prompt on a cuenta de sector, like the excipiente). */
 function BorradorLinea({
   lineaId,
   partidaIds,
@@ -436,7 +390,6 @@ function BorradorLinea({
   );
 }
 
-/** The ficha's líneas with their lots and "Cantidad real pesada". `lineasFicha`: the saved ficha's display data (teórica, exceso, vencidas), matched by `orden`. */
 export function PesajeTabla({ lineasFicha }: { lineasFicha: readonly LineaDeFichaToma[] }) {
   const { datos } = usePesaje();
   const exceso = conExceso(lineasFicha);
@@ -508,7 +461,7 @@ function FilasLinea({
   const precision = precisionDeLinea(unidadPesada, datos.pesada.precisionBalanza);
   const planOk = plan !== null && plan !== "elegir" && plan.ok ? plan : null;
   const partes = planOk ? planOk.partes : [];
-  // "A pesar": the physical weight over the chosen lots, rounded to the balance (exact below one division, P13); the ficha's active only while no lot covers the línea.
+  // Physical weight over chosen lots (rounded to balance; exact below 1 division), or ficha's active until covered.
   const aPesar = planOk
     ? sugerenciaPesadaReal(
         esActividad || esEquivalenciaManual ? new Decimal(planOk.totalFisico) : convertirCantidad(new Decimal(planOk.totalFisico), linea.unidadStock, linea.unidad),
@@ -516,7 +469,6 @@ function FilasLinea({
       ).toFixed()
     : linea.cantidadAPesar;
   const aPesarSimbolo = planOk && (esActividad || esEquivalenciaManual) ? linea.unidadStock.simbolo : linea.unidadSimbolo;
-  // What to weigh from each lot: only when the línea is split over several, otherwise it is "A pesar" itself.
   const mostrarPartes = !esManual && partes.length > 1;
   const vencidas = (ficha?.partidas ?? []).filter((p) => p.vencida);
   const motivoId = `motivoApertura_${linea.id}`;
@@ -718,10 +670,6 @@ function FilasLinea({
   );
 }
 
-/**
- * The excipiente used: a buscador of the catalog's excipientes (filters as typed; only a listed one can be chosen)
- * and its quantity in the droga's unidad base, in the "Cantidad real pesada" column. Saved when chosen / left.
- */
 function FilaExcipiente({ columnas }: { columnas: number }) {
   const { excipiente } = usePesaje();
   if (!excipiente) return null;
@@ -741,14 +689,9 @@ function FilaExcipiente({ columnas }: { columnas: number }) {
   );
 }
 
-/**
- * The excipiente's buscador: only drogas of clase EXCIPIENTE (`listExcipientesParaToma`). Shared by the ficha and
- * "Marcar como preparada"; in the dialog its list floats over the dialog's edge instead of being clipped by it.
- */
 function BuscadorExcipiente({ flotante = false }: { flotante?: boolean }) {
   const { excipiente } = usePesaje();
   const opciones = excipiente?.opciones;
-  // The app's standard local search (accents, case, synonyms, a capped list), as every droga buscador.
   const buscar = useMemo(() => filtrarOpciones((opciones ?? []).map((o) => ({ value: o.id, label: o.nombre, sinonimos: o.sinonimos }))), [opciones]);
   if (!excipiente) return null;
   const elegido = excipiente.opciones.find((o) => o.id === excipiente.drogaId) ?? null;
@@ -770,10 +713,6 @@ function BuscadorExcipiente({ flotante = false }: { flotante?: boolean }) {
   );
 }
 
-/**
- * The excipiente to weigh (unidad base): the weight typed (the preparado's, or one unit's) minus the ficha's drogas, as the
- * reserva computes it (`cantidadExcipienteAPesar`); `null` until a quantity is valid.
- */
 function excipienteAPesar(excipiente: NonNullable<PesajeContexto["excipiente"]>, lineas: readonly LineaConPeso[]): ExcipienteAPesar | null {
   const cantidad = cantidadValida(excipiente.cantidad);
   const elegido = excipiente.opciones.find((o) => o.id === excipiente.drogaId);
@@ -786,11 +725,6 @@ function excipienteAPesar(excipiente: NonNullable<PesajeContexto["excipiente"]>,
   });
 }
 
-/**
- * The chosen excipiente's weight (unidad base), saved when left or on Enter; nothing until one is chosen. In a forma
- * counted by units it is typed per unidad (one cápsula) or as c.s.p. (the preparado, migration 0113); below, the drogas subtracted and the
- * excipiente to weigh.
- */
 function CantidadExcipiente() {
   const { excipiente, guardar, guardados, datos } = usePesaje();
   const id = useId();
@@ -804,9 +738,7 @@ function CantidadExcipiente() {
   const simbolo = elegido.unidadSimbolo;
   const sinStock = aPesar ? faltanteDeStock(elegido.disponible, aPesar.total) !== null : false;
 
-  // One column with shared left/right edges (field, toggle, summary), so it reads the same on a desktop cell, a tablet
-  // or a phone: 18rem (a definite width, so the table cell does not squeeze it), never wider than its container. The
-  // field comes first, its label beside it, so it lines up with the excipiente's buscador in the same row.
+  // 18rem definite width so the table cell does not squeeze it; never wider than its container.
   return (
     <div className="flex w-72 max-w-full flex-col gap-1.5 text-left md:ml-auto">
       <div className="flex items-center gap-2">
@@ -857,7 +789,6 @@ function CantidadExcipiente() {
       <div id={`${id}-ayuda`} className="text-xs text-zinc-500" aria-live="polite">
         {sinStock ? <TextoSinStock disponible={elegido.disponible} simbolo={simbolo} /> : null}
         {aPesar && aPesar.drogas !== null && aPesar.total.greaterThan(0) ? (
-          // The subtraction as two columns: concept on the left, value on the right edge of the field.
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
             <dt>Drogas</dt>
             <dd className="text-right font-mono tabular-nums">
@@ -900,11 +831,6 @@ function CantidadExcipiente() {
   );
 }
 
-/**
- * The Material row and the insumos adicionales (migration 0110), under the excipiente and like it: a buscador and the
- * quantity in the droga's unidad base, in the "Cantidad real pesada" column; then "Agregar insumo" and the list's
- * save state. Saved when a droga is chosen / a row removed / a quantity left.
- */
 function FilasInsumos({ columnas }: { columnas: number }) {
   const { insumos } = usePesaje();
   if (!insumos) return null;
@@ -932,7 +858,6 @@ function FilasInsumos({ columnas }: { columnas: number }) {
   );
 }
 
-/** "Agregar insumo" (only when the catalog has excipientes or materiales) and the insumos list's save state. */
 function AgregarInsumo() {
   const { insumos, guardados } = usePesaje();
   if (!insumos) return null;
@@ -952,16 +877,10 @@ function AgregarInsumo() {
   );
 }
 
-/**
- * A row's buscador: the Material and an adicional list only drogas of clase MATERIAL (one excipiente for now: it has
- * its own row), never one already used by another row or the excipiente. An adicional row can be removed (while not
- * reserved: once reserved the ficha is no longer editable).
- */
 function BuscadorInsumo({ fila, flotante = false }: { fila: FilaInsumo; flotante?: boolean }) {
   const { insumos, excipiente } = usePesaje();
   const todas = insumos?.opciones;
   const usadas = drogasUsadasPorOtras(insumos?.filas ?? [], fila.clave, excipiente?.drogaId ?? null);
-  // Only clase MATERIAL. Stable while nothing else changes.
   const opciones = useMemo(() => {
     const excluidas = new Set(usadas.split(","));
     return (todas ?? []).filter((o) => o.clase === "MATERIAL" && !excluidas.has(o.id));
@@ -1000,11 +919,6 @@ function BuscadorInsumo({ fila, flotante = false }: { fila: FilaInsumo; flotante
   );
 }
 
-/**
- * A row's quantity (the chosen droga's unidad base, its symbol from the droga), saved when left or on Enter; nothing
- * until a droga is chosen -- except the Material of a CAPSULA ítem, pre-filled with the cápsulas and ignored until a
- * material is chosen.
- */
 function CantidadInsumo({ fila }: { fila: FilaInsumo }) {
   const { insumos, guardar } = usePesaje();
   const id = useId();
@@ -1046,7 +960,6 @@ function CantidadInsumo({ fila }: { fila: FilaInsumo }) {
   );
 }
 
-/** What `requerido` (unidad base) exceeds the droga's available stock by; `null` when covered or not typed yet. */
 function faltanteDeStock(disponible: string, requerido: Decimal | null): Decimal | null {
   if (!requerido || !requerido.greaterThan(0)) return null;
   const falta = requerido.minus(new Decimal(disponible));
@@ -1061,11 +974,7 @@ function TextoSinStock({ disponible, simbolo }: { disponible: string; simbolo: s
   );
 }
 
-/**
- * "251138 · 5 kg disp." plus the purity (when the droga's lots declare one) and "abierta" / the date of a lot por vencer.
- * An elaborated lot leads with the name the farmacéutico gave it ("Clonazepam 1:100 · FSJ-DIL-0001 · 9 g disp."): the
- * name already tells its purity, which is left out.
- */
+/** Elaborated lots lead with `nombreElaborado` (which already states purity, so purity is omitted). */
 function etiquetaLote(p: LineaPantalla["partidasElegibles"][number], conPureza: boolean, datos: DatosConfirmacion): string {
   const partes = [...(p.nombreElaborado ? [p.nombreElaborado] : []), p.lote, `${formatStockEntero(p.cantidadDisponible, p.unidadSimbolo)} disp.`];
   if (conPureza && !p.nombreElaborado) {
@@ -1086,7 +995,6 @@ function CantidadDeLote({ cantidad, simbolo }: { cantidad: string; simbolo: stri
   return <CantidadFicha valor={cantidad} simbolo={simbolo} classNameSimbolo="font-normal text-zinc-500" />;
 }
 
-/** The línea's "Cantidad real pesada" field: the balance's reading (non-manual) or the enrase manual quantity. Saved when left. */
 function CantidadReal({ linea, pesada }: { linea: LineaPantalla; pesada: PesadaDeLinea | null }) {
   const { reales, manuales, equivalenciaManuales, setReal, setManual, guardar, guardados, datos } = usePesaje();
   const id = useId();
@@ -1136,21 +1044,15 @@ function CantidadReal({ linea, pesada }: { linea: LineaPantalla; pesada: PesadaD
   );
 }
 
-/**
- * "Marcar como preparada": confirms what the ficha holds -- one row per línea with its lot(s) and real weighing --,
- * adds the DT co-firma when a pesada is outside the tolerance, and reserves the stock (`reservarStockAction`, behind
- * re-authentication). Native `<dialog>` like ./continuar-preparacion-dialog.tsx; a click on the backdrop does not close it.
- */
+/** Confirmation dialog for the ficha's pesadas (`reservarStockAction`). No backdrop close so entered data is not lost. */
 export function MarcarPreparadaDialog({ itemNombre }: { itemNombre: string }) {
   const { datos, elegidas, reales, manuales, equivalenciaManuales, motivos, planes, pesadas, excipiente, insumos, setMotivo, guardar } = usePesaje();
   const excipienteElegido = excipiente?.opciones.find((o) => o.id === excipiente.drogaId) ?? null;
   const aPesarExcipiente = excipiente ? excipienteAPesar(excipiente, datos.lineas) : null;
   const avisoUiExcipiente = avisoExcipienteUi(datos.lineas);
   const faltaExcipiente = excipienteElegido !== null && cantidadValida(excipiente?.cantidad) === null;
-  // Material and insumos adicionales (migration 0110): a chosen one needs its quantity; a quantity alone is ignored.
   const filasInsumo = insumos?.filas ?? [];
   const insumoSinCantidad = (f: FilaInsumo) => f.drogaId !== null && cantidadValida(f.cantidad) === null;
-  // A chosen material / insumo / excipiente beyond its stock: warned in the ficha, refused here before the server does.
   const insumoSinStock = (f: FilaInsumo) => {
     const opcion = insumos?.opciones.find((o) => o.id === f.drogaId);
     return opcion !== undefined && faltanteDeStock(opcion.disponible, cantidadValida(f.cantidad)) !== null;
@@ -1162,7 +1064,6 @@ export function MarcarPreparadaDialog({ itemNombre }: { itemNombre: string }) {
   const faltaManual = datos.lineas.some((l) => (l.esEnraseManual || Boolean(equivalenciaManuales[l.id])) && !manuales[l.id]?.trim());
   const sinLote = datos.lineas.some((l, i) => planes[i] === "elegir" || (l.partidasElegibles.length === 0 && !l.esEnraseManual && !equivalenciaManuales[l.id]));
   const requiereCoFirma = pesadas.some((p) => p?.evaluacion?.fueraDeTolerancia);
-  // INV-S18: asked here as well (same draft as the ficha's field), red and blocking until typed.
   const lineasConMotivo = datos.lineas.filter((_, i) => {
     const plan = planes[i];
     return plan !== null && plan !== undefined && plan !== "elegir" && plan.ok && plan.requiereMotivo;
@@ -1172,14 +1073,11 @@ export function MarcarPreparadaDialog({ itemNombre }: { itemNombre: string }) {
   const sinStockInsumo = excipienteSinStock || filasInsumo.some(insumoSinStock);
   const bloqueada = lineasSinStock > 0 || faltaManual || sinLote || faltaExcipiente || filasInsumo.some(insumoSinCantidad) || faltaMotivo || sinStockInsumo;
   const loteDe = useMemo(() => new Map(datos.lineas.flatMap((l) => l.partidasElegibles.map((p) => [p.id, p.lote] as const))), [datos.lineas]);
-  // No excipiente added in the ficha when the dialog opened: one more chance to add it here (same buscador, same draft).
   const [agregarExcipiente, setAgregarExcipiente] = useState(false);
-  // The insumo rows with a droga when the dialog opened: listed read-only; the rest (and the ones added here) editable.
   const [insumosFijos, setInsumosFijos] = useState<ReadonlySet<string>>(() => new Set());
   const faltaMaterialFijo = filasInsumo.some((f) => f.tipo === "MATERIAL" && insumosFijos.has(f.clave) && insumoSinCantidad(f));
   const faltaInsumoFijo = filasInsumo.some((f) => f.tipo === "ADICIONAL" && insumosFijos.has(f.clave) && insumoSinCantidad(f));
-  // Each opening mounts a fresh form: the native <dialog> stays mounted when closed, and so would the last submit's
-  // error (useActionState) -- a refusal about a cápsula already changed must not greet the next opening.
+  // Bumped on open: native <dialog> stays mounted when closed, so previous useActionState errors would otherwise persist.
   const [apertura, setApertura] = useState(0);
 
   function abrir() {
@@ -1227,7 +1125,6 @@ export function MarcarPreparadaDialog({ itemNombre }: { itemNombre: string }) {
               <p>La jornada de hoy ya fue firmada por el Director Técnico: podés reservar el stock, pero la etiqueta recién se podrá imprimir en la próxima jornada.</p>
             </div>
           ) : null}
-          {/* An excipiente being added here shows its own "Ingresá la cantidad." next to the field. */}
           {lineasSinStock > 0 || faltaManual || sinLote || (faltaExcipiente && !agregarExcipiente) || faltaMaterialFijo || faltaInsumoFijo || sinStockInsumo ? (
             <div role="alert" className="alert alert-danger">
               <CircleAlert aria-hidden />
@@ -1405,7 +1302,6 @@ export function MarcarPreparadaDialog({ itemNombre }: { itemNombre: string }) {
   );
 }
 
-/** An insumo already added in the ficha when "Marcar como preparada" opened: listed read-only, like the excipiente. */
 function InsumoFijo({ fila }: { fila: FilaInsumo }) {
   const { insumos } = usePesaje();
   const elegido = insumos?.opciones.find((o) => o.id === fila.drogaId) ?? null;
@@ -1422,10 +1318,6 @@ function InsumoFijo({ fila }: { fila: FilaInsumo }) {
   );
 }
 
-/**
- * The second chance in "Marcar como preparada" (migration 0110, like E9): a Material not chosen in the ficha, or an
- * insumo adicional added here, with the same buscador and quantity -- the same draft as the ficha's rows.
- */
 function InsumoEnDialogo({ fila }: { fila: FilaInsumo }) {
   const { insumos } = usePesaje();
   if (!insumos) return null;

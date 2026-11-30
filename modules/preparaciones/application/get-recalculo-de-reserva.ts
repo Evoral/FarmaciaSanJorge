@@ -1,10 +1,5 @@
 /**
- * `getRecalculoDeReserva`: what the toma workspace's "Recalcular reserva" dialog (ui/continuar-preparacion-dialog.tsx)
- * shows for a preparación whose stock is reserved (openspec/specs/reserva-stock-preparacion/spec.md R1b): the same automatic
- * plan as the "Marcar como preparada" dialog (./datos-confirmacion.ts) with the preparación's OWN reservas available
- * to it, plus each línea's current entrada (enrase manual quantity, motivo, the partidas it draws from -- R25) to
- * prefill the form. Read-only, `preparaciones.iniciar` (same as every confirmation read); the change is written by
- * `recalcularReservaStock` (./recalcular-reserva-stock.ts).
+ * Read-only query for "Recalcular reserva" (openspec/specs/reserva-stock-preparacion/spec.md R1b); prefills with current reservas.
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";

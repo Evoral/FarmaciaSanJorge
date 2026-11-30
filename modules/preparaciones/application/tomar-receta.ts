@@ -1,14 +1,6 @@
 /**
- * `tomarReceta` (M11, /preparaciones design "B"): the lab takes a receta
- * from the Pendientes queue. Only records WHO took it and WHEN
- * (`receta.tomada_por_id` / `tomada_en`, migration 0057) -- no preparación
- * is created and the receta's estado does not change, so a
- * PENDIENTE_PREPARACION receta stays editable. Rules: domain/toma.ts.
- *
- * Lock BEFORE any decision read (M3): the receta row `FOR UPDATE`, then a
- * fresh read of its toma and of where each ítem stands -- of two users
- * taking the same receta at once, the second waits for the lock and is
- * refused with who took it. Audited as a MODIFICAR of the receta.
+ * Marks a receta as taken by the lab without creating a preparación (keeps PENDIENTE_PREPARACION editable).
+ * Locks the receta row `FOR UPDATE` before reading so concurrent takes serialize and the second is refused.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";

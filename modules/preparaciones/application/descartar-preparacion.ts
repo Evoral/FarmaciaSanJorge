@@ -1,21 +1,7 @@
 /**
- * `descartarPreparacion` (M11, FASE 8 point 8.1). FAR/DT (plan §7:
- * `preparaciones.descartar`). Only a INICIADA preparación can be discarded
- * (INV-P05 -- DB trigger, migration 0013, is the real backstop). Discarding
- * touches NO stock (task scope) -- it is the ONLY confirmation-adjacent
- * write that never opens `fsj.movimiento_stock`. A preparación that holds a
- * reserva de stock (migration 0071) is REFUSED here (this form is for
- * preparaciones without a reserva): its reserva is released only by "Liberar reserva" from the
- * receta's toma workspace (`liberarReservaStock`), which
- * runs `descartarPreparacionEnTx` and releases it in the same transaction
- * (openspec/specs/reserva-stock-preparacion/spec.md R14). The receta's
- * estado never changes here (INV-R08: no backwards transitions): a receta
- * that had no confirmation yet is still PENDIENTE_PREPARACION (starting a
- * preparación no longer moves it) and becomes editable again, since a
- * DESCARTADA preparación does not block editing (migration 0072); one
- * already EN_PREPARACION stays so ("descarte de una preparación INICIADA
- * con otras aún pendientes ⇒ la receta permanece EN_PREPARACION", plan §9
- * M09).
+ * Discards an INICIADA preparación without touching stock (INV-P05 DB trigger enforces INICIADA).
+ * Refuses preparaciones with stock reservas (those must be released via `liberarReservaStock`,
+ * openspec/specs/reserva-stock-preparacion/spec.md R14). Never rolls back the receta's estado (INV-R08).
  */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -44,7 +30,7 @@ export const descartarPreparacionCommand = defineCommand({
   input: descartarPreparacionInput,
   audit: { entidad: "preparacion", accion: TipoAccion.DESCARTAR },
   handler: async ({ tx, session, input }) => {
-    // Checked under the preparación's lock (descartarPreparacionEnTx re-locks it, same transaction).
+    // Checked under the preparación's lock (`descartarPreparacionEnTx` re-locks it in the same tx).
     if (!(await lockPreparacionParaAccion(tx, session.tenantId, input.preparacionId))) {
       throw new NotFoundError("Preparación no encontrada.");
     }
@@ -64,13 +50,6 @@ export const descartarPreparacionCommand = defineCommand({
   },
 });
 
-/**
- * The discard itself (lock, INICIADA check, release of its reserva de stock,
- * DESCARTADA), inside the caller's transaction: run by the command above
- * (only for a preparación without reserva) and by `liberarReservaStock`
- * (./liberar-reserva-stock.ts). The caller declares the permiso and the
- * audit. `reservasLiberadas` = reserva rows deleted.
- */
 export async function descartarPreparacionEnTx(
   tx: Prisma.TransactionClient,
   session: AuthenticatedSession,

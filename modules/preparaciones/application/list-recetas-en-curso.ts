@@ -1,14 +1,5 @@
 /**
- * `listRecetasEnCurso` (M11): the /preparaciones "En curso" tab -- recetas
- * the lab took (domain/toma.ts, migration 0057) that still have ítems to
- * confirm, oldest toma first (rule:
- * modules/preparaciones/infrastructure/preparacion-repository.ts#listRecetasEnCursoSql).
- * Each row opens the receta's toma workspace. Also the home dashboard's
- * "Recetas en curso" count.
- *
- * Same permiso as the other lists (`preparaciones.iniciar`). Filters are
- * applied in the query: receta number, the toma's date range (the
- * tenant's calendar days) and the /recetas filters (filtro-receta-input.ts).
+ * Lists taken recetas with unconfirmed ítems ("En curso"), oldest toma first.
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
@@ -35,7 +26,6 @@ export interface ListRecetasEnCursoOutput {
   total: number;
   page: number;
   pageSize: number;
-  /** For "Tomada" (a timestamp) as the farmacia's local time. */
   zonaHoraria: string;
 }
 

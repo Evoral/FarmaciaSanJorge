@@ -1,6 +1,5 @@
 "use client";
 
-/** "Descartar preparación" form (M11, FASE 8 point 8.1) -- motivo obligatorio, no toca stock. */
 import { SimpleForm } from "@/shared/ui/simple-form";
 import { descartarPreparacionAction } from "./actions";
 

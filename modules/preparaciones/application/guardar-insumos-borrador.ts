@@ -1,11 +1,6 @@
 /**
- * `guardarInsumosBorrador` (migration 0110, openspec/specs/insumos-preparacion/spec.md): the toma workspace saves the
- * material and the insumos adicionales of a ficha técnica as they are chosen/typed -- the whole list each time
- * (`fsj.insumo_borrador`, replaced), like the excipiente's draft (./guardar-excipiente-borrador.ts). A draft: nothing
- * is reserved; the reserva re-validates it (`reservarInsumosEnTx`). The Material may hold a quantity without a droga
- * (the cápsulas' count pre-filled, no cápsula chosen yet). Refused once the ítem has a live preparación, or when a
- * droga repeats across the excipiente's draft + material + adicionales. Permiso `preparaciones.confirmar`, no
- * re-authentication -- like the excipiente.
+ * Replaces draft material/insumos on a ficha before reservation (openspec/specs/insumos-preparacion/spec.md);
+ * Material may hold a pre-filled quantity without a droga.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -15,7 +10,6 @@ import { TIPOS_INSUMO } from "../domain/insumo";
 import { validarInsumosEnTx } from "./insumos-preparacion";
 import { getExcipienteBorrador, getFichaParaIniciar, getPreparacionActivaDeFicha, reemplazarInsumosBorrador } from "../infrastructure/preparacion-repository";
 
-/** Generous cap: a ficha holds a handful of insumos. */
 export const INSUMOS_MAX = 30;
 
 const guardarInsumosBorradorInput = z.object({
@@ -24,7 +18,6 @@ const guardarInsumosBorradorInput = z.object({
     .array(
       z.object({
         tipo: z.enum(TIPOS_INSUMO),
-        /** `null` = none chosen yet. */
         drogaId: uuid.nullable(),
         cantidad: decimalString.optional(),
       }),
@@ -42,7 +35,7 @@ export const guardarInsumosBorradorCommand = defineCommand({
     if (await getPreparacionActivaDeFicha(tx, session.tenantId, input.fichaTecnicaId)) {
       throw new DomainError("El ítem ya tiene el stock reservado: recargá la página.");
     }
-    // An adicional row without droga carries nothing: only the Material keeps a quantity alone (the cápsulas' count).
+    // Only Material keeps a quantity without a droga (pre-filled capsule count).
     const filas = input.insumos.filter((i) => i.drogaId || (i.tipo === "MATERIAL" && i.cantidad));
     const excipiente = await getExcipienteBorrador(tx, session.tenantId, input.fichaTecnicaId);
     await validarInsumosEnTx(tx, session.tenantId, filas, excipiente?.drogaId ?? null);

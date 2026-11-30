@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * "Ver" on a /preparaciones "Descartadas" row: a read-only summary of the discarded preparación (what the detail page
- * shows for it, with the row's data), in a native `<dialog>` like ./ver-receta-pendiente-dialog.tsx. Plain data only:
- * the page has already read everything (no client fetch).
- */
 import { useId, useRef } from "react";
 import { CircleOff } from "lucide-react";
 
@@ -12,7 +7,6 @@ export interface PreparacionDescartadaVista {
   recetaNumeroInterno: string;
   paciente: string;
   item: string;
-  /** Already formatted in the farmacia's time zone. */
   iniciada: string;
 }
 

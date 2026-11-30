@@ -1,17 +1,5 @@
 /**
- * `getConfirmacionDeFicha`: what the toma workspace's pesada en la ficha
- * (ui/pesaje-en-toma.tsx: lots, real weighing, then "Marcar como preparada")
- * needs for an ítem's ficha técnica BEFORE any preparación exists -- the same data
- * `/preparaciones/[id]` shows for an INICIADA one (shared builder,
- * ./datos-confirmacion.ts). Read-only, `preparaciones.iniciar` (same as
- * `preparaciones.pantalla`): opening the dialog persists nothing; the
- * preparación is created together with its reserva de stock by
- * `reservarStockPreparacion` (./reservar-stock-preparacion.ts) with the same
- * automatic plan. Stock reserved by other preparaciones is not available.
- * Each línea carries its pesada en borrador (migration 0090,
- * ./guardar-borrador-pesada.ts) as `reserva`, which prefills the fields; plus
- * the excipientes to choose from and the excipiente's draft (migration 0092), and the material / insumos
- * adicionales to choose from, their draft and the cápsulas' pre-fill (migration 0110).
+ * Read-only query for the toma workspace's pesaje dialog before any preparación exists (persists nothing).
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
@@ -57,7 +45,6 @@ export const getConfirmacionDeFichaQuery = defineQuery({
   },
 });
 
-/** The ítem's units for an excipiente typed per unidad, as plain values (they cross into a Client Component). */
 function unidadesExcipiente(forma: Parameters<typeof unidadesDelItem>[0] | null): NonNullable<DatosConfirmacion["excipiente"]>["unidades"] {
   const unidades = forma ? unidadesDelItem(forma) : null;
   return unidades ? { cantidad: unidades.cantidad.toString(), dosis: unidades.dosis.toString(), singular: unidades.singular, plural: unidades.plural } : null;

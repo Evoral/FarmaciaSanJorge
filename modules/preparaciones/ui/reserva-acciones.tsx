@@ -1,25 +1,6 @@
 "use client";
 
-/**
- * The toma workspace's actions on reserved stock: per ítem, and the receta's "Imprimir etiquetas" (migration 0071,
- * openspec/specs/reserva-stock-preparacion/spec.md). Liberar and imprimir are behind re-authentication (`ReauthAwareForm`); the
- * pérdida asks only for the Director Técnico's password (`SimpleForm` + co-firma, like the stock ajuste):
- *   - `LiberarReservaForm`: "Liberar reserva" -- deletes the reserva and discards the preparación; the ítem is
- *     Pendiente again.
- *   - `EtiquetasDeReceta`: the receta's ONE "Imprimir etiquetas", below its ítems -- enabled only once every ítem not
- *     yet confirmed holds a reserva; confirms them all in one transaction (stock, ONE libro recetario asiento for the
- *     receta, contralor, etiquetas: modules/preparaciones/application/confirmar-reservas-receta.ts) from ONE dialog
- *     (./imprimir-etiqueta-dialog.tsx: per ítem its size, vencimiento and position; ONE "Imprimir" confirms and opens
- *     every etiqueta in one PDF). Once nothing is left to confirm it is the same dialog without the confirmation
- *     (reprint, one "Imprimir" per ítem). While confirming, a boxed "Incluir excipientes en la etiqueta" switch sits on
- *     its left (migration 0117: starts as the administrator chose; the etiquetas are generated with it, so a reprint
- *     no longer offers it). The page renders it at a FIXED place whatever the ítems' state, and the
- *     dialog sits at a fixed place inside it, so it survives the refresh that follows the confirmation.
- *   - `PerdidaReservaDialog`: "Registrar pérdida" -- a loss (rotura, derrame) of a reserved partida during the work: an
- *     AJUSTE linked to the preparación, with the Director Técnico's co-firma in the same form (an ajuste always needs it),
- *     after which the reserva is re-planned (modules/preparaciones/application/registrar-perdida-reserva.ts). Native
- *     `<dialog>` like ./continuar-preparacion-dialog.tsx (no backdrop close: it would lose what was entered).
- */
+/** Stock reservation and label actions in the toma workspace (openspec/specs/reserva-stock-preparacion/spec.md). */
 import { useId, useRef, useState } from "react";
 import { CircleAlert, TriangleAlert, X } from "lucide-react";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";
@@ -35,11 +16,7 @@ import { confirmarReservasRecetaAction, liberarReservaStockAction, recalcularRes
 import type { PreparacionActionState } from "./action-state";
 import { SeleccionarEtiquetasDialog, type EtiquetaDeItemParaImprimir } from "./imprimir-etiqueta-dialog";
 
-/**
- * The ítem goes back to Pendiente and this form unmounts: the message goes to a toast. Fired here, when the action
- * resolves, and NOT from the form's onSuccess: the action's revalidatePath re-renders the page in the same response, so
- * the form unmounts before its success effect ever runs.
- */
+/** Toast fired here on resolve rather than in onSuccess because revalidatePath unmounts the form before the effect runs. */
 async function liberarReservaConToast(prevState: PreparacionActionState, formData: FormData): Promise<PreparacionActionState> {
   const state = await liberarReservaStockAction(prevState, formData);
   if (state.status === "success" && state.message) toast(state.message);
@@ -62,7 +39,6 @@ export function LiberarReservaForm({ preparacionId }: { preparacionId: string })
   );
 }
 
-/** One-click "Recalcular reserva" (no enrase quantity to type): re-plans the ítem's reserva automatically (R1b/R5). */
 export function RecalcularReservaForm({ preparacionId }: { preparacionId: string }) {
   return (
     <ReauthAwareForm action={recalcularReservaStockAction} accion="preparaciones.confirmar" submitLabel="Recalcular reserva" pendingLabel="Recalculando…" submitVariant="secondary" submitSize="sm" layout="inline">
@@ -73,28 +49,17 @@ export function RecalcularReservaForm({ preparacionId }: { preparacionId: string
 
 export interface EtiquetasDeRecetaProps {
   recetaId: string;
-  /** Ítems not confirmed yet: what "Imprimir etiquetas" confirms. 0 = all confirmed, the button reprints. */
   porConfirmar: number;
-  /** Every ítem not confirmed yet holds a reserva (domain/toma.ts#itemsSinReserva): the confirmation may run. */
   todasReservadas: boolean;
-  /** Ítems ("Ítem N") whose reserva no longer fits (R5): recalculate them before printing. */
   sinAlcance: readonly number[];
-  /** `preparaciones.confirmar` + `etiquetas.generar`. */
   puedeConfirmar: boolean;
-  /** `etiquetas.imprimir`: without it the confirmation still runs, but no print dialog is offered. */
   puedeImprimir: boolean;
-  /** The active sizes that fit the sheet. */
   tamanos: readonly EtiquetaTamano[];
   hoja: HojaEtiqueta;
-  /** The confirmed ítems that have their etiqueta, in ítem order: the dialog's rows. */
   etiquetas: readonly EtiquetaDeItemParaImprimir[];
-  /** The ítems "Imprimir etiquetas" confirms (reserved), in ítem order: one tipo de vencimiento selector each (openspec/specs/vencimiento-preparado/spec.md R10). */
   aConfirmar: readonly { preparacionId: string; numero: number; nombre: string; colorFondo?: string | null }[];
-  /** `meses_vencimiento_preparado`, shown in the `ESTANDAR` option. */
   mesesVencimiento: number;
-  /** Open the confirmation dialog on load when it is enabled (the Confirmadas tab's "Imprimir", `?imprimir=1`). */
   abrirAlMontar?: boolean;
-  /** Where the "Incluir excipientes en la etiqueta" switch starts (`etiqueta_hoja.incluir_excipientes`, migration 0117). */
   incluirExcipientesPredeterminado: boolean;
 }
 
@@ -166,20 +131,15 @@ export interface PartidaReservada {
   partidaId: string;
   drogaNombre: string;
   lote: string;
-  /** Reserved now (physical), in `unidadSimbolo`. */
   cantidad: string;
   unidadSimbolo: string;
 }
 
 export interface PerdidaReservaDialogProps {
   preparacionId: string;
-  /** The ítem's reserved partidas (only those the split draws from). */
   partidas: readonly PartidaReservada[];
-  /** DTs vigentes for the co-firma. */
   dts: readonly CoFirmaDtOpcion[];
-  /** The operator is themselves a DT vigente (they still type their own password). */
   operadorEsDt: boolean;
-  /** The ítem, shown under the dialog's title. */
   itemNombre: string;
 }
 

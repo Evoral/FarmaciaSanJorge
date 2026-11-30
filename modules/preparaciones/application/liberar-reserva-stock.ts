@@ -1,17 +1,6 @@
 /**
- * `liberarReservaStock`: the toma workspace's "Liberar reserva" on an ítem
- * whose stock is reserved (migration 0071,
- * openspec/specs/reserva-stock-preparacion/spec.md). Deletes the preparación's
- * reservas and discards it (DESCARTADA, the same write as
- * `descartarPreparacion`: no stock movement, receta estado untouched),
- * in ONE transaction, so the ítem is Pendiente again and can be reserved
- * from scratch. A receta with no confirmed ítem is still
- * PENDIENTE_PREPARACION, so it is editable again (migration 0072). Only an INICIADA preparación that holds a reserva: one
- * without (from before 0071 or the ficha técnica screen's former "Preparar") is
- * discarded from its own screen, with a motivo.
- *
- * `preparaciones.descartar`, no re-authentication (user decision, 2026-10-21). Audited as DESCARTAR, with a fixed motivo and the
- * released reserva.
+ * Releases a preparación's stock reservas and discards it in one transaction
+ * (openspec/specs/reserva-stock-preparacion/spec.md R14), leaving the receta estado unchanged.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -20,7 +9,6 @@ import { uuid } from "@/shared/validation";
 import { descartarPreparacionEnTx } from "./descartar-preparacion";
 import { listReservasDePreparacion, lockPreparacionParaAccion } from "../infrastructure/preparacion-repository";
 
-/** `preparacion.motivo_descarte` of a released reserva. */
 export const MOTIVO_LIBERAR_RESERVA = "Reserva de stock liberada.";
 
 const liberarReservaStockInput = z.object({ preparacionId: uuid });
@@ -31,7 +19,7 @@ export const liberarReservaStockCommand = defineCommand({
   input: liberarReservaStockInput,
   audit: { entidad: "preparacion", accion: TipoAccion.DESCARTAR },
   handler: async ({ tx, session, input }) => {
-    // Read the reserva under the preparación's lock (descartarPreparacionEnTx re-locks it, same transaction).
+    // Read reservas under the preparación's lock (`descartarPreparacionEnTx` re-locks in the same tx).
     if (!(await lockPreparacionParaAccion(tx, session.tenantId, input.preparacionId))) {
       throw new NotFoundError("Preparación no encontrada.");
     }

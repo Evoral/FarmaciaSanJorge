@@ -1,13 +1,6 @@
 "use client";
 
-/**
- * "Cancelar toma" in the toma workspace (`preparaciones.cancelarToma`, domain/toma.ts): two steps -- the first button
- * only asks for confirmation; "Sí, cancelar toma" reverts the toma and goes back to /preparaciones, where the receta is
- * in Pendientes again. An error (e.g. an ítem's confirmation already started) shows inline.
- *
- * The confirmation floats under the button (it lives in the page header's actions row): rendered in the flow it
- * re-laid out the whole row and pushed "Volver a pendientes" around. Escape or "No" close it.
- */
+/** Floating confirmation avoids re-laying out the header actions row and shifting "Volver a pendientes". */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { SimpleForm } from "@/shared/ui/simple-form";

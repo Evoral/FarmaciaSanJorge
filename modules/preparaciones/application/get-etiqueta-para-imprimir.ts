@@ -1,14 +1,7 @@
 /**
- * `getEtiquetaParaImprimir` (M11, FASE 8 point 8.5). Read-only,
- * `etiquetas.imprimir` (plan §7: FAR/DT). This is the ONLY entry point the
- * etiqueta PDF route handler uses to read data -- same discipline as
- * `modules/elaboracion/application/get-ficha-para-imprimir.ts`.
- *
- * Refuses (DomainError, with the reason) a preparado no longer valid: its
- * receta ANULADA or its asiento dejado sin efecto
- * (openspec/specs/reserva-stock-preparacion/spec.md R22). Returns the persisted
- * `etiqueta.contenido` snapshot: the PDF prints THAT, not live data
- * (openspec/specs/vencimiento-preparado/spec.md R7).
+ * Read-only query for printing an etiqueta: refuses if the receta is ANULADA or asiento sin efecto
+ * (openspec/specs/reserva-stock-preparacion/spec.md R22), and returns the persisted `etiqueta.contenido` snapshot
+ * so reprints never rebuild from live data (openspec/specs/vencimiento-preparado/spec.md R7).
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";

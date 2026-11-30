@@ -1,25 +1,11 @@
 /**
- * The /preparaciones list: its tabs (Pendientes, then one per preparación
- * estado), its filters as they travel in the URL, and a confirmed
- * preparación's etiqueta state. Pure, no I/O.
- *
- * "Pendientes" (the default tab) is the lab's queue: recetas nobody took
- * yet that still need a preparación, oldest first. "En curso" lists the
- * recetas the lab took (domain/toma.ts) that still have ítems to confirm --
- * its URL key stays `estado=INICIADA` so existing links keep working.
- * Confirmadas and Descartadas list preparaciones by estado.
- *
- * Filters: the same ones as /recetas (Nº, paciente, médico, pago, ingreso and
- * prescripción ranges, same URL keys except prescripción) plus the tab's own
- * date range (`desde`/`hasta`: the receta's ingreso on Pendientes -- so that tab
- * has no separate ingreso range --, the toma on En curso, the preparación's
- * start on the others) and "sin etiqueta impresa" on the Confirmadas tab.
+ * Pure filter/tab/etiqueta state helpers for `/preparaciones`
+ * ("En curso" keeps `estado=INICIADA` in URLs for backwards compatibility).
  */
 import type { EstadoPreparacion } from "@/generated/prisma/enums";
 import { parseFiltroPagoReceta, type FiltroPagoReceta } from "@/modules/recetas/domain/pago";
 import { filtroFechaIso } from "@/shared/validation";
 
-/** A /preparaciones tab: the pending queue, the taken recetas (`INICIADA`, "En curso"), or the preparaciones in one estado. */
 export type PestanaPreparaciones = "PENDIENTE" | EstadoPreparacion;
 
 export const PESTANA_PREPARACIONES_POR_DEFECTO: PestanaPreparaciones = "PENDIENTE";
@@ -33,23 +19,17 @@ export const PESTANAS_PREPARACIONES: ReadonlyArray<{ estado: PestanaPreparacione
 
 export interface FiltrosPreparaciones {
   estado: PestanaPreparaciones;
-  /** Nº interno de la receta, digits only. */
   numero?: string;
-  /** `YYYY-MM-DD` (tenant's calendar day): the receta's ingreso on Pendientes, the toma on En curso, the start date on the other tabs. */
+  /** `YYYY-MM-DD`: receta ingreso on Pendientes, toma on En curso, start date on other tabs. */
   desde?: string;
   hasta?: string;
-  /** Paciente name, DNI or CUIL (same search as /recetas). */
   paciente?: string;
-  /** Médico name or matrícula (same search as /recetas). */
   medico?: string;
   pago?: FiltroPagoReceta;
-  /** `YYYY-MM-DD` on the receta's ingreso; every tab but Pendientes (there `desde`/`hasta` already are the ingreso). */
   ingresoDesde?: string;
   ingresoHasta?: string;
-  /** `YYYY-MM-DD` on the receta's fecha de prescripción. */
   prescripcionDesde?: string;
   prescripcionHasta?: string;
-  /** Confirmadas tab only. */
   sinEtiquetaImpresa: boolean;
   page: number;
 }
@@ -61,17 +41,15 @@ function uno(valor: string | string[] | undefined): string | undefined {
   return v && v.trim().length > 0 ? v.trim() : undefined;
 }
 
-/** A real calendar date or nothing (spec fechas-entrada FE2). */
+/** Rejects invalid calendar dates (spec fechas-entrada FE2). */
 function fecha(valor: string | string[] | undefined): string | undefined {
   return filtroFechaIso(uno(valor));
 }
 
-/** Free-text search, capped like /recetas' (100 characters). */
 function texto(valor: string | string[] | undefined): string | undefined {
   return uno(valor)?.slice(0, 100);
 }
 
-/** Anything unknown or malformed is dropped (default tab: Pendientes). */
 export function parsearFiltrosPreparaciones(params: SearchParams): FiltrosPreparaciones {
   const estadoCrudo = uno(params.estado);
   const estado = PESTANAS_PREPARACIONES.find((p) => p.estado === estadoCrudo)?.estado ?? PESTANA_PREPARACIONES_POR_DEFECTO;
@@ -95,11 +73,6 @@ export function parsearFiltrosPreparaciones(params: SearchParams): FiltrosPrepar
   };
 }
 
-/**
- * The list URL for `filtros` with `cambios` applied. Changing tab keeps the
- * common filters but starts again on page 1 and drops the Confirmadas-only
- * switch (and the ingreso range when landing on Pendientes, which has none).
- */
 export function hrefPreparaciones(filtros: FiltrosPreparaciones, cambios: Partial<FiltrosPreparaciones> = {}): string {
   const cambiaPestana = cambios.estado !== undefined && cambios.estado !== filtros.estado;
   const f: FiltrosPreparaciones = {
@@ -135,7 +108,6 @@ export const ESTADO_ETIQUETA_LABELS: Readonly<Record<EstadoEtiqueta, string>> = 
   IMPRESA: "Impresa",
 };
 
-/** No etiqueta yet -> Pendiente; generated but never printed -> Generada; printed at least once -> Impresa. */
 export function estadoEtiqueta(etiqueta: { impresa: boolean } | null): EstadoEtiqueta {
   if (!etiqueta) return "PENDIENTE";
   return etiqueta.impresa ? "IMPRESA" : "GENERADA";

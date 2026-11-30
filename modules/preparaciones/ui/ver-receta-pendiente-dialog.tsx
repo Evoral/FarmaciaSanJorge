@@ -1,19 +1,11 @@
 "use client";
 
-/**
- * "Ver" on a /preparaciones "Pendientes" row: a read-only preview of what has to be prepared for the receta -- each of
- * its pending ítems (forma, cantidades, posología and componentes), worded like the receta detail page's ítem cards.
- * Native `<dialog>` opened with `showModal()`: focus is trapped and returned to "Ver" by the browser, Escape closes it
- * natively, and a click on the backdrop (the dialog element itself, outside the padded content) closes it too. Plain
- * data only: the page has already read everything (no client fetch).
- */
 import { useId, useRef } from "react";
 import { ItemDatos } from "./item-datos";
 import type { ItemDatosVista } from "./item-datos";
 
 export interface ItemPendienteVista extends ItemDatosVista {
   itemRecetaId: string;
-  /** Descripción or forma farmacéutica, plus "(ítem N de M)". */
   nombre: string;
 }
 
@@ -45,8 +37,7 @@ export function VerRecetaPendienteDialog({ receta }: { receta: RecetaPendienteVi
       <dialog
         ref={dialogRef}
         aria-labelledby={tituloId}
-        // The content wrapper fills the dialog, so a target that is the dialog itself is the backdrop. Close only when the press AND the click both
-        // landed there: a drag that starts inside (e.g. selecting text) and is released over the backdrop still fires a click on the dialog.
+        // Close on the backdrop only when the press AND the click both landed there (a text-selection drag released over it must not close).
         onPointerDown={(event) => {
           presionoFondoRef.current = event.target === event.currentTarget;
         }}

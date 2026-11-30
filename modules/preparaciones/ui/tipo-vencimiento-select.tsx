@@ -1,14 +1,10 @@
-/**
- * The tipo de vencimiento of one ítem, chosen where it is confirmed (openspec/specs/vencimiento-preparado/spec.md R10): starts on
- * `ESTANDAR`. Uncontrolled, so `ReauthAwareForm` keeps the choice when the server refuses the confirmation.
- */
+/** Uncontrolled so `ReauthAwareForm` keeps the choice if the server refuses confirmation (openspec/specs/vencimiento-preparado/spec.md R10). */
 import { etiquetaTipoVencimiento, TIPOS_VENCIMIENTO_PREPARADO, TIPO_VENCIMIENTO_DEFAULT } from "@/modules/preparaciones/domain/vencimiento";
 
 export interface TipoVencimientoSelectProps {
   id: string;
   name: string;
   label: string;
-  /** `meses_vencimiento_preparado`, shown in the `ESTANDAR` option. */
   mesesEstandar: number;
 }
 

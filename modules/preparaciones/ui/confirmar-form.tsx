@@ -1,33 +1,8 @@
 "use client";
 
 /**
- * The reserva / confirmation form (M11, FASE 8 points 8.2/8.3; openspec/specs/reserva-stock-preparacion/spec.md R1, DT decision
- * 2026-10-15). For every línea it shows, read-only, the AUTOMATIC plan -- which partida (lote, vencimiento, pureza)
- * and how much to take from each, abiertas first then FEFO -- so the lab knows which bottle to grab. The user only
- * types what still needs a human:
- *   - the lot(s) to weigh from, for every línea (openspec/specs/pesada-real/spec.md): pre-checked with the automatic plan's
- *     (the oldest first; a recalculation pre-checks the current reserva's); the plan runs over the checked ones, in
- *     the same order. A línea whose partidas differ in purity (R25) warns that the weight depends on the lot;
- *   - the pesada real of a non-manual línea (openspec/specs/pesada-real/spec.md): prefilled with the expected weight of the
- *     checked lots rounded to the balance (`precision_balanza`); outside `tolerancia_pesada_porcentaje` the form asks
- *     the DT co-firma (`CoFirmaDt`);
- *   - the real quantity of an enrase manual línea (its plan follows it live: `repartirLinea`, the same function the
- *     server runs, over the línea's candidate partidas);
- *   - the motivo de apertura adicional, ONLY when INV-S18 asks for it over the plan (by construction the automatic
- *     order never does; the field stays wired for the rule).
- * The server recomputes everything under its locks: what is shown here is display-only, never sent.
- *
- * The toma workspace's pesada en la ficha (./pesaje-en-toma.tsx) reuses `planDeLinea`, `pesadaDeLinea` and
- * `lotesPorDefecto`, so the inline fields and this form compute the same plan and tolerance.
- *
- * Three destinations, same fields: a ficha técnica from the toma workspace's "Marcar como preparada" dialog
- * (`reservarStockAction`: creates the preparación and RESERVES the stock; stock and libro recetario are fixed later,
- * at "Imprimir etiquetas"), a reserved preparación from its "Recalcular reserva" dialog (`recalcularReservaStockAction`:
- * re-plans it; the form starts from the current enrase quantity/motivo, `linea.reserva`), or an INICIADA preparación
- * without reserva on `/preparaciones/[id]` (`confirmarPreparacionAction`). A línea without enough stock shows its
- * faltante (línea unit) and disables the submit; so does a closed jornada (`cierre_diario`) for the confirmation -- a
- * reserva only warns that its etiqueta can not be printed today. Behind re-authentication (`ReauthAwareForm`), which
- * keeps every typed value when the server refuses.
+ * Reserva / confirmation form (openspec/specs/reserva-stock-preparacion/spec.md, openspec/specs/pesada-real/spec.md).
+ * Display-only plan: the server recomputes everything under its locks.
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { CircleAlert, Info, TriangleAlert } from "lucide-react";
@@ -53,33 +28,21 @@ import { convertirCantidad, mismaMagnitud } from "@/shared/decimal/convertir-uni
 
 export interface ConfirmarPreparacionFormProps {
   datos: DatosConfirmacion;
-  /**
-   * An INICIADA preparación to confirm (it can still be discarded below the form), the ficha técnica a new preparación
-   * is created from on submit (its stock reserved), or a preparación whose reserva is recalculated.
-   */
   destino: { preparacionId: string } | { fichaTecnicaId: string } | { reservaDePreparacionId: string };
-  /** After a successful submit (the page is refreshed anyway); receives the success message. */
   onSuccess?: (message: string | undefined) => void;
-  /** E.g. the dialog's "Cancelar" (`type="button"`), next to the submit. */
   extraActions?: ReactNode;
-  /**
-   * For `datos` read by a dialog (not by the page, which `router.refresh()` updates): read them again, keeping what
-   * was typed, e.g. after a dilución is elaborated for a dose below the balance.
-   */
+  /** Reloads dialog-owned `datos` while preserving typed form values (e.g. after elaborating a dilución). */
   onRecargarDatos?: () => void;
 }
 
-/**
- * A línea's plan as the form shows it: what to take from each partida, or the faltante; `"elegir"` = its partidas
- * differ in purity and no lot is checked yet (R25); `null` = nothing to show yet (an enrase quantity not typed).
- */
+/** `"elegir"` = partidas differ in purity and none is checked yet (R25); `null` = enrase quantity not typed. */
 export type PlanDeLinea =
   | { ok: true; partes: { partidaId: string; cantidad: string }[]; /** Physical, droga's unidad base. */ totalFisico: string; requiereMotivo: boolean }
   | { ok: false; faltante: string }
   | "elegir"
   | null;
 
-/** Parsed like the server does (`decimalString` -> `interpretarNumero`: comma decimals); `null` unless a finite quantity > 0. */
+/** Matches server parsing (`interpretarNumero`: comma decimals); `null` unless finite > 0. */
 export function cantidadValida(texto: string | undefined): Decimal | null {
   const numero = numeroONull(texto);
   if (numero === null) return null;
@@ -87,12 +50,7 @@ export function cantidadValida(texto: string | undefined): Decimal | null {
   return valor.isFinite() && valor.greaterThan(0) ? valor : null;
 }
 
-/**
- * The plan of a línea over the checked lots (openspec/specs/pesada-real/spec.md), in consumption order: a non-manual one covers
- * its cantidadAPesar in ACTIVE terms (purity per partida); an enrase manual one the typed quantity (línea unit,
- * converted into the droga's unidad base, no purity correction) -- exactly what the server will do. `"elegir"` = no
- * lot checked while the droga has some.
- */
+/** Computes display plan matching server rules (active terms vs manual enrase, openspec/specs/pesada-real/spec.md). */
 export function planDeLinea(
   linea: LineaPantalla,
   cantidadManual: string | undefined,
@@ -139,7 +97,6 @@ export function planDeLinea(
   };
 }
 
-/** The lots pre-checked for a línea: the current reserva's, else the automatic plan's, else the first compatible one to consume (oldest). */
 export function lotesPorDefecto(linea: LineaPantalla, jornada: string): string[] {
   if (linea.reserva?.partidaIds.length) return linea.reserva.partidaIds;
   if (linea.propuesta?.length) return linea.propuesta.map((p) => p.partidaId);
@@ -156,7 +113,6 @@ export function factorAMg(unidad: UnidadDeLinea): Decimal {
   return unidad.tipoMagnitud === "MASA" ? new Decimal(unidad.factorABase).times(1000) : new Decimal(1);
 }
 
-/** The typed pesada real (mg for a mass) back in the línea unit, as the server expects it. */
 export function cantidadRealParaServidor(valor: string | undefined, unidad: UnidadDeLinea): string {
   if (!valor || valor.trim().length === 0) return "";
   const d = cantidadValida(valor);
@@ -164,7 +120,6 @@ export function cantidadRealParaServidor(valor: string | undefined, unidad: Unid
   return unidad.tipoMagnitud === "MASA" ? d.dividedBy(factorAMg(unidad)).toString() : valor.trim();
 }
 
-/** A saved pesada real (línea unit) as typed in the field (mg for a mass). */
 export function cantidadRealDesdeServidor(valor: Decimal | string | null | undefined, unidad: UnidadDeLinea): string {
   if (valor === null || valor === undefined) return "";
   const d = typeof valor === "string" ? cantidadValida(valor) : valor;
@@ -172,19 +127,12 @@ export function cantidadRealDesdeServidor(valor: Decimal | string | null | undef
   return numeroParaInput(d.times(factorAMg(unidad)).toString());
 }
 
-/**
- * A non-manual línea's pesada real: the expected weight (mg for a mass), its prefill (balance-rounded, or exact below
- * one division -- P13) and, once typed, the tolerance check.
- */
 export interface PesadaDeLinea {
   esperada: Decimal;
   sugerida: string;
-  /** P13: the expected weight over the chosen lots is below one balance division -- offer a diluted lot or creating one. */
+  /** Expected weight is below one balance division (openspec/changes/lotes-elaborados). */
   bajoLaBalanza: boolean;
-  /**
-   * Migration 0120: the droga asks to always suggest a diluted lot (above the balance too) and the plan draws from no
-   * dilución yet -- the same offer as `bajoLaBalanza`, worded as a suggestion. Never with `bajoLaBalanza`.
-   */
+  /** Droga requests suggesting a diluted lot above the balance too when the plan uses no dilución yet. */
   sugerirDilucion: boolean;
   evaluacion: EvaluacionPesada | null;
 }
@@ -204,7 +152,6 @@ export function pesadaDeLinea(
   const precisionAjustada = precision ? precision.times(factor) : null;
   const esperadaEnUnidad = esActividad ? new Decimal(plan.totalFisico) : convertirCantidad(new Decimal(plan.totalFisico), linea.unidadStock, linea.unidad);
   const esperada = esperadaEnUnidad.times(factor);
-  // Shown es-AR (comma decimals), like every typed number.
   const sugerida = numeroParaInput(sugerenciaPesadaReal(esperadaEnUnidad, precision).times(factor).toFixed());
   const valor = cantidadValida(real ?? sugerida);
   const bajo = bajoLaBalanza(esperadaEnUnidad, precision);
@@ -215,11 +162,9 @@ export function pesadaDeLinea(
 
 export function ConfirmarPreparacionForm({ datos, destino, onSuccess, extraActions, onRecargarDatos }: ConfirmarPreparacionFormProps) {
   const recalcular = "reservaDePreparacionId" in destino;
-  // Reserving or recalculating a reserva (nothing is descontado yet), vs confirming.
   const esReserva = !("preparacionId" in destino);
 
-  // Mirrors of two uncontrolled inputs: the typed enrase quantity (the línea's plan follows it) and the motivo, which
-  // keeps its text while the field is hidden and shown again.
+  // Controlled mirrors so typed values survive hide/show.
   const [cantidadesManuales, setCantidadesManuales] = useState<Record<string, string>>(() =>
     Object.fromEntries(datos.lineas.flatMap((l) => (l.reserva?.cantidadManual ? [[l.id, numeroParaInput(l.reserva.cantidadManual)]] : []))),
   );
@@ -229,11 +174,9 @@ export function ConfirmarPreparacionForm({ datos, destino, onSuccess, extraActio
   const [motivos, setMotivos] = useState<Record<string, string>>(() =>
     Object.fromEntries(datos.lineas.flatMap((l) => (l.reserva?.motivoAperturaAdicional ? [[l.id, l.reserva.motivoAperturaAdicional]] : []))),
   );
-  // The checked lots of each línea (openspec/specs/pesada-real/spec.md; a recalculation starts from the current reserva's).
   const [elegidas, setElegidas] = useState<Record<string, string[]>>(() =>
     Object.fromEntries(datos.lineas.map((l) => [l.id, lotesPorDefecto(l, datos.jornadaActual)])),
   );
-  // The pesada real the user typed; a línea not typed shows the balance-rounded expected weight, which follows the lots.
   const [reales, setReales] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       datos.lineas.flatMap((l) =>
@@ -438,7 +381,6 @@ export function ConfirmarPreparacionForm({ datos, destino, onSuccess, extraActio
                     puedeElaborar={datos.puedeElaborarLote === true}
                     onDilucionCreada={(partidaId) => {
                       setElegidas((prev) => ({ ...prev, [linea.id]: [partidaId] }));
-                      // A page's data follows the dialog's refresh; a dialog's own data is read again.
                       onRecargarDatos?.();
                     }}
                   />
@@ -484,7 +426,6 @@ export function ConfirmarPreparacionForm({ datos, destino, onSuccess, extraActio
   );
 }
 
-/** The línea's automatic plan, read-only: one row per partida to take from (lote, vence, pureza, cantidad), or the faltante. */
 function PlanLinea({
   linea,
   plan,
@@ -584,11 +525,6 @@ function PlanLinea({
   );
 }
 
-/**
- * The lot(s) the línea is weighed from (openspec/specs/pesada-real/spec.md; consumption order: abiertas first, then FEFO). With
- * several checked, the first is used up before the next; one that covers the línea is enough. R25: when the partidas
- * differ in purity the weight depends on the lot, and the block says so.
- */
 function ElegirLotes({
   linea,
   esManual,
@@ -676,11 +612,6 @@ function ElegirLotes({
   );
 }
 
-/**
- * The pesada real of a non-manual línea (openspec/specs/pesada-real/spec.md): what the balance showed, prefilled with the
- * expected weight of the checked lots rounded to the balance. Shows the deviation once typed; outside the tolerance
- * the form adds the DT co-firma (the server re-checks everything).
- */
 function PesadaReal({
   linea,
   pesada,

@@ -1,17 +1,7 @@
 /**
- * `cancelarToma` (M11, /preparaciones design "B"): reverts a toma -- the
- * receta goes back to the Pendientes queue (`tomada_por_id`/`tomada_en`
- * cleared, migration 0057). Refused while an ítem has a preparación
- * INICIADA: it must be discarded first, from its own screen (domain/toma.ts).
- * Any user with `preparaciones.iniciar` may cancel, not only whoever took
- * it (the lab shares the queue); the audit records who did.
- *
- * Lock BEFORE any decision read (M3): the receta row `FOR UPDATE`, then a
- * fresh read. A concurrent `preparaciones.iniciar` on one of its ítems
- * either committed first (and is seen here as INICIADA) or waits for this
- * lock and then takes the receta again itself
- * (application/iniciar-preparacion.ts) -- so a receta with a preparación
- * INICIADA is never left untaken.
+ * Reverts a toma so the receta returns to Pendientes; refused while any ítem has a preparación INICIADA.
+ * Locks the receta row `FOR UPDATE` before reading so a concurrent `iniciar` either commits first (seen here)
+ * or waits and re-takes the receta, never leaving an INICIADA preparación on an untaken receta.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";

@@ -1,17 +1,6 @@
 /**
- * Spanish messages for the `INV-XXX` codes the confirmación transaction
- * (FASE 8 point 8.3) can surface from the DB, via `mapDbError`
- * (shared/errors/index.ts) -> `InvariantViolationError.invariantCode`.
- * `confirmar-preparacion.ts` is the ONLY place that turns one of these codes
- * into the message a farmacéutico actually reads -- same "one translation
- * table, source of truth in the code comment" discipline as
- * `modules/elaboracion/domain/mensajes-validacion.ts`.
- *
- * `mapDbError` extracts the code as `INV-` + everything up to the next
- * non-code character, so `INV-S10`, `INV-P04`, `INV-L08` etc. all match by
- * exact string. `toSafeError`'s own generic mapping is bypassed here on
- * purpose: this transaction is exactly the legal-core case the task calls
- * out for a CLEAR message, not a fixed generic one.
+ * Spanish messages for DB `INV-XXX` codes surfaced during confirmación
+ * (`toSafeError` is bypassed so the pharmacist gets actionable messages).
  */
 import { mensajeGlobalParaInvariante } from "@/shared/errors/mensajes-invariantes";
 
@@ -38,7 +27,6 @@ export const MENSAJES_INVARIANTES_CONFIRMACION: Readonly<Record<string, string>>
 
 const MENSAJE_GENERICO = "No se pudo confirmar la preparación: se violó una regla del sistema. Contactá al administrador si el problema persiste.";
 
-/** Maps an `InvariantViolationError.invariantCode` (e.g. `"INV-S10"`) to its Spanish message. Falls back to a generic message for a code not listed above. */
 export function mensajeParaInvariante(codigo: string): string {
   return MENSAJES_INVARIANTES_CONFIRMACION[codigo] ?? mensajeGlobalParaInvariante(codigo) ?? MENSAJE_GENERICO;
 }

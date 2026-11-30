@@ -1,6 +1,5 @@
 "use server";
 
-/** Server Actions for `/preparaciones/**` (FASE 8). */
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hrefToma } from "@/modules/preparaciones/domain/toma";
@@ -28,10 +27,6 @@ import { conOperador } from "@/shared/auth/operador-context";
 import { actionError, actionErrorMessage } from "@/shared/ui/action-error";
 import type { ConfirmacionDeFichaState, PreparacionActionState, VistaPreviaFichasState } from "./action-state";
 
-/**
- * Live preview of the fichas técnicas of a receta's unsaved ítems (the toma workspace's edit form):
- * called from the page (debounced), not a `<form action>`. Writes nothing.
- */
 export async function previsualizarFichasAction(itemsJson: string): Promise<VistaPreviaFichasState> {
   try {
     const fichas = await previsualizarFichas({ items: JSON.parse(itemsJson) });
@@ -41,11 +36,7 @@ export async function previsualizarFichasAction(itemsJson: string): Promise<Vist
   }
 }
 
-/**
- * The lab takes a receta from the Pendientes queue (domain/toma.ts) and lands on its toma workspace.
- * Redirects server-side: the revalidated list moves the row to "En curso", unmounting the form before
- * a client-side `onSuccess` could navigate. `redirect` throws, so it stays outside the try/catch.
- */
+/** Redirects server-side because revalidating moves the row out of Pendientes before client `onSuccess` could navigate; `redirect` throws so it stays outside `try/catch`. */
 export async function tomarRecetaAction(_prevState: PreparacionActionState, formData: FormData): Promise<PreparacionActionState> {
   return conOperador(formData, async (): Promise<PreparacionActionState> => {
     let recetaId: string;
@@ -60,7 +51,6 @@ export async function tomarRecetaAction(_prevState: PreparacionActionState, form
   });
 }
 
-/** Reverts a toma: the receta goes back to Pendientes. */
 export async function cancelarTomaAction(_prevState: PreparacionActionState, formData: FormData): Promise<PreparacionActionState> {
   return conOperador(formData, async (): Promise<PreparacionActionState> => {
     try {
@@ -89,18 +79,7 @@ export async function descartarPreparacionAction(_prevState: PreparacionActionSt
   });
 }
 
-/**
- * Parses the reserva / confirmation form's per-línea entradas back into `LineaEntradaInput[]` (2026-10-15: the
- * partidas are the system's, openspec/specs/reserva-stock-preparacion/spec.md R1 -- except a línea whose partidas differ in
- * purity, R25). Field names (built by `modules/preparaciones/ui/confirmar-form.tsx`):
- *   - `lineaIds` (repeated, one per línea with something to type)
- *   - `cantidadManual_<lineaId>` (manual-enrase lines only)
- *   - `motivoApertura_<lineaId>` (optional, INV-S18)
- *   - `partidas_<lineaId>` (repeated checkbox: the lots the línea is weighed from, openspec/specs/pesada-real/spec.md)
- *   - `cantidadReal_<lineaId>` (non-manual lines: the real weighing, openspec/specs/pesada-real/spec.md)
- * A one-click form sends none of them. `dtUsuarioId` / `dtPassword` (the DT co-firma of a pesada real outside the
- * tolerance) are read by `coFirmaPesada`.
- */
+/** Parses per-línea FormData fields (`lineaIds`, `cantidadManual_<id>`, `motivoApertura_<id>`, `partidas_<id>`, `cantidadReal_<id>`). */
 function parseEntradas(formData: FormData): LineaEntradaInput[] {
   return formData.getAll("lineaIds").map((valor) => {
     const lineaPesajeId = String(valor);
@@ -121,7 +100,6 @@ function parseEntradas(formData: FormData): LineaEntradaInput[] {
   });
 }
 
-/** The DT co-firma block of the reserva / confirmation form: only rendered when a pesada real is outside the tolerance. */
 function coFirmaPesada(formData: FormData): { dtUsuarioId?: string; dtPassword?: string } {
   const dtUsuarioId = String(formData.get("dtUsuarioId") ?? "");
   const dtPassword = String(formData.get("dtPassword") ?? "");
@@ -140,7 +118,6 @@ export async function confirmarPreparacionAction(_prevState: PreparacionActionSt
       });
       revalidatePath(`/preparaciones/${preparacionId}`);
       revalidatePath("/preparaciones");
-      // The receta moved to EN_PREPARACION with its first ítem, or PREPARADA with its last.
       revalidatePath("/recetas");
       return { status: "success", message: `Preparación confirmada. Asiento libro recetario Nº ${resultado.numeroCorrelativo}.`, id: resultado.id };
     } catch (error) {
@@ -152,10 +129,6 @@ export async function confirmarPreparacionAction(_prevState: PreparacionActionSt
   });
 }
 
-/**
- * What the toma workspace's "Marcar como preparada" dialog shows for a ficha técnica (the automatic plan): called
- * when it opens, not a `<form action>`. Writes nothing.
- */
 export async function getConfirmacionDeFichaAction(fichaTecnicaId: string): Promise<ConfirmacionDeFichaState> {
   try {
     return { status: "success", datos: await getConfirmacionDeFicha(fichaTecnicaId) };
@@ -164,10 +137,6 @@ export async function getConfirmacionDeFichaAction(fichaTecnicaId: string): Prom
   }
 }
 
-/**
- * Toma workspace: saves one línea's pesada en borrador (migration 0090) as the lab fills it in -- lots in order, real
- * weighing / enrase quantity, motivo. Blank quantities clear them. No revalidation: the fields already show it.
- */
 export async function guardarBorradorPesadaAction(_prevState: PreparacionActionState, formData: FormData): Promise<PreparacionActionState> {
   return conOperador(formData, async (): Promise<PreparacionActionState> => {
     const lineaPesajeId = String(formData.get("lineaPesajeId") ?? "");
@@ -190,7 +159,6 @@ export async function guardarBorradorPesadaAction(_prevState: PreparacionActionS
   });
 }
 
-/** Toma workspace: saves the ficha's excipiente draft (migration 0092) as it is chosen or its quantity is left. */
 export async function guardarExcipienteBorradorAction(_prevState: PreparacionActionState, formData: FormData): Promise<PreparacionActionState> {
   return conOperador(formData, async (): Promise<PreparacionActionState> => {
     const fichaTecnicaId = String(formData.get("fichaTecnicaId") ?? "");
@@ -205,10 +173,6 @@ export async function guardarExcipienteBorradorAction(_prevState: PreparacionAct
   });
 }
 
-/**
- * The insumos rows a form sends (migration 0110): parallel `insumoTipo` / `insumoDrogaId` / `insumoCantidad` fields,
- * one entry per row, in order. An unknown tipo is sent as is (zod refuses it).
- */
 function insumosDe(formData: FormData): { tipo: TipoInsumo; drogaId: string; cantidad: string }[] {
   const tipos = formData.getAll("insumoTipo").map(String);
   const drogas = formData.getAll("insumoDrogaId").map(String);
@@ -220,7 +184,6 @@ function insumosDe(formData: FormData): { tipo: TipoInsumo; drogaId: string; can
   }));
 }
 
-/** Toma workspace: saves the ficha's material / insumos adicionales draft (migration 0110), the whole list, as it changes. */
 export async function guardarInsumosBorradorAction(_prevState: PreparacionActionState, formData: FormData): Promise<PreparacionActionState> {
   return conOperador(formData, async (): Promise<PreparacionActionState> => {
     const fichaTecnicaId = String(formData.get("fichaTecnicaId") ?? "");
@@ -236,17 +199,11 @@ export async function guardarInsumosBorradorAction(_prevState: PreparacionAction
   });
 }
 
-/** The excipiente the reserva form sends (migration 0092): only when one is chosen; its quantity (per dosis or the total, 0113) is then required. */
 function excipienteDe(formData: FormData): { drogaId: string; cantidad: string; porUnidad: boolean } | undefined {
   const drogaId = String(formData.get("excipienteDrogaId") ?? "").trim();
   return drogaId ? { drogaId, cantidad: String(formData.get("excipienteCantidad") ?? ""), porUnidad: formData.get("excipientePorUnidad") === "on" } : undefined;
 }
 
-/**
- * "Marcar como preparada" (one click, or the dialog's submit): creates the preparación and reserves its stock
- * automatically in one transaction (same form fields as `confirmarPreparacionAction`, keyed by `fichaTecnicaId`).
- * Nothing is descontado nor written to the libro yet.
- */
 export async function reservarStockAction(_prevState: PreparacionActionState, formData: FormData): Promise<PreparacionActionState> {
   return conOperador(formData, async (): Promise<PreparacionActionState> => {
     try {
@@ -254,12 +211,11 @@ export async function reservarStockAction(_prevState: PreparacionActionState, fo
         fichaTecnicaId: String(formData.get("fichaTecnicaId") ?? ""),
         lineas: parseEntradas(formData),
         excipiente: excipienteDe(formData),
-        // Only the rows with a droga chosen (a cápsulas' count without a material is ignored, migration 0110).
+        // Ignore rows without a chosen droga (e.g. pre-filled capsule count without material).
         insumos: insumosDe(formData).filter((i) => i.drogaId),
         ...coFirmaPesada(formData),
       });
       revalidatePath("/preparaciones");
-      // The receta is no longer editable while the reserva lives (its estado does not change).
       revalidatePath("/recetas");
       return { status: "success", message: "Ítem marcado como preparado (stock reservado). Al imprimir las etiquetas de la receta se descuenta y se registra en el libro recetario.", id: resultado.id };
     } catch (error) {
@@ -271,7 +227,6 @@ export async function reservarStockAction(_prevState: PreparacionActionState, fo
   });
 }
 
-/** What the "Recalcular reserva" dialog shows: the automatic plan, prefilled with the current reserva's enrase quantity/motivo. Writes nothing. */
 export async function getRecalculoDeReservaAction(preparacionId: string): Promise<ConfirmacionDeFichaState> {
   try {
     return { status: "success", datos: await getRecalculoDeReserva(preparacionId) };
@@ -280,10 +235,6 @@ export async function getRecalculoDeReservaAction(preparacionId: string): Promis
   }
 }
 
-/**
- * "Recalcular reserva": re-plans the reserva of the same preparación automatically (same form fields as
- * `reservarStockAction`, keyed by `preparacionId`; the one-click form sends none and keeps the current entradas).
- */
 export async function recalcularReservaStockAction(_prevState: PreparacionActionState, formData: FormData): Promise<PreparacionActionState> {
   return conOperador(formData, async (): Promise<PreparacionActionState> => {
     try {
@@ -299,10 +250,6 @@ export async function recalcularReservaStockAction(_prevState: PreparacionAction
   });
 }
 
-/**
- * "Registrar pérdida" on a reserved ítem: an AJUSTE linked to the preparación (with the DT's co-firma in the same form)
- * and the reserva re-planned automatically. The message says whether the droga still covers the receta.
- */
 export async function registrarPerdidaReservaAction(_prevState: PreparacionActionState, formData: FormData): Promise<PreparacionActionState> {
   return conOperador(formData, async (): Promise<PreparacionActionState> => {
     try {
@@ -333,13 +280,11 @@ export async function registrarPerdidaReservaAction(_prevState: PreparacionActio
   });
 }
 
-/** "Liberar reserva": deletes the ítem's reserva and discards its preparación, so the ítem is Pendiente again. */
 export async function liberarReservaStockAction(_prevState: PreparacionActionState, formData: FormData): Promise<PreparacionActionState> {
   return conOperador(formData, async (): Promise<PreparacionActionState> => {
     try {
       await liberarReservaStock(String(formData.get("preparacionId") ?? ""));
       revalidatePath("/preparaciones");
-      // The receta may be editable again.
       revalidatePath("/recetas");
       return { status: "success", message: "Reserva liberada. El ítem volvió a Pendiente." };
     } catch (error) {
@@ -351,10 +296,8 @@ export async function liberarReservaStockAction(_prevState: PreparacionActionSta
   });
 }
 
-/** "Se confirmaron 3 ítems. Asiento libro recetario Nº 101." -- one asiento for the whole receta (D8). */
 const PREFIJO_TIPO_VENCIMIENTO = "tipoVencimiento_";
 
-/** "Imprimir etiquetas"'s per-ítem selectors (`tipoVencimiento_<preparacionId>`); the command validates every value. */
 function tiposVencimientoPorPreparacion(formData: FormData): Record<string, TipoVencimientoPreparado> {
   const tipos: Record<string, TipoVencimientoPreparado> = {};
   for (const [clave, valor] of formData.entries()) {
@@ -369,20 +312,12 @@ function mensajeReservasConfirmadas(items: number, numeroCorrelativo: string): s
   return `${items === 1 ? "Se confirmó 1 ítem" : `Se confirmaron ${items} ítems`}. Asiento libro recetario Nº ${numeroCorrelativo}.`;
 }
 
-/**
- * The toma workspace's "Imprimir etiquetas": confirms every ítem of the receta from its reserva (stock, libro
- * recetario, contralor) and generates their etiquetas, in one transaction -- only when every ítem not yet confirmed holds
- * a reserva. The client then opens the per-ítem print dialog. The ONLY action that confirms a reserva: there is no
- * single-ítem one, so the receta's ítems always share ONE asiento (D8).
- */
 export async function confirmarReservasRecetaAction(_prevState: PreparacionActionState, formData: FormData): Promise<PreparacionActionState> {
   return conOperador(formData, async (): Promise<PreparacionActionState> => {
     try {
-      // The toma's "Incluir excipientes en la etiqueta" switch; a form without it takes the tenant's default.
       const incluirExcipientes = formData.has("incluirExcipientes") ? formData.get("incluirExcipientes") === "1" : undefined;
       const confirmada = await confirmarReservasReceta(String(formData.get("recetaId") ?? ""), tiposVencimientoPorPreparacion(formData), incluirExcipientes);
       revalidatePath("/preparaciones");
-      // The receta moved to PREPARADA.
       revalidatePath("/recetas");
       return { status: "success", message: mensajeReservasConfirmadas(confirmada.etiquetas.length, confirmada.numeroCorrelativo) };
     } catch (error) {

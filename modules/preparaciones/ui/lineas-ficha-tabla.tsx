@@ -1,13 +1,3 @@
-/**
- * The líneas de pesaje of a ficha técnica as the toma workspace
- * (/preparaciones/recetas/[recetaId]) shows them: Droga / Teórica /
- * Exceso % / A pesar, and under each línea the partidas it would be
- * weighed from with their purity. Stock disponible is shown at a glance
- * (whole numbers in the largest practical unit, `formatStockEntero`); the
- * quantities to weigh stay exact. Presentational only (no hooks), so the
- * page renders it for a saved ficha and ./fichas-borrador.tsx for the live
- * preview of an unsaved ítem -- both read the same `LineaDeFichaToma`.
- */
 import { Fragment } from "react";
 import { Decimal } from "@/shared/decimal";
 import { cantidadesFichaTecnica, formatNumero, formatStockEntero } from "@/shared/format/cantidad";
@@ -15,10 +5,7 @@ import { relacionConcentracion, valorPotencia } from "@/shared/format/potencia";
 import { ToneBadge } from "@/shared/ui/status-badge";
 import type { LineaDeFichaToma, PartidaParaPesar } from "../application/get-toma-receta";
 
-/**
- * The "Exceso %" column only when a línea applied one (`exceso_pesada_porcentaje` > 0 in Parámetros when its ficha
- * was generated): unused, it is noise.
- */
+/** Only shown when any línea applied an excess; otherwise noise. */
 export function conExceso(lineas: readonly { excesoAplicado: string }[]): boolean {
   return lineas.some((l) => {
     try {
@@ -91,16 +78,7 @@ export function LineasFichaTabla({ lineas }: { lineas: readonly LineaDeFichaToma
   );
 }
 
-/**
- * The partidas the confirmation would draw this línea from (same candidates
- * and order), as rows right below it. With no declared purity, one compact
- * line of lotes; otherwise one row per partida -- lote, stock and purity --
- * with what to weigh from it (cantidadAPesar (active) x 100 / pureza) in the
- * "A pesar" column, with its g / mg equivalence like the línea's. A partida
- * por vencer carries a compact warning; a vencida one (blocked until the DT
- * acts, openspec/specs/reanalisis-partida/spec.md) is listed apart, saying why it is
- * not available.
- */
+/** Candidate partidas below each línea (openspec/specs/reanalisis-partida/spec.md). */
 function FilasPartidas({ linea, columnas }: { linea: LineaDeFichaToma; columnas: number }) {
   const todas = linea.partidas ?? [];
   const partidas = todas.filter((p) => !p.vencida);
@@ -189,7 +167,6 @@ function AvisoPorVencer({ aviso }: { aviso: string | null }) {
   ) : null;
 }
 
-/** "251138 (5 kg disp.)": the same wording with or without a declared purity. */
 function LoteConStock({ partida }: { partida: PartidaParaPesar }) {
   return (
     <>
@@ -241,7 +218,6 @@ export function CantidadFicha({
   );
 }
 
-/** The same mass in g / mg under the figure, when the línea is weighed by mass. */
 export function Equivalencia({ valor, simbolo }: { valor: string; simbolo: string }) {
   const info = cantidadesFichaTecnica(valor, simbolo);
   return info?.equivalencia ? <span className="block text-xs font-normal text-zinc-500">{info.equivalencia}</span> : null;

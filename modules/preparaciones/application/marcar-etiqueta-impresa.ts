@@ -1,11 +1,4 @@
-/**
- * `marcarEtiquetaImpresa` (M11, FASE 8 point 8.5). `etiquetas.imprimir`.
- * Impression is NOT audited (plan §14: "no se audita ... impresión de
- * etiquetas", mirrored by `modules/elaboracion` never marking a print
- * event either) -- this command's ONLY purpose is flipping the
- * `impresa`/`impresa_en`/`impresa_por_id` columns, idempotently (a second
- * print does not overwrite the first print's timestamp/author).
- */
+/** Idempotently marks an etiqueta as printed (first print timestamp/author is preserved). */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";

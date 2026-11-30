@@ -1,13 +1,6 @@
 /**
- * `generarEtiqueta` (M11, FASE 8 point 8.5). FAR/DT (plan §7:
- * `etiquetas.generar`, "Preparación CONFIRMADA"). The DB's own
- * `trg_etiqueta_validar_preparacion_confirmada` trigger (migration 0013)
- * is the real backstop -- this pre-check exists purely for a clear message.
- * At most one etiqueta per preparación (`etiqueta_preparacion_key` UNIQUE,
- * migration 0013) -- generating again is rejected with a friendly message
- * instead of a raw unique violation. A preparado no longer valid -- its
- * receta ANULADA, or its asiento dejado sin efecto (anulado/rectificado) --
- * gets no etiqueta (openspec/specs/reserva-stock-preparacion/spec.md R22).
+ * Generates the single etiqueta for a CONFIRMADA preparación (DB trigger enforces CONFIRMADA; unique constraint allows at most one).
+ * Refuses if the receta is ANULADA or its asiento is sin efecto (openspec/specs/reserva-stock-preparacion/spec.md R22).
  */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -27,9 +20,6 @@ export const generarEtiquetaCommand = defineCommand({
   name: "etiquetas.generar",
   permiso: "etiquetas.generar",
   input: generarEtiquetaInput,
-  // Impresión no se audita (plan §14); generación tampoco figura entre los
-  // eventos INV-A01 -- pero como SÍ crea un registro nuevo (etiqueta), se
-  // audita igual que cualquier otra creación para trazabilidad completa.
   audit: { entidad: "etiqueta", accion: TipoAccion.CREAR },
   handler: async ({ tx, session, input }) => {
     const etiqueta = await generarEtiquetaEnTx(tx, session.tenantId, input.preparacionId);
@@ -44,14 +34,6 @@ export const generarEtiquetaCommand = defineCommand({
   },
 });
 
-/**
- * The generation itself (checks + INSERT), inside the caller's transaction:
- * also run by `confirmarReservasReceta` (./confirmar-reservas-receta.ts) right
- * after it writes the receta's asiento (D8), in the SAME transaction. The caller
- * declares the permiso and the audit; `preparacion` is the audit's human
- * label. `incluirExcipientes` is the toma's switch (migration 0117); without it,
- * the tenant's default.
- */
 export async function generarEtiquetaEnTx(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -67,7 +49,6 @@ export async function generarEtiquetaEnTx(
   if (!datos) {
     throw new NotFoundError("La preparación no existe o no está CONFIRMADA: solo se puede generar la etiqueta de una preparación confirmada.");
   }
-  // A preparado no longer valid (receta ANULADA, asiento sin efecto) gets no etiqueta (openspec/specs/reserva-stock-preparacion/spec.md R22).
   const motivo = motivoEtiquetaNoImprimible(datos);
   if (motivo) throw new DomainError(motivo);
 

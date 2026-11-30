@@ -1,18 +1,7 @@
 /**
- * The insumos of a preparación (migration 0110, openspec/specs/insumos-preparacion/spec.md): the "Material" (one droga
- * of clase MATERIAL, e.g. the cápsula type) and the "insumos adicionales" (drogas of clase EXCIPIENTE or MATERIAL),
- * each with its quantity in the droga's unidad base. Exactly the excipiente's mechanics (./excipiente-preparacion.ts),
- * one plan per insumo, run inside the callers' transactions:
- *   - `reservarInsumosEnTx` ("Marcar como preparada"): validated (clase, vigente, a droga once across excipiente +
- *     material + adicionales, at most one material), recorded in `fsj.insumo_preparacion` (fórmula text included) and
- *     reserved oldest lot first, automatic, without línea.
- *   - `replanificarInsumosEnTx` + `guardarReservaInsumosEnTx` ("Recalcular reserva", "Registrar pérdida"): computed
- *     before the caller deletes the reservas, written after.
- *   - `consumirInsumosEnTx` ("Imprimir etiquetas"): EGRESO_PREPARACION without línea over each insumo's reserved
- *     partidas. Never contralor (only clase DROGA can be controlled) and never a detalle line of the libro; the
- *     adicionales of clase EXCIPIENTE are in the fórmula (`getItemPrescriptoDePreparacion`).
- * Lock order: the callers lock the candidate partidas (`partidasCandidatasInsumosEnTx`) in the same id-ordered
- * statement as the líneas' and the excipiente's; `planificarSinLinea` then only re-locks rows this transaction holds.
+ * Insumos (MATERIAL and ADICIONAL) lifecycle (openspec/specs/insumos-preparacion/spec.md):
+ * line-less reservas/egresos (never contralor, never libro detalle; EXCIPIENTE adicionales appear in `formula_texto`).
+ * Callers lock candidate partidas (`partidasCandidatasInsumosEnTx`) in the same id-ordered statement as the líneas.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import type { AuthenticatedSession } from "@/shared/auth/session";
@@ -34,14 +23,12 @@ import {
 
 type DrogaInsumo = NonNullable<Awaited<ReturnType<typeof getDrogaExcipiente>>>;
 
-/** An insumo to reserve: its droga and quantity in the droga's unidad base. */
 export interface InsumoAReservar {
   tipo: TipoInsumo;
   drogaId: string;
   cantidad: Decimal;
 }
 
-/** What the audit records of an insumo's reserva (a type alias: it goes into the audit's JSON as is). */
 export type ResumenInsumo = {
   tipo: TipoInsumo;
   drogaId: string;
@@ -50,10 +37,6 @@ export type ResumenInsumo = {
   partidas: { partidaId: string; cantidad: string }[];
 };
 
-/**
- * Refuses an invalid list (I6-I8): at most one MATERIAL, a droga at most once across the excipiente + material +
- * adicionales, each droga a vigente one of the admitted clase, every quantity > 0. Returns the drogas, in order.
- */
 export async function validarInsumosEnTx(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -90,7 +73,6 @@ export async function validarInsumosEnTx(
   return drogas;
 }
 
-/** Every partida the insumos' plans may lock: of `drogaIds`, or of the preparación's stored insumos; `[]` without any. */
 export async function partidasCandidatasInsumosEnTx(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -102,7 +84,6 @@ export async function partidasCandidatasInsumosEnTx(
   return ids;
 }
 
-/** One insumo's plan over every eligible partida of its droga (its own reserva available). */
 async function planDeInsumo(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -127,7 +108,6 @@ async function planDeInsumo(
   };
 }
 
-/** Records and reserves the insumos of a just-created preparación (INICIADA), after its excipiente. `[]` = none. */
 export async function reservarInsumosEnTx(
   tx: Prisma.TransactionClient,
   session: AuthenticatedSession,
@@ -137,12 +117,12 @@ export async function reservarInsumosEnTx(
   const { tenantId } = session;
   const excipiente = await getExcipienteDePreparacion(tx, tenantId, input.preparacionId);
   const drogas = await validarInsumosEnTx(tx, tenantId, input.insumos, excipiente?.drogaId ?? null);
-  // The MATERIAL first, then the adicionales in the order they were added.
+  // MATERIAL first, then adicionales in insertion order.
   const filas = input.insumos
     .map((insumo, i) => ({ insumo, droga: drogas[i]! }))
     .sort((a, b) => (a.insumo.tipo === b.insumo.tipo ? 0 : a.insumo.tipo === "MATERIAL" ? -1 : 1));
 
-  // Recorded first: the reserva rows' trigger checks the preparación's insumo drogas.
+  // Insert insumos first: the reserva_stock trigger validates against them.
   await insertInsumosPreparacion(tx, {
     tenantId,
     preparacionId: input.preparacionId,
@@ -171,11 +151,7 @@ export async function reservarInsumosEnTx(
   return resumenes;
 }
 
-/**
- * Re-plans every insumo's reserva over its droga's eligible partidas WITHOUT writing: the caller deletes the
- * preparación's reservas and then writes the result (`guardarReservaInsumosEnTx`), so a failed re-plan leaves the
- * reserva as it was. `[]` = the preparación has no insumos.
- */
+/** Re-plans without writing so a failed re-plan leaves existing reservas intact. */
 export async function replanificarInsumosEnTx(
   tx: Prisma.TransactionClient,
   session: AuthenticatedSession,
@@ -199,7 +175,6 @@ export async function replanificarInsumosEnTx(
   return resumenes;
 }
 
-/** Writes the re-planned insumo reservas (`replanificarInsumosEnTx`), each replacing its previous one. */
 export async function guardarReservaInsumosEnTx(
   tx: Prisma.TransactionClient,
   session: AuthenticatedSession,
@@ -212,7 +187,6 @@ export async function guardarReservaInsumosEnTx(
   }
 }
 
-/** Descuenta the insumos at the confirmation: EGRESO_PREPARACION without línea over each one's reserved partidas. */
 export async function consumirInsumosEnTx(
   tx: Prisma.TransactionClient,
   session: AuthenticatedSession,

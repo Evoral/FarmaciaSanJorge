@@ -1,17 +1,8 @@
 "use client";
 
 /**
- * "Posición en la hoja" (openspec/specs/hoja-etiquetas/spec.md R8, R9): the cell of the sheet an
- * etiqueta is printed in. A clickable grid drawn in the SHEET's proportions with one cell per
- * position that fits (each cell placed by `posicionCelda`, the leftover room shared out symmetrically,
- * so what the user sees is what prints), the summary "N columnas × M filas · K etiquetas por hoja" and the chosen position as text.
- *
- * Accessible radio group: every cell is a radio labelled "Columna c, fila f" with a roving tab
- * stop (the chosen cell is the one in the tab order), the arrow keys move the selection (and the
- * focus) across the grid, and the chosen cell is visibly filled.
- *
- * Controlled: the parent owns the cell and keeps it inside the grid (`conservarCelda`) when the size
- * changes; a stale cell is drawn as 1 / 1 here too. Plain numbers only (no Prisma `Decimal`).
+ * Cell picker for sheet printing (openspec/specs/hoja-etiquetas/spec.md R8, R9): positions mirror
+ * `posicionCelda` so the preview matches the PDF, and the parent keeps `celda` valid via `conservarCelda`.
  */
 import { useRef, type KeyboardEvent } from "react";
 import { celdaValida, conservarCelda, formatearCelda, grillaHoja, posicionCelda, resumenGrilla } from "@/modules/etiqueta-tamanos/domain/etiqueta-hoja";
@@ -30,15 +21,11 @@ export interface PosicionEnHojaProps {
   tamano: TamanoEtiqueta;
   celda: Celda;
   onChange: (celda: Celda) => void;
-  /** Accessible name of the group; make it unique when several grids share a page (e.g. one per ítem). */
   etiqueta?: string;
-  /** A smaller drawing, for rows of a list. */
   compacto?: boolean;
-  /** Optional hex background color for the chosen cell (0130, configurable red tone). */
   colorFondo?: string | null;
 }
 
-/** Drawing width, by the sheet's orientation: portrait sheets are narrower than landscape ones. */
 function anchoDelDibujo(hoja: HojaEtiqueta, compacto: boolean): string {
   const apaisada = hoja.anchoMm >= hoja.altoMm;
   if (compacto) return apaisada ? "11rem" : "8rem";

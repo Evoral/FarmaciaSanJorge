@@ -1,15 +1,7 @@
 /**
- * "Imprimir ficha técnica" from the toma workspace (/preparaciones/recetas/[recetaId]): the stored ficha with, for each
- * corrected línea (U.I., or a lot below 100 % purity), the grams the bench weighs from each lot -- the ficha only holds
- * the ACTIVE amount (openspec/specs/unidad-internacional/spec.md UI6). The lots are the preparación's:
- *   1. CONFIRMADA: its EGRESO_PREPARACION movements, with the factor they applied (snapshot);
- *   2. INICIADA: its reservas;
- *   3. none: the lots chosen in the pesada en borrador (migration 0090) when they cover the línea, else the automatic
- *      split (R21, `repartirLinea`, the same candidates and order as the reserva).
- * A marked droga with no lot of the línea's kind prints "Cantidad manual" (UI7). A línea whose lots apply no correction,
- * a faltante or an enrase manual prints as the stored ficha does. Nothing is written; the stored ficha never changes.
- *
- * `fichas.imprimir`, like the ficha's own print route (modules/elaboracion).
+ * Renders the ficha técnica PDF from the toma workspace with bench weights per lot for purity/U.I.-corrected lines
+ * (openspec/specs/unidad-internacional/spec.md UI6/UI7): CONFIRMADA uses egresos, INICIADA uses reservas,
+ * and unreserved uses draft lots (if sufficient) or the automatic split. Read-only; stored ficha never changes.
  */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -39,14 +31,12 @@ import {
 import type { LineaParaPantalla } from "../infrastructure/preparacion-repository";
 import { cargarPartidasPorDroga, esLineaPesable } from "./partidas-para-pesar";
 
-/** "100.000 U.I./g" for a U.I. lot, "98 %" or "3:1 (300 %)" for a lot other than 100 %, `null` when the lot applies no correction. */
 export function textoFactorLote(potencia: string | null | undefined, actividad: string | null | undefined): string | null {
   if (actividad !== null && actividad !== undefined) return `${formatNumero(actividad)} U.I./g`;
   if (potencia !== null && potencia !== undefined && !dec(potencia).equals(POTENCIA_SIN_CORRECCION)) return valorPotencia(potencia);
   return null;
 }
 
-/** The lots of a línea, only when one of them corrects the amount (otherwise the stored ficha already reads right). */
 function pesadaPorLotes(lotes: LotePesadaImprimir[]): PesadaDeLineaImprimir | null {
   const conCantidad = lotes.filter((l) => !dec(l.cantidad).isZero());
   return conCantidad.some((l) => l.factor !== null) ? { tipo: "LOTES", lotes: conCantidad } : null;
@@ -67,10 +57,7 @@ export const imprimirFichaDeTomaQuery = defineQuery({
   handler: async ({ tx, session, input }) => getFichaYPesadaDeTomaEnTx(tx, session.tenantId, input.fichaId),
 });
 
-/**
- * Same read inside the caller's transaction (not a use case: the caller already authorized `fichas.imprimir`).
- * Exported so DB tests can exercise it inside a rolled-back transaction.
- */
+/** Runs inside the caller's authorized `fichas.imprimir` transaction. */
 export async function getFichaYPesadaDeTomaEnTx(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -139,7 +126,7 @@ export async function getFichaYPesadaDeTomaEnTx(
     }
     if (!esActividad && !mismaMagnitud(linea.unidad, linea.unidadStock)) continue;
     const requerida = esActividad ? dec(linea.cantidadAPesar!) : convertirCantidad(dec(linea.cantidadAPesar!), linea.unidad, linea.unidadStock);
-    // The lots chosen in the draft (still in consumption order) when they cover the línea, else the automatic split.
+    // Use draft lots (in consumption order) when they cover the línea; otherwise fall back to the automatic split.
     const elegidas = compatibles.filter((p) => borrador?.partidaIds.includes(p.id));
     const porEleccion = elegidas.length > 0 ? repartirLinea(elegidas, requerida, partidasPorDroga.jornada, false, linea.unidadStock) : null;
     const reparto = porEleccion?.ok ? porEleccion : repartirLinea(compatibles, requerida, partidasPorDroga.jornada, false, linea.unidadStock);
@@ -158,7 +145,6 @@ export async function getFichaYPesadaDeTomaEnTx(
   return { ficha, pesada };
 }
 
-/** The PDF the toma workspace's "Imprimir ficha técnica" opens (app/api/preparaciones/fichas/[id]/pdf/route.ts). */
 export async function imprimirFichaDeTomaPdf(fichaId: string): Promise<FichaTecnicaPdfResult> {
   const { ficha, pesada } = await imprimirFichaDeTomaQuery.execute({ fichaId });
   return renderFichaTecnicaPdf(ficha, pesada);

@@ -1,13 +1,6 @@
 /**
- * `guardarBorradorPesada` (migration 0090, openspec/specs/pesada-real/spec.md "Pesada en la ficha"): the toma workspace saves
- * each línea of a ficha técnica as the lab fills it in while weighing -- the lots in the order they are used and the
- * real weighing (or an enrase manual línea's quantity, or the INV-S18 motivo) -- so nothing typed is lost before
- * "Marcar como preparada". A draft: nothing is reserved, descontado or registered; the reserva re-validates
- * everything under its locks (`planificarConsumoEnTx`).
- *
- * Only while the ítem has no live preparación (once its stock is reserved the reserva holds the weighing). The lots
- * must be this droga's; anything else (stock, purity, tolerance) is checked by the reserva, never here. Permiso
- * `preparaciones.confirmar` (the one "Marcar como preparada" uses), no re-authentication -- like the excipiente.
+ * Saves draft weighing inputs on a ficha before reservation (openspec/specs/pesada-real/spec.md);
+ * reserves nothing and is re-validated on `reservarStockPreparacion`.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -25,7 +18,7 @@ const MOTIVO_MAX = 500;
 
 const guardarBorradorPesadaInput = z.object({
   lineaPesajeId: uuid,
-  /** In the order the lots are used (the first one is drained before the next). */
+  /** In consumption order (first drained before next). */
   partidaIds: z.array(uuid).max(20).default([]),
   cantidadReal: decimalString.optional(),
   cantidadManual: decimalString.optional(),

@@ -1,14 +1,6 @@
 "use client";
 
-/**
- * "Imprimir etiqueta" for a CONFIRMADA preparación, in ONE step: when its etiqueta was not generated yet (a preparación
- * confirmed from `/preparaciones/[id]`, which writes the asiento but no etiqueta), the button generates it
- * (`generarEtiquetaAction` -- no stock, no libro, just the etiqueta row) and then opens the size and position dialog by itself, like
- * the toma workspace's "Imprimir etiquetas" (./reserva-acciones.tsx). Once generated it is the print dialog's own button.
- *
- * Rendered at the SAME place for both states, so its "just generated" flag survives the refresh in between and the
- * dialog opens right after.
- */
+/** Rendered at the same tree position for both states so `recienGenerada` survives the refresh and opens the print dialog automatically. */
 import { useState } from "react";
 import { SimpleForm } from "@/shared/ui/simple-form";
 import type { HojaEtiqueta } from "@/modules/etiqueta-tamanos/domain/etiqueta-hoja";
@@ -18,21 +10,14 @@ import { ImprimirEtiquetaDialog } from "./imprimir-etiqueta-dialog";
 
 export interface EtiquetaParaImprimirProps {
   preparacionId: string;
-  /** The preparación already has its etiqueta. */
   generada: boolean;
-  /** The etiqueta was already printed at least once. */
   impresa?: boolean;
-  /** `etiquetas.generar`. */
   puedeGenerar: boolean;
-  /** `etiquetas.imprimir`: without it the button only generates the etiqueta. */
   puedeImprimir: boolean;
-  /** The active sizes that fit the sheet. */
   tamanos: readonly EtiquetaTamano[];
   hoja: HojaEtiqueta;
-  /** `"secondary"` + `small` in table rows, `"primary"` on the preparación screen. */
   variant?: "primary" | "secondary";
   small?: boolean;
-  /** Optional hex background color for the etiqueta (migration 0130). */
   colorFondo?: string | null;
 }
 

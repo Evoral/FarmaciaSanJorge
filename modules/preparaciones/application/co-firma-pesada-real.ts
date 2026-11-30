@@ -1,9 +1,6 @@
 /**
- * The DT co-firma of a pesada real outside the tolerance (openspec/specs/pesada-real/spec.md), in the "Marcar como preparada"
- * / "Recalcular reserva" / confirmation form itself: the DT picks themselves and types their own password. Verified in
- * its own transaction (the stock co-firma, `verificarCoFirmaDtEnTx`: failed attempts are audited and count towards the
- * DT's lockout), then the command runs with the verified DT id -- the same structure as "Registrar pérdida"
- * (./registrar-perdida-reserva.ts). Permiso `preparaciones.confirmar`, not the stock module's.
+ * DT co-firma for a pesada real outside tolerance (openspec/specs/pesada-real/spec.md);
+ * failed attempts are audited and count toward DT lockout in `verificarCoFirmaDtEnTx`.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
@@ -20,10 +17,7 @@ export const verificarCoFirmaPesadaCommand = defineCommand({
   handler: async ({ tx, session, input }) => ({ output: await verificarCoFirmaDtEnTx(tx, session, input) }),
 });
 
-/**
- * The verified DT id, or `undefined` when the form sent no co-firma (no pesada outside the tolerance). The plan
- * decides whether it was needed: a co-firma sent for a pesada inside the tolerance is simply not recorded.
- */
+/** Returns the verified DT id, or `undefined` when no co-firma was sent; a co-firma sent for an in-tolerance pesada is ignored. */
 export async function autorizacionDePesadaReal(input: CoFirmaPesadaInput): Promise<string | undefined> {
   if (!input.dtUsuarioId && !input.dtPassword) return undefined;
   if (!input.dtUsuarioId || !input.dtPassword) {

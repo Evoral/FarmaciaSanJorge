@@ -1,12 +1,8 @@
 "use client";
 
 /**
- * P13 (openspec/changes/lotes-elaborados, pesada-real delta): the expected weight over the chosen lots is below one
- * balance division. The system does not limit it -- the pesada real is prefilled with the exact quantity -- but it
- * offers the droga's diluted lots ("Usar") and creating a dilución in a dialog, so the pesaje keeps what was typed.
- * The new dilución is chosen for the línea once the data that lists it is reloaded (`onDilucionCreada`).
- * `sugerencia` (migration 0120, `droga.sugerir_dilucion`): the dose CAN be weighed, but the droga asks to always use a
- * diluted lot for precision -- same offer, worded as a suggestion.
+ * Offers diluted lots or creating a dilución when a dose is below one balance division
+ * (openspec/changes/lotes-elaborados P13) or `sugerencia` is set.
  */
 import { FlaskConical, Lightbulb, TriangleAlert } from "lucide-react";
 import { formatNumero } from "@/shared/format/cantidad";
@@ -16,13 +12,10 @@ import type { LineaPantalla } from "../application/datos-confirmacion";
 
 export interface AvisoBajoLaBalanzaProps {
   linea: LineaPantalla;
-  /** Not below the balance: the droga asks for a diluted lot for precision (migration 0120). */
   sugerencia?: boolean;
   elegidas: readonly string[];
   onUsar: (partidaId: string) => void;
-  /** `stock.lote.elaborar`: offers "Crear dilución". */
   puedeElaborar: boolean;
-  /** The dilución was elaborated: reload the línea's lots and choose it. */
   onDilucionCreada: (partidaId: string) => void;
 }
 

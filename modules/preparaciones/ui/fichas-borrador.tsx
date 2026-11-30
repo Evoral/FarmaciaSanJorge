@@ -1,21 +1,5 @@
 "use client";
 
-/**
- * The fichas técnicas of the toma workspace (/preparaciones/recetas/[recetaId])
- * follow its edit form's draft (./borrador-receta.tsx). The page renders
- * each saved ítem's ficha and actions on the server and wraps them here:
- *
- * - No unsaved change -> exactly what the server rendered (`children`).
- * - The ítem changed -> a warning and the LIVE preview of its ficha (what
- *   saving will generate); removed from the draft -> a warning that saving
- *   removes it. Ítems added in the draft get their own preview cards
- *   (`FichasDeItemsNuevos`).
- * - Any unsaved change -> no ítem can start its confirmation
- *   (`RequiereRecetaGuardada`): starting a preparación locks the receta and
- *   the unsaved edits would be lost.
- *
- * Without a draft (no edit form) everything renders as the server sent it.
- */
 import type { ReactNode } from "react";
 import { Lock, TriangleAlert } from "lucide-react";
 import { FORMA_FARMACEUTICA_LABELS } from "@/shared/labels/enum-labels";
@@ -37,7 +21,6 @@ function TituloFicha() {
   return <h4 className="mb-3 text-sm font-semibold text-zinc-900">Ficha técnica</h4>;
 }
 
-/** What saving would generate for one draft ítem. */
 function VistaPrevia({ vista }: { vista: VistaPreviaFicha }) {
   return (
     <div aria-live="polite" className="flex flex-col gap-2">
@@ -63,7 +46,6 @@ function VistaPrevia({ vista }: { vista: VistaPreviaFicha }) {
   );
 }
 
-/** A saved ítem's ficha técnica block: the server-rendered ficha (`children`), or the warning/preview when the draft changed or removed the ítem. */
 export function FichaTecnicaEnToma({ itemId, children }: { itemId: string; children: ReactNode }) {
   const contexto = useBorradorReceta();
   if (!contexto?.borrador.sinGuardar) return children;
@@ -95,13 +77,12 @@ const NOTA_GUARDAR = (
   </p>
 );
 
-/** `children` (an action that needs the receta as saved) only while the draft has no unsaved change; otherwise `nota`. */
+/** Blocks confirmation while the draft has unsaved changes: starting a preparación locks the receta and unsaved edits would be lost. */
 export function RequiereRecetaGuardada({ children, nota = NOTA_GUARDAR }: { children: ReactNode; nota?: ReactNode }) {
   const contexto = useBorradorReceta();
   return contexto?.borrador.sinGuardar ? nota : children;
 }
 
-/** Preview cards for the ítems added in the draft (not saved yet), after the saved ones. */
 export function FichasDeItemsNuevos() {
   const contexto = useBorradorReceta();
   if (!contexto?.borrador.sinGuardar) return null;
