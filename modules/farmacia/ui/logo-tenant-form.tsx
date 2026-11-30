@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Logo panel of `/admin/configuracion/farmacia` (openspec/specs/logo-farmacia/spec.md): preview of what the navbar shows, upload
- * and remove. The size is pre-checked here only for a clearer message -- the server's trust boundary
- * (../domain/logo.ts) is the real check. On success `SimpleForm` refreshes the route, so the navbar picks up the new
- * logo right away.
- */
 import Image from "next/image";
 import { useState, type ChangeEvent } from "react";
 import { SimpleForm } from "@/shared/ui/simple-form";
@@ -13,7 +7,6 @@ import { ACCEPT_LOGO, MAX_LOGO_BYTES, MENSAJES_LOGO } from "../domain/logo";
 import { cambiarLogoTenantAction, quitarLogoTenantAction } from "./actions";
 
 export interface LogoTenantFormProps {
-  /** The tenant's logo URL, or `null` when it has none (the generic one is shown). */
   logoSrc: string | null;
   disabled: boolean;
 }

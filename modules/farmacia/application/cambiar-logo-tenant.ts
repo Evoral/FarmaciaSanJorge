@@ -1,8 +1,6 @@
 /**
- * `cambiarLogoTenant` (openspec/specs/logo-farmacia/spec.md): the farmacia uploads the logo shown in the navigation bar.
- * Same permiso as the rest of the farmacia's data (`config.editar`). The file is checked by
- * `validarArchivoLogo` (domain/logo.ts) first thing in the handler, not by zod, so every step keeps its own
- * message. The audit row records the type and size, never the bytes.
+ * openspec/specs/logo-farmacia/spec.md. File validation runs in the handler
+ * rather than zod to preserve per-step error messages; audit omits raw bytes.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
