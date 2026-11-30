@@ -1,10 +1,6 @@
 /**
- * `reactivarPaciente` (M06, FASE 4 point 4.5, INV-G01). Mirror of
- * `dar-de-baja-paciente.ts`: clears `fecha_baja`/`motivo_baja`. Same
- * lock-then-fresh-read pattern -- see that file's doc comment. Unlike
- * médico's matrícula, paciente's cuil uniqueness (migration 0007's
- * `uq_paciente_cuil`) is NOT scoped to vigente rows -- it already held
- * while this paciente was de baja, so no re-check is needed here.
+ * INV-G01: clears `fecha_baja`/`motivo_baja` after locking the row before reading state.
+ * No CUIL/DNI uniqueness re-check needed because DB unique constraints held while the paciente was de baja.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";

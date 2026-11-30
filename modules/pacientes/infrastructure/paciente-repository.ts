@@ -1,24 +1,11 @@
 /**
- * Prisma-backed access to `fsj.paciente` for M06 (FASE 4 point 4.5).
- * HEALTH-ADJACENT DATA (DP-24) -- every function runs inside an ALREADY
- * OPEN tenant transaction (RLS-scoped) and NONE of them ever pass a
- * paciente field to a logger (see shared/logging/logger.ts's redact list
- * for the defense-in-depth net). The DB is authoritative for cuil/dni
- * FORMAT (migration 0029), cuil uniqueness (migration 0007) and dni
- * uniqueness (migration 0116); both survive baja -- no partial
- * `WHERE fecha_baja IS NULL`, unlike medico.matricula;
- * the CUIL check-digit algorithm lives in
- * `modules/pacientes/domain/paciente.ts` (application layer).
+ * Personal data: never pass paciente fields to any logger.
+ * DB unique constraints on CUIL and DNI apply across all rows including dadas de baja (no partial index).
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { buscarPersonasPorNombre } from "@/shared/db/busqueda-persona";
 
-// ============================================================================
-// Listing (4.5: search by nombre/apellido/dni + soloVigentes + pagination). The
-// UI layer (app/(app)/pacientes/**) is responsible for NEVER
-// putting the `search` term in a URL/query string (DP-24) -- this function
-// itself is agnostic to how the caller obtained `search`.
-// ============================================================================
+// Callers must never pass `search` via URL/query string.
 
 export interface ListPacientesFilter {
   tenantId: string;
@@ -50,7 +37,6 @@ async function buildWhere(tx: Prisma.TransactionClient, filter: ListPacientesFil
 
   if (filter.search && filter.search.trim().length > 0) {
     const term = filter.search.trim();
-    // Nombre and apellido: the shared persona rule (every word, any order, accent-insensitive).
     const porNombre = await buscarPersonasPorNombre(tx, "paciente", filter.tenantId, term);
     where.OR = [{ id: { in: porNombre } }, { dni: { contains: term } }, { cuil: { contains: term } }];
   }
@@ -75,10 +61,6 @@ export async function listPacientes(tx: Prisma.TransactionClient, filter: ListPa
 
   return { items: rows, total, page: filter.page, pageSize: filter.pageSize };
 }
-
-// ============================================================================
-// Read for action handlers
-// ============================================================================
 
 export interface PacienteParaAccion {
   id: string;
@@ -120,14 +102,7 @@ export async function getPacienteParaAccion(tx: Prisma.TransactionClient, tenant
   return tx.paciente.findUnique({ where: { id, tenantId }, select: SELECT_PARA_ACCION });
 }
 
-/**
- * Locks the target paciente row (`SELECT ... FOR UPDATE`) BEFORE any caller
- * reads its current state -- same discipline as
- * modules/proveedores/infrastructure/proveedor-repository.ts's
- * `lockProveedorParaAccion` (M3 review finding, applied here from the
- * start per this task's binding rules). Returns `false` when no row
- * matches.
- */
+/** Acquires `SELECT ... FOR UPDATE` before reading state to serialize concurrent edits/bajas/reactivaciones. */
 export async function lockPacienteParaAccion(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM fsj.paciente WHERE id = ${id}::uuid AND tenant_id = ${tenantId}::uuid FOR UPDATE
@@ -135,7 +110,7 @@ export async function lockPacienteParaAccion(tx: Prisma.TransactionClient, tenan
   return rows.length === 1;
 }
 
-/** `true` if some OTHER paciente in the SAME tenant already has this cuil -- migration 0007's `uq_paciente_cuil` has NO partial `WHERE fecha_baja IS NULL`, so this is unique regardless of baja (a cuil can never be reused by a different person even after the original paciente is given de baja). */
+/** Checks all rows including dadas de baja: DB constraint `uq_paciente_cuil` has no `WHERE fecha_baja IS NULL` filter. */
 export async function existeCuil(tx: Prisma.TransactionClient, tenantId: string, cuil: string, excludeId?: string): Promise<boolean> {
   const row = await tx.paciente.findFirst({
     where: { tenantId, cuil, ...(excludeId ? { id: { not: excludeId } } : {}) },
@@ -144,7 +119,7 @@ export async function existeCuil(tx: Prisma.TransactionClient, tenantId: string,
   return row !== null;
 }
 
-/** `true` if some OTHER paciente in the SAME tenant already has this dni -- migration 0116's `uq_paciente_dni`, unique regardless of baja like the cuil. */
+/** Checks all rows including dadas de baja: DB constraint `uq_paciente_dni` has no `WHERE fecha_baja IS NULL` filter. */
 export async function existeDni(tx: Prisma.TransactionClient, tenantId: string, dni: string, excludeId?: string): Promise<boolean> {
   const row = await tx.paciente.findFirst({
     where: { tenantId, dni, ...(excludeId ? { id: { not: excludeId } } : {}) },
@@ -152,10 +127,6 @@ export async function existeDni(tx: Prisma.TransactionClient, tenantId: string, 
   });
   return row !== null;
 }
-
-// ============================================================================
-// Writes
-// ============================================================================
 
 export interface NuevoPacienteInput {
   tenantId: string;

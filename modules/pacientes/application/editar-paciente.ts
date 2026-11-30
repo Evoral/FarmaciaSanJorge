@@ -1,12 +1,6 @@
 /**
- * `editarPaciente` (M06, FASE 4 point 4.5). Optimistic concurrency
- * (compare-and-swap) PLUS a row lock taken BEFORE the state is read --
- * same pattern as modules/proveedores/application/editar-proveedor.ts:
- * `lockPacienteParaAccion` first, then a FRESH read
- * (`getPacienteParaAccion`), so a concurrent baja/reactivación/edit on the
- * SAME paciente serializes against this one, and a paciente given de baja
- * while this edit was in flight is correctly detected as a conflict.
- * HEALTH-ADJACENT DATA (DP-24): see crear-paciente.ts's doc comment.
+ * Acquires a row lock before reading state and uses compare-and-swap (`versionMatches`)
+ * so concurrent baja, reactivación, or edit is detected as a conflict. Never log paciente fields.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
@@ -17,10 +11,6 @@ import { existeCuil, existeDni, getPacienteParaAccion, lockPacienteParaAccion, u
 import type { PacienteParaAccion } from "../infrastructure/paciente-repository";
 import { crearPacienteInput } from "./crear-paciente";
 
-/**
- * The alta's schema plus what only an edit carries: the fields' rules live once, in
- * crear-paciente.ts, so the alta and the edición can never accept different data.
- */
 const editarPacienteInput = crearPacienteInput.extend({
   id: uuid,
   /** Required (no default): an omitted value must never silently revoke an existing consent. */
@@ -37,19 +27,18 @@ const editarPacienteInput = crearPacienteInput.extend({
     nroCredencial: z.string().nullable(),
     sexo: z.string().nullable(),
     aceptaRecordatoriosWhatsapp: z.boolean(),
-    // Migration 0099: defaulted like the receta's version fields, so a client that predates them still compares.
+    // Defaulted to null so clients predating domicilio fields still pass version comparison.
     domicilio: z.string().nullable().default(null),
     domicilioEntrega: z.string().nullable().default(null),
   }),
 });
 
 export type EditarPacienteInput = z.infer<typeof editarPacienteInput>;
-/** Pre-transform wire shape -- see crear-paciente.ts's `CrearPacienteWireInput` doc comment. */
 export type EditarPacienteWireInput = z.input<typeof editarPacienteInput>;
 
 export const CONCURRENCY_MESSAGE = "El paciente fue modificado por otra persona, recargá.";
 
-/** `fecha_nacimiento` is a DB `date` (no time component) -- compare/serialize as its `YYYY-MM-DD` slice, not full ISO-with-time, so a round trip through the DB never spuriously looks "changed". */
+/** `fecha_nacimiento` is a DB `date` (no time): compare as `YYYY-MM-DD` to avoid spurious time-component diffs. */
 function fechaToISODate(d: Date | null): string | null {
   return d ? d.toISOString().slice(0, 10) : null;
 }

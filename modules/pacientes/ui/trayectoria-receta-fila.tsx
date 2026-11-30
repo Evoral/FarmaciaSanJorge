@@ -1,20 +1,6 @@
 /**
- * One receta of the Trayectoria as a row of the recetas table. Two server
- * components feed `shared/ui/fila-desplegable.tsx` (the only client piece,
- * which just holds the open/closed state): `TrayectoriaRecetaCeldas` renders
- * the summary cells (número, ingreso, qué pide, médico, estado, etapa and,
- * with `acceso.presupuesto`, the presupuesto total) and
- * `TrayectoriaRecetaDetalle` renders the expanded body (the 5-step journey, a
- * per-item table with presupuesto / preparación / libro, and the receta-level
- * facts: entrega, archivo, presupuesto vigente).
- *
- * The summary cells carry no links on purpose (the whole row toggles on
- * click); the link to the receta lives in the detail.
- *
- * Optional blocks and links follow `acceso` (openspec/specs/trayectoria-paciente/spec.md,
- * "Visibility per role"): a block the session cannot see is omitted, and a
- * link to a detail page is rendered only when the session holds that page's
- * permiso. HEALTH-ADJACENT DATA (DP-24): the hrefs carry only opaque ids.
+ * Trayectoria receta row (openspec/specs/trayectoria-paciente/spec.md). Summary cells carry no links because
+ * the whole row toggles on click; detail links and blocks follow `acceso` and use opaque IDs only.
  */
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -34,12 +20,10 @@ interface RecetaFilaProps {
   zonaHoraria: string;
 }
 
-/** Accessible name of a receta row (completes the toggle button's label). */
 export function etiquetaReceta(receta: RecetaTrayectoria): string {
   return `Receta Nº ${receta.numeroInterno}`;
 }
 
-/** Total column count of the recetas table: toggle + 6 fixed columns + presupuesto (only with `acceso.presupuesto`). */
 export function columnasTablaRecetas(acceso: AccesoTrayectoria): number {
   return acceso.presupuesto ? 8 : 7;
 }
@@ -198,14 +182,12 @@ function TextoPresupuestoTotal({ presupuesto }: { presupuesto: PresupuestoTrayec
   );
 }
 
-/** "Cápsulas ×60 · Minoxidil 2,5 mg (+1 ítem)" -- the "Qué pide" cell: the first item plus how many more the receta has. */
 function TextoQuePide({ items }: { items: ItemTrayectoria[] }) {
   const resumen = resumenItems(items);
   if (!resumen) return <span className="text-zinc-500">Sin ítems</span>;
   const { primero, restantes } = resumen;
   const drogas = primero.drogas.length > 0 ? ` · ${primero.drogas.join(", ")}` : "";
   const masItems = restantes > 0 ? ` (+${restantes} ítem${restantes === 1 ? "" : "s"})` : "";
-  // A long droga list is capped at two lines; the full text is in the tooltip.
   return (
     <span className="line-clamp-2 block max-w-xs break-words" title={`${FORMA_FARMACEUTICA_LABELS[primero.formaFarmaceutica]} ×${primero.cantidadUnidades}${drogas}${masItems}`}>
       {FORMA_FARMACEUTICA_LABELS[primero.formaFarmaceutica]} ×{primero.cantidadUnidades}
@@ -215,7 +197,6 @@ function TextoQuePide({ items }: { items: ItemTrayectoria[] }) {
   );
 }
 
-/** "Libro, en curso" / "Completa" -- the first step of the journey that is not done yet. */
 function TextoEtapa({ receta }: { receta: RecetaTrayectoria }) {
   const etapa = etapaActual(receta.pasos);
   if (!etapa) return <span>Completa</span>;
@@ -226,7 +207,6 @@ function TextoEtapa({ receta }: { receta: RecetaTrayectoria }) {
   );
 }
 
-/** The summary `<td>`s of a receta row, in the table's column order (after the toggle cell). */
 export function TrayectoriaRecetaCeldas({ receta, acceso, zonaHoraria }: RecetaFilaProps) {
   return (
     <>
@@ -251,7 +231,6 @@ export function TrayectoriaRecetaCeldas({ receta, acceso, zonaHoraria }: RecetaF
   );
 }
 
-/** The expanded body of a receta row. */
 export function TrayectoriaRecetaDetalle({ receta, acceso, zonaHoraria }: RecetaFilaProps) {
   const { entrega, lote } = receta;
 

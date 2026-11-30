@@ -1,8 +1,4 @@
-/**
- * Header of `/clientes/[id]/trayectoria`: breadcrumbs back to the list, apellido, nombre, estado (vigente / dado de
- * baja + motivo), DNI and nro. de credencial. Server component. HEALTH-ADJACENT DATA (DP-24, Ley 25.326): rendered only
- * for sessions that passed `pacientes.gestionar`; none of these values may go into a URL or a log.
- */
+/** Health-adjacent data (Ley 25.326): rendered only behind `pacientes.gestionar`; never expose in URLs or logs. */
 import { PageHeader } from "@/shared/ui/page-header";
 import { ToneBadge } from "@/shared/ui/status-badge";
 import type { PacienteTrayectoria } from "../domain/trayectoria";

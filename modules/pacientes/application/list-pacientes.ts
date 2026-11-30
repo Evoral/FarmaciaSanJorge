@@ -1,25 +1,14 @@
-/**
- * `listPacientes` (M06, FASE 4 point 4.5). Read-only, gated on
- * `pacientes.gestionar` (plan §7: "pacientes.*"). HEALTH-ADJACENT DATA
- * (DP-24): the UI layer is responsible for never putting `search` in a
- * URL/query string (see app/(app)/pacientes/page.tsx's doc
- * comment) -- this query itself has no opinion on transport, only that the
- * caller already passed authorization.
- */
+/** Health-adjacent data: callers must never place `search` in a URL or query string. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { listPacientes as listPacientesRepo } from "../infrastructure/paciente-repository";
 import type { PacienteListItem as PacienteListItemRepo } from "../infrastructure/paciente-repository";
 import { normalizarTelefonoWhatsappAR } from "../domain/recurrentes";
 
-/**
- * A listed paciente plus the `wa.me` shortcut of the "WhatsApp" button (`null` when the teléfono is missing or not a
- * valid Argentine number). The raw teléfono is not sent to the client. Same deliberate exception as the recurrentes
- * view (domain/recurrentes.ts): an external link the person clicks, never logged or stored by this system.
- */
+/** Raw `telefono` is omitted from client payloads; `whatsappUrl` is a deliberate external `wa.me` link, never logged or stored. */
 export type PacienteListItem = Omit<PacienteListItemRepo, "telefono"> & { whatsappUrl: string | null };
 
-/** Own result type (built here, not re-exported from infrastructure) so modules/pacientes/ui/buscar-pacientes-action.ts derives its item type from the application layer (eslint.config.mjs's appBoundaryPatterns forbids reaching into infrastructure/ from any modules/**\/*.ts file, not just app/**). */
+/** Defined here (not re-exported from infrastructure/) so ui/ respects module boundary lint rules. */
 export interface ListPacientesResult {
   items: PacienteListItem[];
   total: number;

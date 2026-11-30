@@ -1,7 +1,4 @@
-/**
- * "Resumen" strip of the Trayectoria: counters over ALL the paciente's recetas (not just the visible page), one cell
- * each in a single panel. Server component. HEALTH-ADJACENT DATA (DP-24): shown only behind `pacientes.gestionar`.
- */
+/** Health-adjacent data: rendered only behind `pacientes.gestionar`. */
 import { formatFecha } from "@/shared/format/fecha";
 import type { ResumenTrayectoria } from "../domain/trayectoria";
 

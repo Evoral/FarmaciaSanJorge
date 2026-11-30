@@ -1,23 +1,7 @@
 /**
- * Pure derivation for the paciente "Trayectoria" view
- * (openspec/specs/trayectoria-paciente/spec.md): everything a paciente went through,
- * receta by receta -- Ingreso -> Preparación -> Libro -> Entrega -> Archivo.
- * No I/O, no Prisma (eslint's domainBoundaryPatterns enforce this).
- *
- * HEALTH-ADJACENT DATA (Ley 25.326, DP-24 unresolved): this file only SHAPES
- * data the infrastructure layer already read under `pacientes.gestionar`;
- * it never logs and nothing here may end up in a URL (see
- * `modules/pacientes/application/get-trayectoria-paciente.ts` and `ui/*`).
- *
- * Shape of the data flow:
- *   infrastructure/trayectoria-repository.ts  ->  `TrayectoriaCruda` (raw rows)
- *   application/get-trayectoria-paciente.ts   ->  `armarTrayectoria()` (this file)
- *   ui/trayectoria-*.tsx                      ->  renders `TrayectoriaPaciente`
- *
- * Optional blocks (presupuesto, preparación, libro, archivo) arrive as EMPTY
- * arrays when the session cannot see them (the repository does not even
- * query them); `AccesoTrayectoria` tells the UI which blocks to render, so
- * "no data" and "not allowed" are never confused.
+ * Paciente Trayectoria derivation (openspec/specs/trayectoria-paciente/spec.md).
+ * Health-adjacent data (Ley 25.326): never log or expose in URLs.
+ * `AccesoTrayectoria` distinguishes "not allowed" from "no data" so empty arrays are never misread.
  */
 import { Decimal, dec } from "@/shared/decimal";
 import { esRecetaEnCurso } from "@/modules/recetas/domain/receta";
@@ -26,14 +10,9 @@ import { etiquetaEstadoVisual, resolverEstadoVisualAsiento } from "@/modules/lib
 import type { EstadoLoteArchivoValue } from "@/modules/archivo/domain/lote-archivo";
 import type { ModalidadEntrega } from "@/modules/entregas/domain/entrega";
 
-// ============================================================================
-// Constants and labels
-// ============================================================================
-
-/** Recetas per page of the Trayectoria (spec: page size 10). */
 export const PAGE_SIZE_TRAYECTORIA = 10;
 
-/** Upper bound of the `?page=` value accepted by the use case; callers clamp to it (the repository then clamps to the last real page). */
+/** Upper bound accepted by the use case; the repository clamps to the last real page. */
 export const PAGE_MAX_TRAYECTORIA = 100_000;
 
 export const PASOS_JORNADA = ["INGRESO", "PREPARACION", "LIBRO", "ENTREGA", "ARCHIVO"] as const;
@@ -47,7 +26,7 @@ export const PASO_JORNADA_LABELS: Readonly<Record<PasoJornadaId, string>> = {
   ARCHIVO: "Archivo",
 };
 
-/** Where one step of a receta's journey stands. `NO_APLICA`: it will never happen (ANULADA receta). */
+/** `NO_APLICA` means the step will never happen (e.g. ANULADA receta). */
 export type EstadoPaso = "COMPLETO" | "EN_CURSO" | "PENDIENTE" | "SIN_EFECTO" | "NO_APLICA";
 
 export const ESTADO_PASO_LABELS: Readonly<Record<EstadoPaso, string>> = {
@@ -66,34 +45,15 @@ export const MODALIDAD_ENTREGA_LABELS: Readonly<Record<ModalidadEntrega, string>
 export type EstadoPreparacionTrayectoria = "INICIADA" | "CONFIRMADA" | "DESCARTADA";
 export type EstadoVisualAsientoTrayectoria = "VIGENTE" | "ANULADO" | "SIN_EFECTO";
 
-// ============================================================================
-// Which optional blocks the session may see
-// ============================================================================
-
-/**
- * Derived from the session's permisos by the use case (`can()`), then used
- * twice: the repository only loads the blocks that are `true`, and the UI
- * only renders (and links to) what is `true`. Each link flag is the permiso
- * of the target detail page's own layout guard.
- */
+/** Derived from session permisos via `can()`; gates both repository queries and UI blocks/links. */
 export interface AccesoTrayectoria {
-  /** `cotizaciones.ver` */
   presupuesto: boolean;
-  /** `preparaciones.iniciar` (also gates the link to /preparaciones/[id]) */
   preparacion: boolean;
-  /** `libro.ver` (also gates the link to /libro/[id]) */
   libro: boolean;
-  /** `archivo.lotes.gestionar` (also gates the link to /archivo/[id]) */
   archivo: boolean;
-  /** `recetas.crear` -> /recetas/[id] */
   linkReceta: boolean;
-  /** `entregas.registrar` -> /entregas/[recetaId] */
   linkEntrega: boolean;
 }
-
-// ============================================================================
-// Raw input (what the repository reads)
-// ============================================================================
 
 export interface PacienteTrayectoria {
   id: string;
@@ -105,7 +65,6 @@ export interface PacienteTrayectoria {
   motivoBaja: string | null;
 }
 
-/** One `estado` group of ALL the paciente's recetas -- the repository's single aggregate query. */
 export interface GrupoRecetasCrudo {
   estado: EstadoReceta;
   cantidad: number;
@@ -131,13 +90,11 @@ export interface ItemCrudo {
   descripcion: string | null;
   formaFarmaceutica: FormaFarmaceutica;
   cantidadUnidades: number;
-  /** Droga names, in componente order. */
   drogas: string[];
 }
 
 export interface CotizacionCruda {
   itemRecetaId: string;
-  /** Decimal string. */
   precioFinal: string;
   esParcial: boolean;
   esIncompleta: boolean;
@@ -154,7 +111,6 @@ export interface PreparacionCruda {
   motivoDescarte: string | null;
 }
 
-/** The SISTEMA asiento of an item's CONFIRMADA preparación, with the facts `resolverEstadoVisualAsiento` needs. */
 export interface AsientoCrudo {
   id: string;
   itemRecetaId: string;
@@ -182,9 +138,7 @@ export interface LoteCrudo {
 export interface TrayectoriaCruda {
   paciente: PacienteTrayectoria;
   grupos: GrupoRecetasCrudo[];
-  /** The requested page of recetas (newest first). */
   recetas: RecetaCruda[];
-  /** Page actually served (the requested one, clamped to the last). */
   page: number;
   zonaHoraria: string;
   items: ItemCrudo[];
@@ -195,17 +149,11 @@ export interface TrayectoriaCruda {
   lotes: LoteCrudo[];
 }
 
-// ============================================================================
-// Output (what the UI renders)
-// ============================================================================
-
 export interface ResumenTrayectoria {
   total: number;
-  /** Not ENTREGADA / ANULADA. */
   enCurso: number;
   entregadas: number;
   anuladas: number;
-  /** Latest `fechaIngreso` over ALL recetas, `null` without recetas. */
   ultimaAtencion: Date | null;
 }
 
@@ -217,7 +165,6 @@ export interface PaginacionTrayectoria {
 }
 
 export interface PresupuestoTrayectoria {
-  /** Decimal string: sum of the latest cotización of every cotizado item. */
   total: string;
   itemsCotizados: number;
   itemsSinCotizar: number;
@@ -247,7 +194,6 @@ export interface AsientoItemTrayectoria {
   numeroCorrelativo: string;
   fechaAsiento: Date;
   estadoVisual: EstadoVisualAsientoTrayectoria;
-  /** Same wording as the libro pages ("Vigente", "Anulado", "Sin efecto por asiento Nº X"). */
   etiquetaEstado: string;
 }
 
@@ -257,11 +203,8 @@ export interface ItemTrayectoria {
   formaFarmaceutica: FormaFarmaceutica;
   cantidadUnidades: number;
   drogas: string[];
-  /** Vigente cotización (INV-R06); `null` when never cotizado or the block is not visible. */
   cotizacion: ItemCotizacionTrayectoria | null;
-  /** Oldest first; empty when none or the block is not visible. */
   preparaciones: PreparacionItemTrayectoria[];
-  /** `null` when there is none or the block is not visible. */
   asiento: AsientoItemTrayectoria | null;
 }
 
@@ -293,11 +236,10 @@ export interface RecetaTrayectoria {
   estado: EstadoReceta;
   motivoAnulacion: string | null;
   items: ItemTrayectoria[];
-  /** `null` when the block is not visible or no item has a cotización. */
   presupuesto: PresupuestoTrayectoria | null;
   entrega: EntregaTrayectoria | null;
   lote: LoteTrayectoria | null;
-  /** Only the steps the session may see, in journey order. */
+  /** Only steps visible to the session, in journey order. */
   pasos: PasoTrayectoria[];
 }
 
@@ -307,15 +249,10 @@ export interface TrayectoriaPaciente {
   resumen: ResumenTrayectoria;
   recetas: RecetaTrayectoria[];
   paginacion: PaginacionTrayectoria;
-  /** The tenant's zona horaria, to show timestamptz values as the farmacia's calendar day. */
+  /** Tenant time zone for displaying timestamptz values as the farmacia's calendar day. */
   zonaHoraria: string;
 }
 
-// ============================================================================
-// Resumen / pagination
-// ============================================================================
-
-/** Counters over ALL the paciente's recetas (not just the page), from the repository's grouped aggregate. */
 export function calcularResumen(grupos: readonly GrupoRecetasCrudo[]): ResumenTrayectoria {
   let total = 0;
   let enCurso = 0;
@@ -341,15 +278,10 @@ export function calcularResumen(grupos: readonly GrupoRecetasCrudo[]): ResumenTr
   };
 }
 
-/** Clamps `page` into `[1, totalPages]` (an empty result still has one page). */
 export function calcularPaginacion(total: number, page: number, pageSize: number = PAGE_SIZE_TRAYECTORIA): PaginacionTrayectoria {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   return { page: Math.min(Math.max(1, page), totalPages), pageSize, total, totalPages };
 }
-
-// ============================================================================
-// Presupuesto
-// ============================================================================
 
 /** INV-R06: the vigente cotización of an item is the one with the highest `calculadaEn`. */
 export function cotizacionVigentePorItem(cotizaciones: readonly CotizacionCruda[]): Map<string, CotizacionCruda> {
@@ -361,11 +293,6 @@ export function cotizacionVigentePorItem(cotizaciones: readonly CotizacionCruda[
   return vigente;
 }
 
-/**
- * Sum of the vigente cotización of each item of ONE receta. `null` when no
- * item was ever cotizado (nothing to add up). Items without cotización are
- * counted in `itemsSinCotizar` so the UI can say the total is incomplete.
- */
 export function calcularPresupuesto(itemIds: readonly string[], cotizaciones: readonly CotizacionCruda[]): PresupuestoTrayectoria | null {
   const vigentes = cotizacionVigentePorItem(cotizaciones);
   let total = new Decimal(0);
@@ -384,17 +311,12 @@ export function calcularPresupuesto(itemIds: readonly string[], cotizaciones: re
   return { total: total.toString(), itemsCotizados: cotizados, itemsSinCotizar: itemIds.length - cotizados, esParcial, esIncompleta };
 }
 
-// ============================================================================
-// Journey steps
-// ============================================================================
-
-/** An ANULADA receta never advances: a step that has not been reached will never be. */
+/** An ANULADA receta never advances: unreached steps become NO_APLICA. */
 function aplicarAnulada(estadoReceta: EstadoReceta, estado: EstadoPaso): EstadoPaso {
   if (estadoReceta === "ANULADA" && (estado === "PENDIENTE" || estado === "EN_CURSO")) return "NO_APLICA";
   return estado;
 }
 
-/** Preparación: COMPLETO when every item has a CONFIRMADA preparación; EN_CURSO when some has a CONFIRMADA or INICIADA one. */
 export function estadoPasoPreparacion(estadoReceta: EstadoReceta, items: readonly Pick<ItemTrayectoria, "preparaciones">[]): EstadoPaso {
   const confirmados = items.filter((i) => i.preparaciones.some((p) => p.estado === "CONFIRMADA")).length;
   const iniciados = items.filter((i) => i.preparaciones.some((p) => p.estado === "INICIADA")).length;
@@ -404,12 +326,6 @@ export function estadoPasoPreparacion(estadoReceta: EstadoReceta, items: readonl
   return aplicarAnulada(estadoReceta, estado);
 }
 
-/**
- * Libro: COMPLETO when every item's asiento is VIGENTE; SIN_EFECTO when every
- * item has an asiento and none is in effect (anulados / rectificados);
- * EN_CURSO for anything in between (including an item that has no asiento
- * yet); PENDIENTE without asientos.
- */
 export function estadoPasoLibro(estadoReceta: EstadoReceta, items: readonly Pick<ItemTrayectoria, "asiento">[]): EstadoPaso {
   const conAsiento = items.filter((i) => i.asiento !== null);
   const vigentes = conAsiento.filter((i) => i.asiento!.estadoVisual === "VIGENTE").length;
@@ -423,24 +339,15 @@ export function estadoPasoLibro(estadoReceta: EstadoReceta, items: readonly Pick
   return aplicarAnulada(estadoReceta, estado);
 }
 
-/**
- * Entrega: COMPLETO once delivered (an ENVIO still waiting for the firma is EN_CURSO). A RETIRO_VENCIDO receta has no
- * entrega yet and keeps the step PENDIENTE (not NO_APLICA: it can be reactivated and delivered; not SIN_EFECTO: nothing
- * was undone); the receta's own estado badge says "Retiro vencido".
- */
+/** RETIRO_VENCIDO stays PENDIENTE (not NO_APLICA or SIN_EFECTO) because it can still be reactivated and delivered. */
 export function estadoPasoEntrega(estadoReceta: EstadoReceta, entrega: Pick<EntregaTrayectoria, "modalidad" | "firmaRecibida"> | null): EstadoPaso {
   if (entrega) return entrega.modalidad === "ENVIO" && !entrega.firmaRecibida ? "EN_CURSO" : "COMPLETO";
   return aplicarAnulada(estadoReceta, "PENDIENTE");
 }
 
-/** Archivo: COMPLETO once the receta belongs to a lote, PENDIENTE otherwise (ENTREGADA and ANULADA recetas are both archivable). */
 export function estadoPasoArchivo(lote: LoteTrayectoria | null): EstadoPaso {
   return lote ? "COMPLETO" : "PENDIENTE";
 }
-
-// ============================================================================
-// Assembly
-// ============================================================================
 
 function agrupar<T, K>(filas: readonly T[], clave: (fila: T) => K): Map<K, T[]> {
   const mapa = new Map<K, T[]>();
@@ -470,7 +377,6 @@ function asientoItem(asiento: AsientoCrudo): AsientoItemTrayectoria {
   };
 }
 
-/** Builds the page's recetas, each with its items, journey steps, presupuesto, entrega and lote. */
 export function armarRecetasTrayectoria(cruda: TrayectoriaCruda, acceso: AccesoTrayectoria): RecetaTrayectoria[] {
   const itemsPorReceta = agrupar(cruda.items, (i) => i.recetaId);
   const cotizacionesPorItem = cotizacionVigentePorItem(cruda.cotizaciones);
@@ -536,7 +442,6 @@ export function armarRecetasTrayectoria(cruda: TrayectoriaCruda, acceso: AccesoT
   });
 }
 
-/** The whole view model of the Trayectoria page. */
 export function armarTrayectoria(cruda: TrayectoriaCruda, acceso: AccesoTrayectoria): TrayectoriaPaciente {
   const resumen = calcularResumen(cruda.grupos);
   return {
@@ -549,17 +454,11 @@ export function armarTrayectoria(cruda: TrayectoriaCruda, acceso: AccesoTrayecto
   };
 }
 
-/**
- * The step a receta is currently at, for the collapsed summary of its card:
- * the first step that is neither COMPLETO nor NO_APLICA (SIN_EFECTO counts --
- * it needs attention). `null` when every visible step is done, i.e. the
- * journey is complete. Only the steps the session may see are considered.
- */
+/** First visible step that is neither COMPLETO nor NO_APLICA (SIN_EFECTO counts because it needs attention). */
 export function etapaActual(pasos: readonly PasoTrayectoria[]): PasoTrayectoria | null {
   return pasos.find((p) => p.estado !== "COMPLETO" && p.estado !== "NO_APLICA") ?? null;
 }
 
-/** First item of a receta plus how many more there are, for the collapsed summary. `null` when it has no items. */
 export function resumenItems(items: readonly ItemTrayectoria[]): { primero: ItemTrayectoria; restantes: number } | null {
   const [primero] = items;
   return primero ? { primero, restantes: items.length - 1 } : null;

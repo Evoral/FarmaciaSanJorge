@@ -1,19 +1,6 @@
 /**
- * `listPacientesRecurrentes` (openspec/specs/pacientes-recurrentes/spec.md): the
- * patients who periodically order the same preparation, when their next order
- * is expected, and a ready-to-open WhatsApp reminder link. Read-only, gated on
- * `pacientes.gestionar`; reads are not audited (project convention).
- *
- * HEALTH-ADJACENT DATA (DP-24, Ley 25.326): nothing here is logged, and the
- * only inputs (`ventana`, `page`) are non-identifying -- they are what the
- * page may put in OUR URL. The raw `telefono` never leaves this use case: the
- * rows carry only the resulting `wa.me` URL (phone + message by design, an
- * external link the person clicks; see `construirUrlWhatsapp`) or the reason
- * the button is not available.
- *
- * The farmacia name and time zone come from the tenant row, and "today" is the
- * server clock read in the tenant's zone, so the estados do not depend on the
- * server's own zone.
+ * Pacientes recurrentes query (openspec/specs/pacientes-recurrentes/spec.md). Ley 25.326: never log paciente fields.
+ * Only non-identifying `ventana`/`page` may appear in internal URLs; raw `telefono` never leaves this use case.
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
@@ -37,14 +24,11 @@ const listPacientesRecurrentesInput = z.object({
   page: z.number().int().min(1).max(PAGE_MAX_RECURRENTES).default(1),
 });
 
-/** Pre-transform wire shape: both fields optional (defaults `proximos` / page 1). */
 export type ListPacientesRecurrentesInput = z.input<typeof listPacientesRecurrentesInput>;
 
-/** `disponible: true` carries the `wa.me` link; otherwise the reason (the UI links to the paciente's Datos tab to fix it). */
 export type WhatsappRecurrente = { disponible: true; url: string } | { disponible: false; motivo: MotivoSinWhatsapp };
 
 export interface PacienteRecurrenteVista {
-  /** Stable React key. */
   clave: string;
   pacienteId: string;
   nombre: string;
@@ -64,9 +48,8 @@ export interface ListaPacientesRecurrentes {
   ventana: VentanaRecurrentes;
   filas: PacienteRecurrenteVista[];
   paginacion: PaginacionTrayectoria;
-  /** Rows per window (before pagination), so the UI can hint at what the other window holds. */
+  /** Unpaginated counts per window so the UI can hint at the other tab. */
   conteo: { proximos: number; todos: number };
-  /** The tenant's zona horaria, to show `ultimoPedido` as the farmacia's calendar day. */
   zonaHoraria: string;
 }
 

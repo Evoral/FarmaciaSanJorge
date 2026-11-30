@@ -1,17 +1,6 @@
 /**
- * `getTrayectoriaPaciente` (openspec/specs/trayectoria-paciente/spec.md): read-only
- * "everything this paciente went through, receta by receta", for
- * `/pacientes/[id]/trayectoria`. HEALTH-ADJACENT DATA (DP-24, Ley 25.326):
- * gated on `pacientes.gestionar`, never logged, and the URL carries only the
- * opaque paciente id and a plain `?page=` integer.
- *
- * `defineQuery` takes ONE permiso (and a denial writes an ACCESO_DENEGADO
- * audit row), so the optional blocks use `can()` instead of other
- * `defineQuery` use cases: presupuesto (`cotizaciones.ver`), preparación
- * (`preparaciones.iniciar`), libro (`libro.ver`) and archivo
- * (`archivo.lotes.gestionar`) are not even queried when the session lacks
- * them. Reads are not audited (project convention). Returns `null` when the
- * paciente does not exist in the tenant (the page answers 404).
+ * Trayectoria query (openspec/specs/trayectoria-paciente/spec.md). Ley 25.326: never log or expose in URLs.
+ * Optional blocks use `can()` instead of nested `defineQuery` calls because `defineQuery` logs `ACCESO_DENEGADO` on denial.
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
@@ -31,7 +20,6 @@ const getTrayectoriaPacienteInput = z.object({
 
 export type GetTrayectoriaPacienteInput = z.input<typeof getTrayectoriaPacienteInput>;
 
-/** Each flag is the permiso of the block / of the target detail page's own layout guard. */
 export function accesoTrayectoria(session: AuthenticatedSession): AccesoTrayectoria {
   return {
     presupuesto: can(session, "cotizaciones.ver"),

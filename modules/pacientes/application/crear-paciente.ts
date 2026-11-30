@@ -1,13 +1,4 @@
-/**
- * `crearPaciente` (M06, FASE 4 point 4.5). ATP/FAR/DT share ONE permiso,
- * `pacientes.gestionar` (plan §7: "pacientes.*"). HEALTH-ADJACENT DATA
- * (DP-24): this handler's `audit` write is the ONLY place paciente fields
- * are ever persisted outside `fsj.paciente` itself -- `fsj.registro_auditoria`
- * is access-restricted to `auditoria.ver` (ADM, DT). Nothing here is ever
- * passed to a logger. The receta flow's quick-create is a separate command
- * with this same input and handler but `recetas.crear` as its permiso
- * (crear-paciente-desde-receta.ts).
- */
+/** Health-adjacent data: never log paciente fields; `audit` writes are restricted to `auditoria.ver`. */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
 import type { CommandHandlerArgs, CommandHandlerResult } from "@/shared/usecase";
@@ -48,43 +39,30 @@ export const crearPacienteInput = z.object({
   fechaNacimiento: fechaOpcional,
   nroCredencial: textoOpcional,
   sexo: textoOpcional,
-  /** The cliente's domicilio (openspec/specs/domicilios/spec.md): the receta import sends the one the document brings. */
+  /** Cliente domicilio (openspec/specs/domicilios/spec.md); receta import sends the document's value. */
   domicilio: domicilioOpcional,
 });
 
 export type CrearPacienteInput = z.infer<typeof crearPacienteInput>;
-/** Pre-transform wire shape (what a Server Action hands in from raw `FormData` -- everything as `string | undefined`, not yet normalized/validated) -- see modules/auditoria/application/list-registro-auditoria.ts's `WireInput` convention. */
 export type CrearPacienteWireInput = z.input<typeof crearPacienteInput>;
 
-/**
- * The alta of a new paciente by hand (the pacientes form and the receta's quick-create) requires the DNI: it is
- * what makes the paciente unique. `crearPacienteInput` keeps it optional for the edición and the receta import.
- */
+/** DNI is mandatory on manual alta (openspec/specs/dni-obligatorio/spec.md); `crearPacienteInput` keeps it optional for edición and receta import. */
 export const altaPacienteInput = crearPacienteInput.extend({ dni: dniObligatorio });
 
 /**
- * `pacientes.crear` (the pacientes form) is the ONLY entry point that can record
- * the consent for WhatsApp reminders (openspec/specs/pacientes-recurrentes/spec.md). It is
- * a separate schema ON PURPOSE: `crearPacienteInput` (also reused by the receta
- * PDF import, `recetas/application/importar-receta.ts`, on client-supplied JSON)
- * keeps its original shape and has no consent field, so a user holding only
- * `recetas.crear` cannot record an opt-in through the receta flow -- zod strips
- * the unknown key and the handler below stores `false`.
+ * Only `pacientes.crear` may record WhatsApp consent (openspec/specs/pacientes-recurrentes/spec.md).
+ * Kept separate from `crearPacienteInput` so `recetas.crear` / PDF import cannot set an opt-in via extra keys.
  */
 export const crearPacienteConConsentimientoInput = altaPacienteInput.extend({
   aceptaRecordatoriosWhatsapp: z.boolean().default(false),
-  /** The domicilio de entrega is loaded from the ficha only (openspec/specs/domicilios/spec.md): the receta flow never sets it. */
+  /** Domicilio de entrega is set from the ficha only, never from the receta flow (openspec/specs/domicilios/spec.md). */
   domicilioEntrega: domicilioOpcional,
 });
 
 export type CrearPacienteConConsentimientoInput = z.infer<typeof crearPacienteConConsentimientoInput>;
 export type CrearPacienteConConsentimientoWireInput = z.input<typeof crearPacienteConConsentimientoInput>;
 
-/**
- * Shared by `pacientes.crear` and the receta flow's `pacientes.crear-desde-receta` /
- * PDF import -- only the permiso differs. NEVER records a consent: a patient
- * created from the receta flow starts without it (`false`).
- */
+/** Shared by receta quick-create and PDF import; always forces WhatsApp consent to `false`. */
 export async function crearPacienteHandler(args: CommandHandlerArgs<CrearPacienteInput>): Promise<CommandHandlerResult<{ id: string }>> {
   return crearPacienteConConsentimiento(args, false, null);
 }

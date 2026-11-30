@@ -1,28 +1,7 @@
 /**
- * Prisma-backed reads for the paciente "Trayectoria" view
- * (openspec/specs/trayectoria-paciente/spec.md). HEALTH-ADJACENT DATA (DP-24, Ley
- * 25.326) -- every function runs inside an ALREADY OPEN tenant transaction
- * (RLS-scoped), filters by `tenantId` explicitly as well (raw SQL included),
- * and NONE of them ever passes a paciente field to a logger.
- *
- * Read pattern (no N+1, whatever the page size):
- *   1. the paciente (header fields only -- not the contact data of
- *      `getPacienteParaAccion`),
- *   2. ONE grouped aggregate over ALL the paciente's recetas (counters),
- *   3. ONE query for the requested page of recetas (newest first),
- *   4. one `IN (...)` query per block over the page's ids.
- * The optional blocks (`presupuesto`, `preparacion`, `libro`, `archivo`) are
- * queried ONLY when the caller says the session may see them -- they are not
- * fetched and then hidden. Queries run sequentially: they share one
- * interactive transaction (one connection), so there is nothing to gain from
- * issuing them concurrently.
- *
- * Cross-module reads (`fsj.cotizacion`, `fsj.preparacion`,
- * `fsj.asiento_recetario`, `fsj.entrega`, `fsj.lote_archivo_recetas`) go
- * against the shared schema, same convention as
- * `modules/recetas/infrastructure/receta-repository.ts`. The libro is
- * reached ONLY through preparacion -> SISTEMA asiento (+ its rectificativo
- * via `asientoOriginalId`) -- never by `pacienteTexto`, which is free text.
+ * Trayectoria read (openspec/specs/trayectoria-paciente/spec.md). Ley 25.326: never log paciente fields.
+ * Queries run sequentially on one interactive transaction; optional blocks are skipped when disallowed.
+ * Libro asientos are joined via `preparacion` (never `pacienteTexto`, which is unreliable free text).
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { ordenarComponentes } from "@/modules/elaboracion/domain/orden-componentes";
@@ -40,7 +19,6 @@ import type {
   TrayectoriaCruda,
 } from "../domain/trayectoria";
 
-/** Which optional blocks to read: the subset of `AccesoTrayectoria` that is about data (not links). */
 export type BloquesTrayectoria = Pick<AccesoTrayectoria, "presupuesto" | "preparacion" | "libro" | "archivo">;
 
 async function groupRecetasDelPaciente(tx: Prisma.TransactionClient, tenantId: string, pacienteId: string): Promise<GrupoRecetasCrudo[]> {
@@ -119,7 +97,7 @@ async function readItems(tx: Prisma.TransactionClient, tenantId: string, recetaI
   }));
 }
 
-/** INV-R06: the vigente cotización is the latest per item. `DISTINCT ON` over `cotizacion_item_receta_calculada_idx` returns ONE row per item and skips the heavy `detalle` json. */
+/** INV-R06: `DISTINCT ON` returns the latest cotización per item without loading the heavy `detalle` json. */
 async function readCotizacionesVigentes(tx: Prisma.TransactionClient, tenantId: string, itemIds: string[]): Promise<CotizacionCruda[]> {
   const rows = await tx.$queryRaw<{ item_receta_id: string; precio_final: string; es_parcial: boolean; es_incompleta: boolean; calculada_en: Date }[]>`
     SELECT DISTINCT ON (c.item_receta_id)
@@ -138,7 +116,7 @@ async function readCotizacionesVigentes(tx: Prisma.TransactionClient, tenantId: 
 }
 
 async function readPreparaciones(tx: Prisma.TransactionClient, tenantId: string, itemIds: string[]): Promise<PreparacionCruda[]> {
-  // `preparacion.item_receta_id` is a scalar without a Prisma relation (migration 0013): plain IN on it.
+  // `preparacion.item_receta_id` has no Prisma relation, so we filter directly on the scalar.
   const rows = await tx.preparacion.findMany({
     where: { tenantId, itemRecetaId: { in: itemIds } },
     orderBy: [{ iniciadaEn: "asc" }, { id: "asc" }],
@@ -148,9 +126,8 @@ async function readPreparaciones(tx: Prisma.TransactionClient, tenantId: string,
 }
 
 /**
- * The SISTEMA asiento of each item's preparación + the facts the libro's visual-state rule needs: a legacy per-ítem
- * asiento (`preparacion`) or a por-receta one (D8, migration 0082: `preparaciones`), which yields one row per ítem it
- * covers. Filtering on `origen` lets the planner use the partial unique indexes of migration 0014.
+ * Covers both legacy per-item (`preparacion`) and per-receta (`preparaciones`) SISTEMA asientos;
+ * filtering on `origen` lets Postgres use the partial unique indexes.
  */
 async function readAsientos(tx: Prisma.TransactionClient, tenantId: string, itemIds: string[]): Promise<AsientoCrudo[]> {
   const rows = await tx.asientoRecetario.findMany({
@@ -206,11 +183,6 @@ async function readLotes(tx: Prisma.TransactionClient, tenantId: string, loteIds
   return rows.map((r) => ({ id: r.id, numero: r.numero.toString(), estado: r.estado }));
 }
 
-/**
- * The raw Trayectoria of one paciente: header, counters, one page of recetas
- * and the requested blocks. `null` when the paciente does not exist in the
- * tenant. `page` is clamped to the last page.
- */
 export async function getTrayectoriaCruda(
   tx: Prisma.TransactionClient,
   tenantId: string,

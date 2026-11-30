@@ -1,12 +1,6 @@
 /**
- * Table of `/clientes/seguimiento` (openspec/specs/pacientes-recurrentes/spec.md).
- * Server component. HEALTH-ADJACENT DATA (DP-24): internal hrefs carry only the
- * opaque paciente id. The one external link, "WhatsApp" (`wa.me` with phone +
- * message), is built by the use case on purpose: it is the link the person
- * clicks to open WhatsApp, opened in a new tab and never logged or stored by
- * this system. When it is not available the reason is shown instead, linking to
- * the paciente's Datos tab so it can be fixed (consent, missing or invalid phone).
- * The page renders the empty state; this table only renders rows.
+ * Recurrentes table (openspec/specs/pacientes-recurrentes/spec.md). Internal hrefs use opaque paciente IDs only;
+ * the `wa.me` link is the deliberate external exception, opened in a new tab and never logged.
  */
 import Link from "next/link";
 import { ChevronRight, MessageCircle } from "lucide-react";

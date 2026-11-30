@@ -1,6 +1,6 @@
 "use server";
 
-/** Server Actions for `/clientes` (FASE 4 point 4.5). HEALTH-ADJACENT DATA (DP-24): none of these ever call a logger with paciente fields. */
+/** Health-adjacent data: never pass paciente fields to any logger. */
 import { revalidatePath } from "next/cache";
 import { crearPaciente } from "@/modules/pacientes/application/crear-paciente";
 import { editarPaciente } from "@/modules/pacientes/application/editar-paciente";
@@ -25,12 +25,11 @@ function optionalOrNull(formData: FormData, key: string): string | null {
   return value ?? null;
 }
 
-/** A checkbox only submits when checked (value "on"), so absence means `false` -- an unchecked box must be sent explicitly as `false`, never omitted. */
+/** Unchecked checkboxes are omitted from FormData; explicitly return `false` so consent is never omitted. */
 function checkbox(formData: FormData, key: string): boolean {
   return formData.get(key) === "on";
 }
 
-/** The hidden `version*` copy of a boolean field is serialized as "true"/"false". */
 function versionBoolean(formData: FormData, key: string): boolean {
   return formData.get(key) === "true";
 }

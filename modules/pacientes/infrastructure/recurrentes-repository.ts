@@ -1,25 +1,7 @@
 /**
- * Prisma-backed read for the "Pacientes recurrentes" view
- * (openspec/specs/pacientes-recurrentes/spec.md). HEALTH-ADJACENT DATA (DP-24, Ley
- * 25.326) -- runs inside an ALREADY OPEN tenant transaction (RLS-scoped),
- * filters by `tenantId` explicitly in every `where` as well (nested relations
- * included), and NEVER passes a paciente field to a logger.
- *
- * ONE batched read (no N+1): every item de receta of the last
- * `VENTANA_MESES` months, with its componentes (droga nombre, cantidad,
- * unidad, modo), its receta (id, fechaIngreso, estado) and its paciente
- * (id, nombre, apellido, telefono, aceptaRecordatoriosWhatsapp, fechaBaja).
- * ANULADA recetas, pacientes dados de baja and recetas outside the window are
- * filtered IN THE QUERY, so they are never loaded. The tenant row is read
- * for the time zone and the farmacia's display name.
- *
- * EXPLICIT `select` EVERYWHERE (never `include`, never a bare `findMany`):
- * `prisma/schema.prisma` still declares `fsj.receta.receta_fisica_recibida*`,
- * columns another migration already dropped from the shared database. A
- * query that selects every receta column (a bare `findMany`/`findUnique`, an
- * `include`, a nested `include`) fails at runtime with "column does not
- * exist". The `where` filters below only reference columns that exist.
- * See openspec/specs/trayectoria-paciente/spec.md and trayectoria-repository.ts.
+ * Pacientes recurrentes read (openspec/specs/pacientes-recurrentes/spec.md). Ley 25.326: never log paciente fields.
+ * Use explicit `select` everywhere (never `include` or bare `findMany`): `prisma/schema.prisma` declares
+ * dropped `receta_fisica_recibida*` columns that fail at runtime if selected.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { ordenarComponentes } from "@/modules/elaboracion/domain/orden-componentes";
@@ -27,7 +9,6 @@ import { inicioVentanaRecurrentes } from "../domain/recurrentes";
 import type { ItemRecurrenteCrudo, RecurrentesCrudos } from "../domain/recurrentes";
 import { simboloParaMostrar } from "@/modules/elaboracion/domain/concentracion";
 
-/** Columns of the tenant row this view needs: the time zone and the farmacia's name. */
 const SELECT_TENANT = { zonaHoraria: true, nombreFantasia: true, razonSocial: true } as const;
 
 const SELECT_ITEM = {
@@ -59,11 +40,6 @@ const SELECT_ITEM = {
   },
 } as const satisfies Prisma.ItemRecetaSelect;
 
-/**
- * The raw material of the Recurrentes view for `ahora`: the last 12 months of
- * items of vigente pacientes' non-ANULADA recetas, plus the tenant's time zone
- * and farmacia name. Ordered by item id only to make the read deterministic.
- */
 export async function getRecurrentesCrudos(tx: Prisma.TransactionClient, tenantId: string, ahora: Date): Promise<RecurrentesCrudos> {
   const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: SELECT_TENANT });
   const desde = inicioVentanaRecurrentes(ahora, tenant.zonaHoraria);

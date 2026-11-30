@@ -1,10 +1,6 @@
 /**
- * `darDeBajaPaciente` (M06, FASE 4 point 4.5, INV-G01). Sets `fecha_baja` +
- * `motivo_baja` (migration 0029) -- never deleted (forbid_delete trigger,
- * migration 0007). Locks the target row FIRST (`lockPacienteParaAccion`)
- * and reads its current state with a FRESH statement only afterward -- see
- * `modules/proveedores/application/dar-de-baja-proveedor.ts`'s doc comment
- * for the concurrent-double-baja race this closes.
+ * INV-G01: pacientes are soft-deleted (`forbid_delete` trigger), never physically deleted.
+ * Locks the row before reading state to prevent a concurrent double-baja race.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";

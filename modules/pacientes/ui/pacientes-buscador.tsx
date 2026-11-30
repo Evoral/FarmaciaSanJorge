@@ -1,16 +1,6 @@
 "use client";
 
-/**
- * Search + results for `/clientes` (FASE 4 point 4.5, DP-24). The search term (nombre, apellido or DNI -- both identifying)
- * only ever travels through `buscarPacientesAction` (a POST'd Server Action call, never a `<form method="get">` page
- * navigation), so it never appears in the URL/query string. Starts from the server-rendered
- * `itemsIniciales`/`totalInicial` (the page's own default, non-identifying `estado`-filtered listing).
- *
- * The search is an AUTOCOMPLETE over that same action (same pattern as modules/entregas/ui/entregas-buscador.tsx):
- * typing lists the matching pacientes and picking one opens its Datos (opaque id in the URL). Its last row ("Ver todas
- * las coincidencias") applies the term to the table below instead; clearing the box shows the page's listing again.
- * The table stays visible (dimmed) while it updates.
- */
+/** Search terms (nombre, apellido, DNI) travel only via POST Server Action (`buscarPacientesAction`), never in the URL. */
 import { useActionState, useCallback, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -29,13 +19,10 @@ export interface PacientesBuscadorProps {
   itemsIniciales: PacienteListItem[];
   totalInicial: number;
   estado: string;
-  /** The page's own GET filters (estado), shown next to the search box. */
   filtros?: ReactNode;
-  /** Active-filter chips, shown under the filter bar. */
   filtrosActivos?: ReactNode;
-  /** The page's pagination of the default listing; hidden while a search is applied (the search shows page 1 only). */
+  /** Hidden while a search is applied (search returns page 1 only). */
   paginacion?: ReactNode;
-  /** Empty state of the default listing (it depends on the page's filters). */
   vacio?: ReactNode;
 }
 
@@ -48,7 +35,6 @@ export function PacientesBuscador({ itemsIniciales, totalInicial, estado, filtro
   const qRef = useRef<HTMLInputElement>(null);
   const [busquedaAplicada, setBusquedaAplicada] = useState("");
 
-  /** Applies `q` to the table (same POST action as before). */
   function filtrarTabla(q: string) {
     if (!qRef.current) return;
     qRef.current.value = q;
@@ -56,7 +42,7 @@ export function PacientesBuscador({ itemsIniciales, totalInicial, estado, filtro
     formRef.current?.requestSubmit();
   }
 
-  // The autocomplete's source: the same action, read directly (its own request; the table is untouched).
+  // Autocomplete queries the action directly without mutating table state.
   const search = useCallback(
     async (q: string) => {
       const formData = new FormData();

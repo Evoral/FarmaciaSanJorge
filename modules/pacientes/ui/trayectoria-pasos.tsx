@@ -1,9 +1,3 @@
-/**
- * The journey strip of one receta: Ingreso -> Preparación -> Libro -> Entrega -> Archivo, each with where it stands
- * (shared `.stepper`: done steps green, the one in progress ink, "sin efecto" red, "no aplica" faded). Only the steps
- * the session may see arrive in `pasos` (see `AccesoTrayectoria`). State is always shown as text, never only as
- * color. Server component.
- */
 import { Check, Minus, X } from "lucide-react";
 import { ESTADO_PASO_LABELS, PASO_JORNADA_LABELS } from "../domain/trayectoria";
 import type { EstadoPaso, PasoTrayectoria } from "../domain/trayectoria";

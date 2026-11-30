@@ -1,6 +1,6 @@
 "use client";
 
-/** Crear/editar paciente form (FASE 4 point 4.5). HEALTH-ADJACENT DATA (DP-24): rendered only when the caller already checked `can(session, "pacientes.gestionar")` -- see app/(app)/pacientes/**. The page provides the surrounding panel. */
+/** Rendered only after the caller verifies `pacientes.gestionar`. */
 import { crearPacienteAction, editarPacienteAction } from "./actions";
 import { SimpleForm } from "@/shared/ui/simple-form";
 import { DateInput } from "@/shared/ui/date-input";
@@ -49,7 +49,7 @@ export function PacienteForm({ mode, paciente, disabled }: PacienteFormProps) {
         </>
       ) : null}
 
-      {/* Container query: in /clientes/[id] the form sits in the split-layout column (~280px wide at 1024px), too narrow for two DateInputs (10.5rem). */}
+      {/* @container: split-layout column (~280px at 1024px) is too narrow for two 10.5rem DateInputs. */}
       <div className="@container">
       <div className="grid gap-4 @lg:grid-cols-2">
         <div className="field">

@@ -1,34 +1,15 @@
 /**
- * Pure domain rules for the paciente catalog (M06, FASE 4 point 4.5).
- * HEALTH-ADJACENT DATA (Ley 25.326, DP-24 unresolved) -- see this module's
- * `application/*` and `ui/*` files for the minimum-safe-policy handling
- * (permiso-gated access, no logging, no URL/query-string exposure).
- *
- * Migration 0029's `paciente_cuil_formato_check` / `paciente_dni_formato_check`
- * only validate SHAPE (11 digits / 7-8 digits respectively) -- the CUIL
- * check-digit algorithm is application-layer, same division of labor as
- * proveedor.cuit (migration 0007's own header comment). CUIL uses the
- * IDENTICAL AFIP algorithm as CUIT (both are 11-digit Argentine tax ids) --
- * `shared/validation/digito-verificador.ts` is the single shared
- * implementation, reused here instead of duplicating
- * `modules/proveedores/domain/proveedor.ts`'s copy.
+ * Health-adjacent data (Ley 25.326): never log or expose in URLs/query strings.
+ * DB check constraints only validate digit length; the AFIP CUIL check digit runs here.
  */
 import { z } from "zod";
 import { digitoVerificadorAfipValido } from "@/shared/validation/digito-verificador";
 import { dniValido, MENSAJE_DNI_INVALIDO, normalizarDni } from "@/shared/validation/dni";
 
-/** Strips every non-digit character (spaces, dashes, dots). */
 function soloDigitos(value: string): string {
   return value.replace(/[^0-9]/g, "");
 }
 
-/**
- * Optional CUIL: `undefined`/empty input -> `null` (cuil stays optional,
- * per migration 0007/plan §9 M06). Non-empty input must normalize to
- * exactly 11 digits AND carry a valid AFIP check digit -- both refinements
- * mirror `modules/proveedores/domain/proveedor.ts`'s `cuitString`, applied
- * to the optional case.
- */
 export const cuilOpcional = z
   .string()
   .trim()
@@ -48,12 +29,7 @@ export const cuilOpcional = z
     return digits;
   });
 
-/**
- * Optional DNI: `undefined`/empty input -> `null`. Non-empty input must
- * normalize (strip dots/spaces) to exactly 7 or 8 digits
- * (shared/validation/dni.ts). Kept for the edición and the receta import,
- * where a paciente loaded before the DNI became mandatory may still lack one.
- */
+/** Kept for edición and receta import: pacientes created before DNI was mandatory may lack one (openspec/specs/dni-obligatorio/spec.md). */
 export const dniOpcional = z
   .string()
   .trim()
@@ -69,12 +45,7 @@ export const dniOpcional = z
     return digits;
   });
 
-/**
- * Mandatory DNI for the alta of a new paciente (the pacientes form and the
- * receta's quick-create): it is what tells two pacientes apart. Same
- * normalization as `dniOpcional`; the wire shape stays optional so a missing
- * field is reported on the field instead of as a type error.
- */
+/** Mandatory on alta (openspec/specs/dni-obligatorio/spec.md); wire shape stays optional so a missing value reports on the field instead of as a type error. */
 export const dniObligatorio = z
   .string()
   .trim()
@@ -95,10 +66,10 @@ export const dniObligatorio = z
 
 export { soloDigitos };
 
-/** Longest domicilio accepted, the same cap as the receta's (`MAX_DOMICILIO_PACIENTE`, migration 0070). */
+/** Same cap as receta's MAX_DOMICILIO_PACIENTE (openspec/specs/domicilios/spec.md). */
 export const MAX_DOMICILIO = 300;
 
-/** Optional free-text domicilio (migration 0099, openspec/specs/domicilios/spec.md). Trimmed; empty -> `null`; absent stays absent (callers read it with `?? null`). */
+/** Empty string normalizes to null; omitted stays undefined so callers can distinguish absent from cleared (openspec/specs/domicilios/spec.md). */
 export const domicilioOpcional = z
   .string()
   .trim()

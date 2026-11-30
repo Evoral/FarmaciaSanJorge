@@ -1,22 +1,11 @@
 "use server";
 
-/**
- * Search Server Action for `/clientes` (FASE 4 point 4.5,
- * DP-24). Deliberately SEPARATE from `page.tsx`'s GET `searchParams` (which
- * only ever reads the non-identifying `estado`/`page`/`nuevo` params -- see
- * that file's doc comment) -- the search term itself (nombre, apellido or DNI, both
- * identifying for a paciente) is submitted here as a POST'd `FormData`
- * field and NEVER touches the URL/query string, per the task's binding
- * rule: "never put patient data in URLs or query strings". The client
- * component `pacientes-buscador.tsx` calls this via `useActionState`,
- * which posts through a Server Action's own RPC endpoint, not a `<form
- * method="get">` navigation.
- */
+/** POST-only search action so identifying terms (nombre, apellido, DNI) never touch URLs or query strings. */
 import { listPacientes } from "@/modules/pacientes/application/list-pacientes";
 import { actionErrorMessage } from "@/shared/ui/action-error";
 import type { ListPacientesResult } from "@/modules/pacientes/application/list-pacientes";
 
-/** Derived from the application layer's own result shape (never `infrastructure/` directly -- ui/** may only reach into a module's application/ layer, per eslint.config.mjs's appBoundaryPatterns, which also covers modules/**\/*.ts). Exported as a type-only export so this stays valid under this file's `"use server"` directive (which only permits async function value exports). */
+/** Type-only export so this remains valid under `"use server"` while respecting application-layer boundaries. */
 export type PacienteListItem = ListPacientesResult["items"][number];
 
 const PAGE_SIZE = 20;
