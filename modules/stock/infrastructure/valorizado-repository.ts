@@ -30,6 +30,7 @@ export interface ValorizadoSubtotal {
   drogaId: string;
   drogaNombre: string;
   valorSubtotal: string;
+  partidas: number;
 }
 
 export interface ListValorizadoResult {
@@ -137,11 +138,12 @@ export async function listValorizado(
 export async function subtotalesValorizado(tx: Prisma.TransactionClient, filter: ValorizadoFilter): Promise<ValorizadoSubtotal[]> {
   const search = filter.search?.trim() || null;
 
-  const rows = await tx.$queryRaw<{ droga_id: string; droga_nombre: string; valor_subtotal: string }[]>`
+  const rows = await tx.$queryRaw<{ droga_id: string; droga_nombre: string; valor_subtotal: string; partidas: bigint }[]>`
     SELECT
       d.id AS droga_id,
       d.nombre AS droga_nombre,
-      coalesce(sum(p.cantidad_disponible * p.costo_unitario), 0)::text AS valor_subtotal
+      coalesce(sum(p.cantidad_disponible * p.costo_unitario), 0)::text AS valor_subtotal,
+      count(*) AS partidas
     FROM fsj.partida p
     JOIN fsj.droga d ON d.tenant_id = p.tenant_id AND d.id = p.droga_id
     WHERE p.tenant_id = ${filter.tenantId}::uuid
@@ -152,7 +154,7 @@ export async function subtotalesValorizado(tx: Prisma.TransactionClient, filter:
     ORDER BY d.nombre ASC
   `;
 
-  return rows.map((row) => ({ drogaId: row.droga_id, drogaNombre: row.droga_nombre, valorSubtotal: row.valor_subtotal }));
+  return rows.map((row) => ({ drogaId: row.droga_id, drogaNombre: row.droga_nombre, valorSubtotal: row.valor_subtotal, partidas: Number(row.partidas) }));
 }
 
 /**

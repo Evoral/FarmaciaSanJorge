@@ -7,7 +7,7 @@ import { Coins, Download, FileDown, Info, SearchX, X } from "lucide-react";
 import { reporteValorizado } from "@/modules/stock/application/reporte-valorizado";
 import { buscarDrogasValorizadoAction } from "@/modules/stock/ui/buscar-drogas-valorizado-action";
 import { getCatalogoUnidades } from "@/modules/unidades/application/catalogo-unidades";
-import { formatCantidad } from "@/shared/format/cantidad";
+import { formatCantidadesFila, type ModoCantidad } from "@/shared/format/cantidad";
 import { formatVencimientoLote } from "@/shared/format/fecha";
 import { formatearCostoUnitario, formatearMonto } from "@/shared/format/monto";
 import { Cantidad } from "@/shared/ui/cantidad";
@@ -23,7 +23,7 @@ const PAGE_SIZE = 25;
 type FilterParam = "search" | "excluirVencidas" | "soloConSaldo";
 
 interface StockValorizadoPageProps {
-  searchParams: Promise<{ search?: string; excluirVencidas?: string; incluirVencidas?: string; soloConSaldo?: string; page?: string }>;
+  searchParams: Promise<{ search?: string; excluirVencidas?: string; incluirVencidas?: string; soloConSaldo?: string; unidades?: string; page?: string }>;
 }
 
 const numberFormat = new Intl.NumberFormat("es-AR");
@@ -51,6 +51,7 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
   const incluirVencidas = !(params.excluirVencidas === "1" || params.incluirVencidas === "0");
   const soloConSaldo = params.soloConSaldo === "1";
+  const modo: ModoCantidad = params.unidades === "base" ? "base" : "auto";
 
   const [result, { catalogo }] = await Promise.all([
     reporteValorizado({ search: params.search || undefined, incluirVencidas, soloConSaldo, page, pageSize: PAGE_SIZE }),
@@ -62,6 +63,7 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
     if (params.search) qs.set("search", params.search);
     if (!incluirVencidas) qs.set("excluirVencidas", "1");
     if (soloConSaldo) qs.set("soloConSaldo", "1");
+    if (modo === "base") qs.set("unidades", "base");
     qs.set("page", String(targetPage));
     return `/reportes/stock-valorizado?${qs.toString()}`;
   }
@@ -72,6 +74,7 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
     if (params.search && param !== "search") qs.set("search", params.search);
     if (!incluirVencidas && param !== "excluirVencidas") qs.set("excluirVencidas", "1");
     if (soloConSaldo && param !== "soloConSaldo") qs.set("soloConSaldo", "1");
+    if (modo === "base") qs.set("unidades", "base");
     const query = qs.toString();
     return query ? `/reportes/stock-valorizado?${query}` : "/reportes/stock-valorizado";
   }
@@ -84,7 +87,17 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
     return `/api/stock/valorizado/export/${kind}?${qs.toString()}`;
   }
 
-  const subtotalPorDroga = new Map(result.subtotales.map((s) => [s.drogaId, s.valorSubtotal]));
+  const limpiarHref = modo === "base" ? "/reportes/stock-valorizado?unidades=base" : "/reportes/stock-valorizado";
+
+  const subtotalPorDroga = new Map(result.subtotales.map((s) => [s.drogaId, s]));
+  const filasPorDroga = new Map<string, number>();
+  for (const item of result.items) filasPorDroga.set(item.drogaId, (filasPorDroga.get(item.drogaId) ?? 0) + 1);
+
+  function filaSubtotal(drogaId: string) {
+    const subtotal = subtotalPorDroga.get(drogaId);
+    const enOtrasPaginas = (subtotal?.partidas ?? 0) > (filasPorDroga.get(drogaId) ?? 0);
+    return <FilaTotal key={`subtotal-${drogaId}`} etiqueta={enOtrasPaginas ? "Subtotal (incluye partidas de otras páginas)" : "Subtotal"} monto={subtotal?.valorSubtotal ?? "0"} />;
+  }
 
   const chips: { key: FilterParam; label: string; value?: string }[] = [];
   if (params.search) chips.push({ key: "search", label: "Droga", value: params.search });
@@ -145,6 +158,10 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
               { name: "soloConSaldo", label: "Solo con saldo", checked: soloConSaldo },
             ]}
           />
+          <label className="toggle-switch">
+            <input type="checkbox" role="switch" name="unidades" value="base" defaultChecked={modo === "base"} data-preserve-on-clear="" />
+            Unificar unidades
+          </label>
         </FilterForm>
 
         {hayFiltros ? (
@@ -164,7 +181,7 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
               </span>
             ))}
             {chips.length > 1 ? (
-              <Link href="/reportes/stock-valorizado" scroll={false} className="btn btn-ghost btn-sm">
+              <Link href={limpiarHref} scroll={false} className="btn btn-ghost btn-sm">
                 Limpiar filtros
               </Link>
             ) : null}
@@ -188,7 +205,7 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
                 title="Sin resultados"
                 description="Ninguna partida coincide con los filtros aplicados."
                 action={
-                  <Link href="/reportes/stock-valorizado" scroll={false} className="btn btn-secondary">
+                  <Link href={limpiarHref} scroll={false} className="btn btn-secondary">
                     Limpiar filtros
                   </Link>
                 }
@@ -229,8 +246,9 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
                     const filas = [];
                     const prevItem = index > 0 ? arr[index - 1] : null;
                     if (prevItem !== null && prevItem.drogaId !== item.drogaId) {
-                      filas.push(<FilaTotal key={`subtotal-${prevItem.drogaId}`} etiqueta="Subtotal" monto={subtotalPorDroga.get(prevItem.drogaId) ?? "0"} />);
+                      filas.push(filaSubtotal(prevItem.drogaId));
                     }
+                    const [disponible, reservada] = formatCantidadesFila([item.cantidadDisponible, item.cantidadReservada], { id: item.unidadId, simbolo: item.unidadSimbolo }, catalogo, modo);
                     filas.push(
                       <tr key={item.partidaId}>
                         <td className="px-3 py-2.5">
@@ -240,14 +258,14 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
                         <td className="hidden whitespace-nowrap px-3 py-2.5 font-mono sm:table-cell">{item.lote}</td>
                         <td className="hidden whitespace-nowrap px-3 py-2.5 font-mono tabular-nums md:table-cell">{item.fechaVencimiento ? formatVencimientoLote(item.fechaVencimiento) : "No vence"}</td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums">
-                          <Cantidad valor={formatCantidad(item.cantidadDisponible, { id: item.unidadId, simbolo: item.unidadSimbolo }, catalogo)} />
+                          <Cantidad valor={disponible!} />
                         </td>
                         {/* Informational: the valor is always the physical saldo's. */}
                         <td className="hidden whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-zinc-600 lg:table-cell">
                           {item.cantidadReservada === "0" ? (
                             <span className="text-zinc-400">—</span>
                           ) : (
-                            <Cantidad valor={formatCantidad(item.cantidadReservada, { id: item.unidadId, simbolo: item.unidadSimbolo }, catalogo)} />
+                            <Cantidad valor={reservada!} />
                           )}
                         </td>
                         <td className="hidden whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums md:table-cell">$&nbsp;{formatearCostoUnitario(item.costoUnitario)}</td>
@@ -258,7 +276,7 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
                   })}
                 </tbody>
                 <tfoot>
-                  {result.items.length > 0 ? <FilaTotal etiqueta="Subtotal" monto={subtotalPorDroga.get(result.items[result.items.length - 1]!.drogaId) ?? "0"} /> : null}
+                  {result.items.length > 0 ? filaSubtotal(result.items[result.items.length - 1]!.drogaId) : null}
                   <FilaTotal etiqueta="Total general" monto={result.granTotal} fuerte />
                 </tfoot>
               </table>
