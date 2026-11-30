@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * Filters of the "Sin precio" list: text search (nombre or sinónimo) and
- * tipo (todos, droga, excipiente, material) inside an auto-applying `FilterForm`.
- *
- * A search input debounces typing and never opens a record directly.
- * Responsive with container queries (@container).
- */
 import Link from "next/link";
 import { FilterForm } from "@/shared/ui/filter-form";
 import type { TipoItemSinCosto } from "../application/listar-sin-costo";

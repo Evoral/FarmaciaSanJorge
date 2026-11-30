@@ -1,24 +1,9 @@
 "use client";
 
 /**
- * Editable preview of a supplier price list import (openspec/specs/costos-proveedor/spec.md R18-R20), modelled on the
- * supplier invoice import form (modules/stock/ui/importar-factura-form.tsx): what was read from the file, row by
- * row, to review and correct before ONE confirmation that is all or nothing (`importarListaPreciosAction`).
- *
- * Every value lives in React state and the kept rows are sent as ONE JSON field (`listaJson`), so an error never
- * loses what was edited (`SimpleForm` -> `shared/ui/use-form-submit.ts` only resets on success). The rows are
- * evaluated with the SAME pure rules the server used to build the preview (`evaluarFilasLista`): picking another
- * droga, changing a unit, correcting a price or omitting a row re-evaluates its state, its variation and the
- * duplicates of the whole list at once.
- *
- * A list has about a thousand rows, so the table is paginated on the client (PAGE_SIZE rows per page) and filtered
- * by state from the summary chips. Only the rows that will really be applied (state "Asociada") are sent, with only
- * the fields the command needs, so the payload stays far below the Server Actions body limit (checked anyway).
- *
- * Errors: the server refuses the WHOLE confirmation when any row is invalid and points at `filas.<i>.<campo>` (`i`
- * = position among the SENT rows). The marks are React-owned here (`aria-invalid`, a red row, the offending fields
- * named) and not the DOM-level `shared/ui/field-errors.ts`: with pagination most rows have no DOM at all, so the
- * form jumps to the page of the first refused row. A mark disappears when that row is edited.
+ * Editable import preview (openspec/specs/costos-proveedor/spec.md R18-R20).
+ * Kept rows travel as a single `listaJson` field so errors preserve edits; error marks are
+ * React-owned (not DOM-level `field-errors.ts`) because pagination unmounts off-page rows.
  */
 import { useMemo, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -70,7 +55,6 @@ const TONO_ESTADO: Readonly<Record<EstadoFilaLista, BadgeTone>> = {
   OMITIDA: "neutral",
 };
 
-/** What each state means, as the tooltip of its badge and chip. */
 const AYUDA_ESTADO: Readonly<Record<EstadoFilaLista, string>> = {
   ASOCIADA: "Se va a cargar como costo del proveedor (nuevo o como nueva versión del vigente).",
   SIN_ASOCIAR: "No coincide con ninguna droga: elegí una o dejala afuera.",
@@ -87,41 +71,33 @@ export interface ImportarListaFormProps {
   vista: VistaPreviaLista;
   drogas: readonly DrogaOpcionCosto[];
   unidades: readonly UnidadOpcionCosto[];
-  /** After a successful confirmation (the form already raised the toast). */
   onImportada: () => void;
-  /** Units for the alta de insumo of a "sin asociar" row; `null` when the session can not create drogas (no button). */
   unidadesAltaDroga: UnidadOpcion[] | null;
-  /** For that alta: the contralor digital is activo (a controlled droga asks for its saldo de apertura). */
   contralorActivo?: boolean;
 }
 
 interface FilaEditable {
   droga: ComboboxOption | null;
-  /** As typed (plain decimal or es-AR): the evaluation parses it. */
   precio: string;
   unidadPrecioId: string;
   omitida: boolean;
   recordar: boolean;
 }
 
-/** "+12,3 %" / "-4,0 %". */
 function etiquetaVariacion(pct: string): string {
   return `${pct.startsWith("-") ? "" : "+"}${pct.replace(".", ",")} %`;
 }
 
-/** Fields the server refused, by row (index in `vista.filas`). */
 type ErroresPorFila = ReadonlyMap<number, ReadonlySet<string>>;
 
 export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, onImportada, unidadesAltaDroga, contralorActivo }: ImportarListaFormProps) {
   const router = useRouter();
 
-  /** Drogas created from a row's alta: usable at once, before the page's refresh brings them in the catalog. */
   const [drogasCreadas, setDrogasCreadas] = useState<DrogaOpcionCosto[]>([]);
   const drogas = useMemo(
     () => [...drogasDelCatalogo, ...drogasCreadas.filter((creada) => !drogasDelCatalogo.some((d) => d.id === creada.id))],
     [drogasDelCatalogo, drogasCreadas],
   );
-  /** The row whose "Nuevo insumo" dialog is open. */
   const [altaFila, setAltaFila] = useState<number | null>(null);
 
   const unidadesLista = useMemo<UnidadParaLista[]>(
@@ -142,7 +118,7 @@ export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, 
 
   const [filas, setFilas] = useState<FilaEditable[]>(() =>
     vista.filas.map((fila) => ({
-      // Matched through a remembered synonym: the field shows the list's text, the canonical name as a hint (openspec/specs/sinonimos-droga/spec.md).
+      // Matched via synonym: show list text as hint with canonical name (openspec/specs/sinonimos-droga/spec.md).
       droga: fila.drogaId ? { value: fila.drogaId, label: fila.drogaNombre ?? fila.descripcion, sinonimo: fila.via === "ALIAS" && fila.drogaNombre ? fila.descripcion : null } : null,
       precio: numeroParaInput(fila.precio),
       unidadPrecioId: fila.unidadPrecioId ?? "",
@@ -152,7 +128,7 @@ export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, 
   );
   const [filtro, setFiltro] = useState<EstadoFilaLista | null>(null);
   const [pagina, setPagina] = useState(1);
-  /** The row edited last stays listed even if its new state no longer matches the filter (it would vanish under the user's hands). */
+  /** Keeps the last-edited row visible even if its new state no longer matches the active chip filter. */
   const [fijada, setFijada] = useState<number | null>(null);
   const [erroresServidor, setErroresServidor] = useState<ErroresPorFila>(new Map());
   const [mensajeServidor, setMensajeServidor] = useState<string | null>(null);
@@ -175,8 +151,6 @@ export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, 
   );
   const resumen = useMemo(() => resumirEstados(evaluaciones), [evaluaciones]);
 
-  // "Recordar equivalencia" only makes sense when the user (not the match) chose the droga for that text, and the text
-  // is not already its name (e.g. a droga just created from the row with the list's text: it matches by name).
   const recordable = (i: number): boolean => {
     const fila = filas[i]!;
     const original = vista.filas[i]!;
@@ -189,7 +163,6 @@ export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, 
     );
   };
 
-  /** The rows that will be applied, in list order, and the JSON the confirmation sends. */
   const { listaJson, aplicables, bytes } = useMemo(() => {
     const indices = evaluaciones.flatMap((evaluacion, i) => (evaluacion.estado === "ASOCIADA" ? [i] : []));
     const json = JSON.stringify({
@@ -204,7 +177,7 @@ export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, 
         const original = vista.filas[i]!;
         return {
           drogaId: fila.droga!.value,
-          // Comma decimals, as typed: the server reads the price like any typed number and refuses "129.339" as ambiguous.
+          // Comma decimals so server's `interpretarNumero` does not reject "129.339" as ambiguous.
           precioInformado: numeroParaInput(evaluaciones[i]!.precioCanonico),
           unidadPrecioId: fila.unidadPrecioId,
           descripcionProveedor: original.descripcion,
@@ -225,7 +198,6 @@ export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, 
     bytes > MAX_CONFIRMACION_BYTES ? "Son demasiadas filas para confirmar juntas: omití las que no necesites." : null,
   ].filter((b): b is string => b !== null);
 
-  // Visible rows: by the chip's filter (plus the row being edited), in list order, one page.
   const visibles = useMemo(
     () => evaluaciones.flatMap((evaluacion, i) => (filtro === null || evaluacion.estado === filtro || i === fijada ? [i] : [])),
     [evaluaciones, filtro, fijada],
@@ -249,7 +221,6 @@ export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, 
   function editar(indice: number, cambios: Partial<FilaEditable>) {
     setFilas((actuales) => actuales.map((fila, i) => (i === indice ? { ...fila, ...cambios } : fila)));
     setFijada(indice);
-    // A mark goes away as soon as that row is edited.
     setErroresServidor((actuales) => {
       if (!actuales.has(indice)) return actuales;
       const siguientes = new Map(actuales);
@@ -258,11 +229,10 @@ export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, 
     });
   }
 
-  /** `conocida`: the droga's data when it is not in `drogas` yet (just created in this render). */
   function elegirDroga(indice: number, droga: ComboboxOption | null, conocida?: DrogaOpcionCosto) {
     const nueva = droga ? (conocida ?? drogas.find((d) => d.id === droga.value)) : undefined;
     const unidadActual = unidades.find((u) => u.id === filas[indice]!.unidadPrecioId);
-    // Keep the unit when it still fits the new droga's magnitud; otherwise start at the list's own (R16c) or the magnitud's default (R6).
+    // Keep unit if it fits the new droga's magnitud; else reset to list's unit (R16c) or magnitud default (R6).
     const sigueValida = nueva !== undefined && unidadActual !== undefined && unidadActual.vigente && unidadActual.tipoMagnitud === nueva.tipoMagnitud;
     editar(indice, {
       droga,
@@ -271,7 +241,6 @@ export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, 
     });
   }
 
-  /** The row's alta created a droga: it joins the picker and is chosen for that row (its synonym switch then applies as usual). */
   function drogaCreada(indice: number, creada: DrogaCreada) {
     const tipoMagnitud = unidades.find((u) => u.id === creada.unidadBaseId)?.tipoMagnitud ?? "";
     const opcion: DrogaOpcionCosto = { id: creada.id, nombre: creada.nombre, unidadBaseId: creada.unidadBaseId, tipoMagnitud, sinonimos: [] };
@@ -280,12 +249,11 @@ export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, 
     setAltaFila(null);
   }
 
-  /** Enter in a row's field must not confirm the whole import: the form's own button is the only way. */
+  /** Prevent Enter inside a row input from submitting the whole import. */
   function sinEnviarConEnter(evento: KeyboardEvent<HTMLDivElement>) {
     if (evento.key === "Enter" && (evento.target as HTMLElement).tagName === "INPUT") evento.preventDefault();
   }
 
-  /** Saves, marks the refused rows and raises the confirmation (the Toaster lives in the route's layout and survives the redirect). */
   async function confirmar(estadoPrevio: CostoProveedorActionState, formData: FormData): Promise<CostoProveedorActionState> {
     setMensajeServidor(null);
     const estado = await importarListaPreciosAction(estadoPrevio, formData);
@@ -295,7 +263,6 @@ export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, 
     }
     if (estado.status === "error") {
       setMensajeServidor(estado.message);
-      // `filas.<j>.<campo>`: j = position among the sent rows, named here by the row number each one carries.
       const enviadas = (JSON.parse(String(formData.get("listaJson") ?? "{}")) as { filas?: { numeroFila?: number }[] }).filas ?? [];
       const marcas = new Map<number, Set<string>>();
       for (const campo of estado.fields ?? []) {
@@ -318,7 +285,6 @@ export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, 
   }
 
   const omitidasPresentacion = resumen.OMITIDA_PRESENTACION;
-  /** Catálogo (R16c): the list states each row's unit and IVA, shown next to the row. */
   const conDatosDeLista = vista.filas.some((fila) => fila.um !== null);
 
   const filaEnAlta = altaFila === null ? null : vista.filas[altaFila]!;
@@ -428,7 +394,7 @@ export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, 
                     const simboloUnidad = unidades.find((u) => u.id === fila.unidadPrecioId)?.simbolo;
                     const vigente = fila.droga ? (contexto.vigentePorDroga.get(fila.droga.value) ?? null) : null;
                     const atenuada = evaluacion.estado === "OMITIDA" || evaluacion.estado === "OMITIDA_PRESENTACION" || evaluacion.estado === "OMITIDA_UNIDAD";
-                    // The list's own unit stays selectable even when it is of another magnitud (the row is then omitida (unidad)).
+                    // Keep list's own unit selectable even across magnitudes so the row stays OMITIDA_UNIDAD.
                     const unidadLista = original.unidadListaId && !unidadesDeLaDroga.some((u) => u.id === original.unidadListaId) ? unidades.find((u) => u.id === original.unidadListaId) : undefined;
                     return (
                       <tr key={original.numeroFila} className={marcas ? "bg-red-50 dark:bg-red-950" : atenuada ? "text-zinc-500" : undefined}>
@@ -599,7 +565,7 @@ export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, 
           </p>
         )}
       </SimpleForm>
-      {/* Outside the import's own <form>: the alta is a form of its own. */}
+      {/* Rendered outside the import <form> because NuevaDrogaDialog has its own <form>. */}
       {unidadesAltaDroga ? (
         <NuevaDrogaDialog
           abierta={filaEnAlta !== null}

@@ -1,17 +1,8 @@
 "use client";
 
 /**
- * "Importar lista" (/costos-proveedor/importar, openspec/specs/costos-proveedor/spec.md R13): two steps in one screen.
- *
- *   1. proveedor (autocomplete), fecha de la lista and the .xls or .xlsx file. Reading starts as soon as a file is picked
- *      (same interaction as the invoice import, modules/stock/ui/importar-factura-pdf.tsx): the file is sent to
- *      `leerListaPreciosAction`, read in memory and discarded -- NOTHING is saved. The size pre-check is only for a
- *      clearer message (the server validates the file again, R15).
- *   2. the editable preview (`ImportarListaForm`), with a sheet selector: the workbook has one sheet per date; the
- *      LAST one with data is opened, and choosing another re-reads the SAME file (kept here) with that sheet.
- *
- * Proveedor and fecha are fixed once the file is read (the preview was compared against that proveedor and dated with
- * that fecha): to change them, "Elegir otro archivo" starts over. A failed re-read keeps the preview in view.
+ * Two-step price list import (openspec/specs/costos-proveedor/spec.md R13, R15).
+ * Proveedor and fecha are locked once read so the preview matches what was compared; "Elegir otro archivo" remounts to start over.
  */
 import { startTransition, useActionState, useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -32,15 +23,12 @@ export interface ImportarListaProps {
   proveedores: readonly { id: string; razonSocial: string }[];
   drogas: readonly DrogaOpcionCosto[];
   unidades: readonly UnidadOpcionCosto[];
-  /** `YYYY-MM-DD`: the pharmacy's today (default and maximum of the list's date). */
   jornadaActual: string;
-  /** Units for the "Nuevo insumo" alta of a "sin asociar" row; `null` without `drogas.crear`. */
   unidadesAltaDroga: UnidadOpcion[] | null;
-  /** For that alta: the contralor digital is activo. */
   contralorActivo?: boolean;
 }
 
-/** Starting over remounts the step (a fresh `useActionState`, no stale error). */
+/** Remounts step to reset `useActionState` and clear stale errors. */
 export function ImportarLista(props: ImportarListaProps) {
   const [intento, setIntento] = useState(0);
   return <ImportarListaPaso key={intento} {...props} onReiniciar={() => setIntento((n) => n + 1)} />;
@@ -56,12 +44,12 @@ function ImportarListaPaso({ proveedores, drogas, unidades, jornadaActual, unida
   const [fecha, setFecha] = useState(jornadaActual);
   const [errorCliente, setErrorCliente] = useState<string | null>(null);
   const [vista, setVista] = useState<VistaPreviaLista | null>(null);
-  /** The file picked, kept so another sheet can be read from it. */
+  /** Kept in ref so switching sheets re-reads the same file without re-picking. */
   const archivo = useRef<File | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
 
-  // Each result of the read opens (or replaces) the preview; an error keeps whatever is already in view.
+  // Keep existing preview on failed re-read; only replace on success.
   const [resultadoVisto, setResultadoVisto] = useState(state);
   if (state !== resultadoVisto) {
     setResultadoVisto(state);
@@ -69,7 +57,7 @@ function ImportarListaPaso({ proveedores, drogas, unidades, jornadaActual, unida
   }
 
   useEffect(() => {
-    // After an error the same file must be pickable again once fixed (a change event needs a different value).
+    // Clear input on error so the user can re-pick the same file after fixing it.
     if (state.status === "error" && inputRef.current) inputRef.current.value = "";
   }, [state]);
 
@@ -87,7 +75,6 @@ function ImportarListaPaso({ proveedores, drogas, unidades, jornadaActual, unida
     evento.target.form?.requestSubmit();
   }
 
-  /** Same file, another sheet: the proveedor and fecha are the ones the preview was read with. */
   function leerHoja(hoja: string) {
     if (!vista || !archivo.current) return;
     const datos = new FormData();

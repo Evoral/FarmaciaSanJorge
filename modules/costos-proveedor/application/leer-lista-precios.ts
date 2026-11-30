@@ -1,21 +1,7 @@
 /**
- * `leerListaPrecios` -- first step of the supplier price list import
- * (openspec/specs/costos-proveedor/spec.md R13-R18, R21), mirroring
- * modules/stock/application/leer-factura-compra-pdf.ts: permiso -> trust boundary -> read ->
- * parse -> match. Returns the preview the form is prefilled with; NOTHING is written and the
- * file only lives in memory for the duration of this call.
- *
- * Order (cheap and safe first):
- *   - `prepare`, OUTSIDE the transaction (it holds no pooled DB connection while the workbook is
- *     decoded): `validarArchivoLista` (R15, which also detects the format: .xls or .xlsx), SHA-256, the workbook
- *     (read by the reader of that format, both return a `LibroHojas`), the sheet (the one asked for, else
- *     the LAST one with data) and its rows through the Crystal parser;
- *   - in the transaction: the fecha de la lista (a real day, not after the jornada, R8), the proveedor (exists,
- *     not de baja, R12), the file not imported before for this proveedor (R21, with the date in the
- *     message), then the catalogs: vigente drogas, synonyms, units and this proveedor's vigente costos,
- *     and `construirVistaPrevia` (R17, R18).
- *
- * `archivo` is checked by `validarArchivoLista`, not by zod, so each step keeps its own message.
+ * Read-only preview step for price list imports (openspec/specs/costos-proveedor/spec.md R13-R18, R21).
+ * File is validated/decoded in `prepare` outside the DB transaction so no pooled connection is held while parsing,
+ * and `archivo` is checked by `validarArchivoLista` instead of zod to preserve per-step error messages.
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
@@ -47,10 +33,8 @@ const MAX_CARACTERES_NOMBRE_ARCHIVO = 200;
 
 const leerListaPreciosInput = z.object({
   proveedorId: uuid,
-  /** `YYYY-MM-DD`, checked against the jornada inside the transaction. */
   fechaLista: z.string().trim(),
   archivo: z.unknown(),
-  /** The sheet to read; omitted = the last one with data. */
   hoja: z.string().trim().min(1).max(120).optional(),
 });
 
@@ -65,7 +49,7 @@ interface ListaLeida {
   parseo: ResultadoParseoLista;
 }
 
-/** The file's own name, without any path and bounded: it is shown in the lists and stored (DB: not blank). */
+/** Strips any client path and bounds length (DB rejects blank names). */
 function nombreArchivoDe(archivo: File, formato: FormatoLista): string {
   const nombre = archivo.name.split(/[\\/]/).pop()?.trim() ?? "";
   return (nombre || `lista.${formato.toLowerCase()}`).slice(0, MAX_CARACTERES_NOMBRE_ARCHIVO);

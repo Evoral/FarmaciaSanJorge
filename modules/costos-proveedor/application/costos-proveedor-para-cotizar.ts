@@ -1,12 +1,6 @@
 /**
- * The costo de proveedor each droga is quoted with (openspec/specs/costos-proveedor/spec.md, R25/R26/R34), for the
- * cotización and the presupuesto of `modules/precios`.
- *
- * NOT a use case: it runs inside the transaction of the caller (`cotizarLineas` / `cotizarItemsAcumulado`, which are
- * themselves called by `cotizaciones.calcular` and `recetas.presupuestar`, already authorized and inside
- * `withTenantTransaction`), so it takes the open `tx` like the repositories do. Read-only: calculating a cotización
- * never writes to `costo_proveedor` (R34). The cotización's permiso (`cotizaciones.ver`/`calcular`) is what lets
- * someone see the proveedor and price used (R37), not `stock.valorizado.ver`.
+ * Read-only cost lookup for quoting (openspec/specs/costos-proveedor/spec.md R25, R26, R34, R37).
+ * Runs inside the caller's `tx` and never writes `costo_proveedor`; gated by the caller's cotización permiso, not `stock.valorizado.ver`.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { formulasDeDrogasEnTx } from "@/modules/drogas/application/formula-de-droga";
@@ -14,29 +8,19 @@ import { elegirCostoProveedor } from "../domain/costo-proveedor";
 import { costoDesdeFormula } from "../domain/costo-desde-formula";
 import { getCostosProveedorVigentesDeDrogas } from "../infrastructure/costo-proveedor-repository";
 
-/** The chosen costo, with what the cotización computes with and keeps in its snapshot (R32). */
 export interface CostoProveedorParaCotizar {
   costoProveedorId: string;
   proveedorId: string;
   proveedorNombre: string;
-  /** The price as written on the supplier's list, per 1 `unidadPrecioSimbolo`. */
   precioInformado: string;
   unidadPrecioSimbolo: string;
-  /** Per the droga's unidad base, the same convention as `partida.costo_unitario`. */
   costoUnitario: string;
-  /** R7a: percent, and both prices with it; `costoUnitarioConIva` is what the línea is priced with (R25). */
   alicuotaIva: string;
   precioInformadoConIva: string;
   costoUnitarioConIva: string;
-  /** `YYYY-MM-DD`. */
   fechaPrecio: string;
 }
 
-/**
- * drogaId -> its usable costo de proveedor (R26: vigente, proveedor not de baja; the latest `fecha_precio` wins, a
- * tie goes to the latest `vigente_desde`). A droga with none is ABSENT from the map: the cotización then has no
- * price (R27). ONE query whatever the number of drogas.
- */
 export async function costosProveedorParaCotizar(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -70,29 +54,20 @@ export async function costosProveedorParaCotizar(
   return elegidos;
 }
 
-/** R38: what a droga's fórmula costs from its components' costos de proveedor (`CostoFormulaCosteo` of modules/precios). */
 export interface CostoFormulaParaCotizar {
   cantidadReferencia: string;
-  /** Per the droga's unidad base. */
   costoUnitario: string;
   costoUnitarioConIva: string;
   componentes: { drogaNombre: string; cantidad: string; unidadSimbolo: string; proveedorNombre: string; costoUnitarioConIva: string }[];
 }
 
 export interface CostosParaCotizar {
-  /** drogaId -> its usable costo de proveedor (R26). */
   proveedor: Map<string, CostoProveedorParaCotizar>;
-  /** drogaId -> its fórmula's cost, only for drogas WITHOUT a usable costo de proveedor (R38). */
   formula: Map<string, CostoFormulaParaCotizar>;
-  /** drogaId -> the names of its fórmula's components without a costo de proveedor (R27 names them). */
   componentesSinCosto: Map<string, string[]>;
 }
 
-/**
- * `costosProveedorParaCotizar` plus the fórmula fallback (R38): a droga without a usable costo de proveedor but with
- * a fórmula is costed from its components' (one level only, INV-EL5: a component never has a fórmula). A droga with
- * neither is absent from both maps (no price, R27). Read-only.
- */
+/** R38: falls back to a droga's fórmula (one level only, INV-EL5: a component never has a fórmula) when it has no usable costo de proveedor. */
 export async function costosParaCotizar(tx: Prisma.TransactionClient, tenantId: string, drogaIds: readonly string[]): Promise<CostosParaCotizar> {
   const proveedor = await costosProveedorParaCotizar(tx, tenantId, drogaIds);
   const formula = new Map<string, CostoFormulaParaCotizar>();

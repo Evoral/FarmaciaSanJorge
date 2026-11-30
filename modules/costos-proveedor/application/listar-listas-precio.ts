@@ -1,25 +1,14 @@
-/**
- * `listarListasPrecio` -- the "Listas importadas" tab of `/costos-proveedor`
- * (openspec/specs/costos-proveedor/spec.md, "Interface" 3): every imported supplier price list, newest
- * first, optionally filtered by proveedor and fecha de la lista (R39), paginated. Gated on `stock.valorizado.ver` (R35: the
- * permiso that gates money everywhere else; consulting is not the same as importing).
- *
- * Also hands back what the screen needs and a client must not guess: the pharmacy's time zone (the
- * "registrado el" instant is shown as ITS calendar day) and the NAME of the proveedor in the filter
- * (the URL only carries an opaque id).
- */
+/** Imported price lists query (openspec/specs/costos-proveedor/spec.md, "Interface" 3, R35, R39). */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { fechaIso, uuid } from "@/shared/validation";
 import { getContextoTemporal, getProveedorParaCosto, listListasPrecio } from "../infrastructure/costo-proveedor-repository";
 import type { ListaPrecioListItem } from "../infrastructure/costo-proveedor-repository";
 
-/** Rows per page of the "Listas importadas" list. */
 export const PAGE_SIZE_LISTAS_PRECIO = 20;
 
 const listarListasPrecioInput = z.object({
   proveedorId: uuid.optional(),
-  /** R39: inclusive range on the fecha de la lista. */
   fechaDesde: fechaIso.optional(),
   fechaHasta: fechaIso.optional(),
   page: z.number().int().min(1).default(1),
@@ -34,7 +23,6 @@ export interface ListasPrecioResultado {
   page: number;
   pageSize: number;
   zonaHoraria: string;
-  /** The proveedor of the active filter, when it exists (a stale or foreign id yields `null`). */
   proveedorFiltro: { id: string; razonSocial: string } | null;
 }
 

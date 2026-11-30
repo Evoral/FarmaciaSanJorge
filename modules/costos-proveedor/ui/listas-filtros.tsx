@@ -1,17 +1,6 @@
 "use client";
 
-/**
- * Filter of the "Listas importadas" list: proveedor as an AUTOCOMPLETE (the project rule for any proveedor
- * filter) inside an auto-applying `FilterForm` -- picking or clearing an option changes the URL at once
- * (`proveedor`: an opaque uuid, no personal data) and drops `page`. Same source as the "Vigentes" filter
- * (`buscarProveedoresCatalogoAction`, which also lists the ones "(baja)": their lists stay consultable).
- *
- * R39 adds the fecha de la lista range (`desde`, `hasta`), plain GET fields of the same form, in a
- * `FilterDrawer`: inline on wide screens, a "Filtros" sheet on phones (two date inputs don't fit 375px).
- *
- * The page re-keys this component with the filter in force, so a link that changes the URL from outside
- * ("Limpiar") never leaves a stale selection in the box.
- */
+/** Filters for "Listas importadas" (openspec/specs/costos-proveedor/spec.md R39); `FilterDrawer` avoids squeezing two date inputs at 375px. */
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { Combobox, type ComboboxOption } from "@/shared/ui/combobox";
@@ -21,12 +10,9 @@ import { FilterForm } from "@/shared/ui/filter-form";
 import { buscarProveedoresCatalogoAction } from "@/modules/proveedores/ui/buscar-proveedores-catalogo-action";
 
 export interface ListasFiltrosProps {
-  /** The proveedor filter in force, when it resolves to one of the tenant's proveedores. */
   proveedor: { id: string; razonSocial: string } | null;
-  /** `YYYY-MM-DD` or "" (R39). */
   fechaDesde: string;
   fechaHasta: string;
-  /** The filter is in the URL: shows "Limpiar". */
   hayFiltros: boolean;
 }
 

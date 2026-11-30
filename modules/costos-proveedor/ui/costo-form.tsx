@@ -1,26 +1,6 @@
 "use client";
 
-/**
- * Manual entry of one costo de proveedor (openspec/specs/costos-proveedor/spec.md R24): add a
- * price or change the vigente one of a (droga, proveedor) pair. It goes through the SAME
- * command as the list import (`registrarCostosProveedor`), so every rule (R3-R12, R23)
- * is enforced there; this form only helps the user get it right:
- *
- *   - proveedor and droga are AUTOCOMPLETES over the catalogs the page already loaded;
- *   - the unidad de precio offers the units of the droga's magnitud and starts at the
- *     default of that magnitud (R6: kg / L / u);
- *   - once both are chosen, the VIGENTE costo of the pair is looked up and shown, and its id
- *     travels as `vigenteEsperadoId` (R23): if someone else changes it meanwhile the save
- *     is refused instead of overwriting;
- *   - what the price means per unidad base is previewed with the same arithmetic the
- *     command uses (`calcularCostoUnidadBase`).
- *
- * The controls are named `proveedorId` and `filas.0.<campo>`, the names the command's
- * errors point at, so a refused field is marked and NOTHING typed is lost
- * (`SimpleForm` -> `shared/ui/use-form-submit.ts`). The price is typed net of IVA, in pesos (R7),
- * with its alícuota de IVA (R7a): the pair's vigente one, else the tenant's, editable; the price
- * with IVA is previewed with the command's own arithmetic (`calcularConIva`).
- */
+/** Manual entry/edit form for `costo_proveedor` (openspec/specs/costos-proveedor/spec.md R24). */
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert, Info } from "lucide-react";
@@ -44,7 +24,6 @@ export interface DrogaOpcionCosto {
   nombre: string;
   unidadBaseId: string;
   tipoMagnitud: string;
-  /** Vigente synonyms: the picker finds the droga by them too (openspec/specs/sinonimos-droga/spec.md). */
   sinonimos: readonly string[];
 }
 
@@ -62,15 +41,11 @@ export interface CostoFormProps {
   drogas: readonly DrogaOpcionCosto[];
   proveedores: readonly { id: string; razonSocial: string }[];
   unidades: readonly UnidadOpcionCosto[];
-  /** `YYYY-MM-DD`: the pharmacy's today (default and maximum of the price's date). */
   jornadaActual: string;
-  /** R7a: the tenant's `alicuota_iva_porcentaje`, what a pair without a vigente costo starts with. */
   alicuotaIvaPorDefecto: string;
-  /** Opened with a pair already chosen ("Editar", or "Cambiar el precio" from the historial): the pair is fixed and `vigente` (if any) prefills price and unit. Both `null` = a blank form. */
   inicial: { droga: { id: string; nombre: string } | null; proveedor: { id: string; razonSocial: string } | null; vigente: CostoVigenteResumen | null };
 }
 
-/** Saves, and raises the confirmation when the action resolves (the Toaster lives in the route's layout and survives the redirect). */
 async function registrarConAviso(estadoPrevio: CostoProveedorActionState, formData: FormData): Promise<CostoProveedorActionState> {
   const estado = await registrarCostoManualAction(estadoPrevio, formData);
   if (estado.status === "success" && estado.message) toast(estado.message);
@@ -79,20 +54,17 @@ async function registrarConAviso(estadoPrevio: CostoProveedorActionState, formDa
 
 type EstadoVigente = { tipo: "sin-par" } | { tipo: "cargando" } | { tipo: "listo"; costo: CostoVigenteResumen | null } | { tipo: "error"; mensaje: string };
 
-/** The unit a droga's price starts in: the default of its magnitud (R6) when it is a vigente unit of that magnitud. */
 function unidadInicial(droga: DrogaOpcionCosto | null, unidades: readonly UnidadOpcionCosto[]): string {
   if (!droga) return "";
   const codigo = unidadPrecioPorDefecto(droga.tipoMagnitud as TipoMagnitudCosto);
   return unidades.find((u) => u.vigente && u.tipoMagnitud === droga.tipoMagnitud && u.codigo === codigo)?.id ?? "";
 }
 
-/** A plain decimal as typed ("21", "10,5"), or `null`. Only for previews: the command parses it for real. */
 function decimalTipeado(valor: string): string | null {
   const limpio = valor.trim().replace(/^(\d+),(\d+)$/, "$1.$2");
   return /^\d+(\.\d+)?$/.test(limpio) ? limpio : null;
 }
 
-/** `costoUnitario` of what is typed, or `null` while the price is not a valid positive decimal. Never throws. */
 function costoPorUnidadBase(precio: string, unidadPrecio: UnidadOpcionCosto | undefined, unidadBase: UnidadOpcionCosto | undefined): string | null {
   const limpio = decimalTipeado(precio);
   if (!unidadPrecio || !unidadBase || limpio === null || !dec(limpio).greaterThan(0)) return null;
@@ -109,7 +81,6 @@ export function CostoForm({ drogas, proveedores, unidades, jornadaActual, alicuo
   const buscarDrogas = useMemo(() => filtrarOpciones(drogas.map((d) => ({ value: d.id, label: d.nombre, sinonimos: d.sinonimos }))), [drogas]);
   const buscarProveedores = useMemo(() => filtrarOpciones(proveedores.map((p) => ({ value: p.id, label: p.razonSocial }))), [proveedores]);
 
-  // A pair that arrives chosen is fixed: this is "the costo of THIS droga and proveedor", not a blank entry.
   const parFijo = inicial.droga !== null && inicial.proveedor !== null;
   const [droga, setDroga] = useState<ComboboxOption | null>(inicial.droga ? { value: inicial.droga.id, label: inicial.droga.nombre } : null);
   const [proveedor, setProveedor] = useState<ComboboxOption | null>(inicial.proveedor ? { value: inicial.proveedor.id, label: inicial.proveedor.razonSocial } : null);
@@ -121,7 +92,7 @@ export function CostoForm({ drogas, proveedores, unidades, jornadaActual, alicuo
   // Once the user typed an alícuota, choosing another pair never overwrites it.
   const alicuotaEditada = useRef(false);
   const [vigente, setVigente] = useState<EstadoVigente>(parFijo ? { tipo: "listo", costo: inicial.vigente } : { tipo: "sin-par" });
-  // Only the answer to the LAST pair asked about counts: a slow answer for a pair the user already left is ignored.
+  // Monotonic counter so stale responses for a previously selected pair are ignored.
   const consulta = useRef(0);
 
   const drogaElegida = drogas.find((d) => d.id === droga?.value) ?? null;
@@ -145,14 +116,14 @@ export function CostoForm({ drogas, proveedores, unidades, jornadaActual, alicuo
     const respuesta = await obtenerCostoVigenteDelParAction(drogaId, proveedorId);
     if (numero !== consulta.current) return;
     setVigente(respuesta.status === "ok" ? { tipo: "listo", costo: respuesta.costo } : { tipo: "error", mensaje: respuesta.message });
-    // R7a: a pair starts with its vigente alícuota (e.g. a 10,5 % set before), else the tenant's.
+    // R7a: inherit the pair's vigente alícuota, else the tenant default.
     if (respuesta.status === "ok" && !alicuotaEditada.current) setAlicuota(respuesta.costo?.alicuotaIva ?? alicuotaIvaPorDefecto);
   }
 
   function elegirDroga(opcion: ComboboxOption | null) {
     setDroga(opcion);
     const nueva = drogas.find((d) => d.id === opcion?.value) ?? null;
-    // Keep the unit when it still fits the new droga's magnitud; otherwise start at the magnitud's default (R6).
+    // Keep unit if it still fits the new droga's magnitud; else reset to magnitud default (R6).
     const sigueValida = nueva !== null && unidades.some((u) => u.id === unidadId && u.vigente && u.tipoMagnitud === nueva.tipoMagnitud);
     if (!sigueValida) setUnidadId(unidadInicial(nueva, unidades));
     void consultarVigente(opcion?.value, proveedor?.value);
@@ -194,7 +165,6 @@ export function CostoForm({ drogas, proveedores, unidades, jornadaActual, alicuo
       }
       onSuccess={() => router.push("/costos-proveedor")}
     >
-      {/* What the user saw as vigente for the pair ("" = none): the command refuses the save if it changed (R23). */}
       <input type="hidden" name="filas.0.vigenteEsperadoId" value={costoVigente?.id ?? ""} />
 
       <div className="grid gap-4 sm:grid-cols-2">

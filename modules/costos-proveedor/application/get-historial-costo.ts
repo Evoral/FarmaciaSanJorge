@@ -1,13 +1,6 @@
 /**
- * `getHistorialCosto` -- every version of one (droga, proveedor) pair, newest
- * first, for `/costos-proveedor/historial?droga=&proveedor=` (openspec/specs/
- * costos-proveedor/spec.md, "Interface" 4). Gated on `stock.valorizado.ver` (R35).
- *
- * Returns `null` when the droga or the proveedor is not one of the tenant's
- * (the page answers 404). Each version carries its state: `VIGENTE`,
- * `REEMPLAZADO` (another version starts where it ended) or `BAJA` (closed with
- * no successor, R11) -- with the baja's motivo, which only the audit trail
- * keeps (`bajaMotivo`).
+ * Version history of one (droga, proveedor) pair (openspec/specs/costos-proveedor/spec.md, "Interface" 4, R35).
+ * Returns `null` when droga or proveedor is not in the tenant (page answers 404).
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
@@ -38,9 +31,7 @@ export interface VersionCostoHistorial extends HistorialCostoItem {
 export interface HistorialCostoResultado {
   droga: { id: string; nombre: string; unidadBaseSimbolo: string };
   proveedor: { id: string; razonSocial: string; deBaja: boolean };
-  /** Newest first; the vigente one (if any) on top. */
   versiones: VersionCostoHistorial[];
-  /** The vigente version's id, `null` when the pair has none (never loaded, or given de baja). */
   vigenteId: string | null;
   jornadaActual: string;
   zonaHoraria: string;

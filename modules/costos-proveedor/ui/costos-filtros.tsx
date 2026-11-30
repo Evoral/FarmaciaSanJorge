@@ -1,23 +1,6 @@
 "use client";
 
-/**
- * Filters of the "Vigentes" list: proveedor and droga as AUTOCOMPLETES (the project
- * rule for any proveedor / droga filter), inside an auto-applying `FilterForm` -- picking
- * or clearing an option changes the URL at once (`droga`, `proveedor`: opaque uuids, no
- * personal data), and a change drops `page`.
- *
- * The suggestions come from the existing catalog searches (`buscarDrogasCatalogoAction`,
- * `buscarProveedoresCatalogoAction`: thin wrappers over `listDrogas` / `listProveedores`,
- * which include the ones "(baja)": a costo of a baja stays listed, R12).
- *
- * R39 adds the fecha del precio range (`desde`, `hasta`), the origen (`manual` / `lista`) and
- * "Sin actualizar hace más de un año" (`desactualizados=1`), all plain GET fields of the same form.
- * They live in a `FilterDrawer`: inline on wide screens, a "Filtros" sheet on phones (two date
- * inputs side by side don't fit 375px).
- *
- * The page re-keys this component with the filters in force, so a link that changes the
- * URL from outside ("Limpiar") never leaves a stale selection in the boxes.
- */
+/** Filters for the "Vigentes" list (openspec/specs/costos-proveedor/spec.md R12, R39); `FilterDrawer` avoids squeezing two date inputs at 375px. */
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { Combobox, type ComboboxOption } from "@/shared/ui/combobox";
@@ -29,15 +12,12 @@ import { buscarDrogasCatalogoAction } from "@/modules/drogas/ui/buscar-drogas-ca
 import { buscarProveedoresCatalogoAction } from "@/modules/proveedores/ui/buscar-proveedores-catalogo-action";
 
 export interface CostosFiltrosProps {
-  /** The droga filter in force, when it resolves to one of the tenant's drogas. */
   droga: { id: string; nombre: string } | null;
   proveedor: { id: string; razonSocial: string } | null;
-  /** `YYYY-MM-DD` or "" (R39). */
   fechaDesde: string;
   fechaHasta: string;
   origen: OrigenCostoFiltro;
   soloDesactualizados: boolean;
-  /** Any filter is in the URL: shows "Limpiar". */
   hayFiltros: boolean;
 }
 

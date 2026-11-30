@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * Row actions of the "Vigentes" list (`ActionMenu`): Historial for whoever can read the list,
- * and -- with `costos.proveedor.gestionar` -- Editar (the manual form prefilled from this
- * pair) and Dar de baja (R11). The baja asks for a required motivo in a native `<dialog>`
- * (same pattern as modules/preparaciones/ui/reserva-acciones.tsx); the use case checks the
- * permiso again and refuses a costo that stopped being vigente meanwhile (R23).
- */
 import { useEffect, useId, useRef, useState } from "react";
 import { History, Pencil, Trash2, X } from "lucide-react";
 import { ActionMenu, type ActionMenuItem } from "@/shared/ui/action-menu";
@@ -16,11 +9,7 @@ import { toast } from "@/shared/ui/toast";
 import type { CostoProveedorActionState } from "./action-state";
 import { darDeBajaCostoProveedorAction } from "./actions";
 
-/**
- * The toast is raised when the action resolves, NOT from the form's `onSuccess`: the action's `revalidatePath`
- * re-renders the list in the same response and the baja'd row (and this form with it) is gone before any success
- * effect would run. The Toaster lives in the route's layout, so it survives that re-render.
- */
+/** Raised here rather than in `onSuccess` because `revalidatePath` unmounts this row before any success effect runs; the Toaster in the layout survives. */
 async function darDeBajaConAviso(estadoPrevio: CostoProveedorActionState, formData: FormData): Promise<CostoProveedorActionState> {
   const estado = await darDeBajaCostoProveedorAction(estadoPrevio, formData);
   if (estado.status === "success" && estado.message) toast(estado.message);
@@ -31,7 +20,6 @@ export interface CostoAccionesProps {
   costoId: string;
   drogaId: string;
   proveedorId: string;
-  /** "Droga · Proveedor", for the menu's accessible name and the dialog. */
   etiqueta: string;
   puedeGestionar: boolean;
 }
@@ -39,9 +27,8 @@ export interface CostoAccionesProps {
 export function CostoAcciones({ costoId, drogaId, proveedorId, etiqueta, puedeGestionar }: CostoAccionesProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const tituloId = useId();
-  // Bumped on every closing: the next opening starts with an empty motivo.
+  // Bumped on close so the next opening starts with an empty motivo.
   const [apertura, setApertura] = useState(0);
-  // The menu item only asks to open; the effect talks to the native dialog (a ref is never read while rendering).
   const [abierto, setAbierto] = useState(false);
 
   useEffect(() => {

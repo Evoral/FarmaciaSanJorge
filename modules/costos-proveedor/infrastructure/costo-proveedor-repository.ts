@@ -1,19 +1,6 @@
 /**
- * Prisma-backed access to `fsj.costo_proveedor` and `fsj.lista_precio_proveedor`
- * (migration 0079, openspec/specs/costos-proveedor/spec.md). Every function runs inside
- * an ALREADY OPEN tenant transaction (`tx`), same convention as
- * modules/precios/infrastructure/regla-precio-repository.ts.
- *
- * VERSIONING (R2, R23): a change never updates a costo. The command calls
- * `lockVigentes` FIRST for every (droga, proveedor) pair it will touch, decides
- * from those fresh rows (`planVersionar`), then `cerrarVigente` + `insertCostoProveedor`
- * with the SAME instant (`ahoraServidor`) as `vigente_hasta` and `vigente_desde`.
- * Two concurrent commands on a pair serialize on the row lock; when a pair has
- * no vigente yet there is nothing to lock and the partial unique index
- * (`costo_proveedor_una_vigente_por_par`) is the last guard.
- *
- * Dates (`fecha_precio`, `fecha_lista`) cross this boundary as `YYYY-MM-DD`
- * strings; money/quantities as decimal strings (never `number`).
+ * Prisma-backed repository for `fsj.costo_proveedor` and `fsj.lista_precio_proveedor` (openspec/specs/costos-proveedor/spec.md).
+ * Partial unique index `costo_proveedor_una_vigente_por_par` guards concurrent inserts when a pair has no existing vigente row to lock.
  */
 import { Prisma } from "@/generated/prisma/client";
 import { drogaCoincideSql } from "@/shared/db/busqueda-droga";
@@ -23,21 +10,16 @@ import type { DrogaParaLista, UnidadParaLista, VigenteParaLista } from "../domai
 
 export { ahoraServidor } from "@/shared/db/ahora-servidor";
 
-/** `YYYY-MM-DD` of a `date` column read through Prisma (UTC midnight). */
 function isoDate(value: Date): string {
   return value.toISOString().slice(0, 10);
 }
 
-/** `YYYY-MM-DD` -> the `Date` Prisma expects for a `date` column (UTC midnight, same as comprobante_compra). */
+/** UTC midnight `Date` for Prisma `date` columns. */
 function fechaADate(value: string): Date {
   return new Date(`${value}T00:00:00Z`);
 }
 
-// ============================================================================
-// Reads the commands and the consultation queries need (E3)
-// ============================================================================
-
-/** `fsj.jornada_actual(tenant)` as `YYYY-MM-DD`: the pharmacy's business day, never the client's clock (R8). Same helper each module keeps (modules/stock, cierres, archivo). */
+/** `fsj.jornada_actual(tenant)` as `YYYY-MM-DD`: pharmacy's business day, never client clock (R8). */
 export async function jornadaActualTenant(tx: Prisma.TransactionClient, tenantId: string): Promise<string> {
   const rows = await tx.$queryRaw<{ jornada: string }[]>`
     SELECT fsj.jornada_actual(${tenantId}::uuid)::text AS jornada
@@ -47,31 +29,26 @@ export async function jornadaActualTenant(tx: Prisma.TransactionClient, tenantId
 }
 
 export interface ContextoTemporal {
-  /** `YYYY-MM-DD`. */
   jornadaActual: string;
-  /** IANA zone of the pharmacy: `timestamptz` values are shown as its calendar day. */
   zonaHoraria: string;
 }
 
-/** What a screen needs to show dates and ages: the jornada actual and the pharmacy's time zone. */
 export async function getContextoTemporal(tx: Prisma.TransactionClient, tenantId: string): Promise<ContextoTemporal> {
   const jornadaActual = await jornadaActualTenant(tx, tenantId);
   const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { zonaHoraria: true } });
   return { jornadaActual, zonaHoraria: tenant.zonaHoraria };
 }
 
-/** A unidad de medida as a costo row needs it (global catalog, DP-39: no tenant filter; bajas included so the caller can tell "does not exist" from "dada de baja"). */
+/** Global unit catalog (no tenant filter); includes bajas so callers can distinguish missing vs dada de baja. */
 export interface UnidadCosto {
   id: string;
   codigo: string;
   simbolo: string;
   tipoMagnitud: string;
-  /** `factor_a_base` as a plain decimal string. */
   factorABase: string;
   fechaBaja: Date | null;
 }
 
-/** unidad id -> its row for the given ids; missing ids are absent from the map. */
 export async function getUnidadesParaCosto(tx: Prisma.TransactionClient, unidadIds: readonly string[]): Promise<Map<string, UnidadCosto>> {
   if (unidadIds.length === 0) return new Map();
   const rows = await tx.unidadMedida.findMany({
@@ -84,12 +61,10 @@ export async function getUnidadesParaCosto(tx: Prisma.TransactionClient, unidadI
 export interface DrogaParaCosto {
   id: string;
   nombre: string;
-  /** The droga was given de baja: no new costo for it (R12). */
   fechaBaja: Date | null;
   unidadBaseId: string;
 }
 
-/** droga id -> its row for the given ids of the tenant; missing ids are absent from the map. */
 export async function getDrogasParaCosto(tx: Prisma.TransactionClient, tenantId: string, drogaIds: readonly string[]): Promise<Map<string, DrogaParaCosto>> {
   if (drogaIds.length === 0) return new Map();
   const rows = await tx.droga.findMany({
@@ -102,7 +77,6 @@ export async function getDrogasParaCosto(tx: Prisma.TransactionClient, tenantId:
 export interface ProveedorParaCosto {
   id: string;
   razonSocial: string;
-  /** The proveedor was given de baja: no new costo for it (R12). */
   fechaBaja: Date | null;
 }
 
@@ -110,16 +84,11 @@ export async function getProveedorParaCosto(tx: Prisma.TransactionClient, tenant
   return tx.proveedor.findUnique({ where: { id: proveedorId, tenantId }, select: { id: true, razonSocial: true, fechaBaja: true } });
 }
 
-// ============================================================================
-// Locking + writes
-// ============================================================================
-
 export interface ParDrogaProveedor {
   drogaId: string;
   proveedorId: string;
 }
 
-/** A vigente costo as the command needs it to version a pair (`planVersionar`). */
 export interface CostoProveedorVigenteBloqueado {
   id: string;
   drogaId: string;
@@ -127,23 +96,13 @@ export interface CostoProveedorVigenteBloqueado {
   precioInformado: string;
   unidadPrecioId: string;
   costoUnitario: string;
-  /** R7a: percent. */
   alicuotaIva: string;
   precioInformadoConIva: string;
-  /** `YYYY-MM-DD`. */
   fechaPrecio: string;
   vigenteDesde: Date;
 }
 
-/**
- * Locks (`SELECT ... FOR UPDATE`) the vigente costo of every given pair that
- * has one, in ONE statement ordered by (droga_id, proveedor_id): two commands
- * touching overlapping sets always lock in the same order, so they can not
- * deadlock (same reason as tests/unit/stock-m3-lock-order.test.ts: a lock order
- * that depends on the input order deadlocks two imports of the same drogas in
- * different row order). Pairs without a vigente are simply absent; duplicated
- * pairs are harmless. Returned in lock order.
- */
+/** Locks vigente rows (`FOR UPDATE`) in `(droga_id, proveedor_id)` order so concurrent imports of overlapping drugs cannot deadlock. */
 export async function lockVigentes(tx: Prisma.TransactionClient, tenantId: string, pares: readonly ParDrogaProveedor[]): Promise<CostoProveedorVigenteBloqueado[]> {
   if (pares.length === 0) return [];
   const unicos = [...new Map(pares.map((par) => [`${par.drogaId}|${par.proveedorId}`, par])).values()].sort(
@@ -190,17 +149,10 @@ export async function lockVigentes(tx: Prisma.TransactionClient, tenantId: strin
   }));
 }
 
-/** A costo (vigente or already closed) locked by id, for a baja. */
 export interface CostoProveedorBloqueado extends CostoProveedorVigenteBloqueado {
-  /** `null` = still vigente. */
   vigenteHasta: Date | null;
 }
 
-/**
- * Locks (`SELECT ... FOR UPDATE`) ONE costo by id, vigente or not, so the baja
- * can tell "does not exist" (`null`) from "no longer vigente" (`vigenteHasta`
- * set: replaced or already given de baja) from a fresh read taken under the lock.
- */
 export async function lockCostoPorId(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<CostoProveedorBloqueado | null> {
   const rows = await tx.$queryRaw<
     {
@@ -241,47 +193,39 @@ export async function lockCostoPorId(tx: Prisma.TransactionClient, tenantId: str
   };
 }
 
-/** Closes a vigente costo (the ONLY write the DB allows after insert, INV-CP-001/002). MUST be called with an `id` `lockVigentes` just returned, in the SAME transaction, with the instant the replacing version starts at. */
+/** Closes a vigente row (only post-insert update allowed by INV-CP-001/002); caller must have locked it and pass the replacing version's `vigenteDesde`. */
 export async function cerrarVigente(tx: Prisma.TransactionClient, tenantId: string, id: string, instante: Date): Promise<void> {
   await tx.costoProveedor.update({ where: { id, tenantId }, data: { vigenteHasta: instante } });
 }
 
-/** `cerrarVigente` for many ids in one statement (a list import closes hundreds): same rules, every id from `lockVigentes`. */
 export async function cerrarVigentes(tx: Prisma.TransactionClient, tenantId: string, ids: readonly string[], instante: Date): Promise<void> {
   if (ids.length === 0) return;
   await tx.costoProveedor.updateMany({ where: { tenantId, id: { in: [...ids] } }, data: { vigenteHasta: instante } });
 }
 
 export interface NuevoCostoProveedorInput {
-  /** Generated by the caller (`randomUUID`), so a batch insert needs no RETURNING and the caller knows each row's id. */
+  /** Caller-generated `randomUUID` to avoid RETURNING on batch insert. */
   id: string;
   tenantId: string;
   drogaId: string;
   proveedorId: string;
-  /** Decimal string, exactly as typed (> 0). */
   precioInformado: string;
   unidadPrecioId: string;
-  /** Decimal string, per the droga's unidad base (> 0); computed by the domain (`calcularCostoUnidadBase`). */
   costoUnitario: string;
-  /** R7a: percent, and both prices with it, computed by the domain (`calcularConIva`; DB CHECKs, migration 0107). */
   alicuotaIva: string;
   precioInformadoConIva: string;
   costoUnitarioConIva: string;
-  /** `YYYY-MM-DD`. */
   fechaPrecio: string;
   descripcionProveedor: string | null;
-  /** `null` = manual entry (R24). */
   listaPrecioId: string | null;
   motivo: string | null;
-  /** The server instant (`ahoraServidor`), the same one the closed version's `vigente_hasta` got. */
   vigenteDesde: Date;
   creadoPorId: string;
 }
 
-/** Rows per `createMany` statement: keeps each statement's bind parameters well under Postgres' limit. */
+/** Keeps each `createMany` bind-parameter count well under Postgres' limit. */
 const COSTOS_POR_LOTE = 500;
 
-/** Inserts new costo versions in batches (one statement per `COSTOS_POR_LOTE` rows instead of one round trip each). */
 export async function insertCostosProveedor(tx: Prisma.TransactionClient, inputs: readonly NuevoCostoProveedorInput[]): Promise<void> {
   for (let inicio = 0; inicio < inputs.length; inicio += COSTOS_POR_LOTE) {
     await tx.costoProveedor.createMany({
@@ -295,9 +239,7 @@ export interface NuevaListaPrecioProveedorInput {
   proveedorId: string;
   formato: "XLS" | "XLSX" | "PDF";
   nombreArchivo: string;
-  /** SHA-256 of the file's bytes, lowercase hex (DB CHECK: 64 hex chars). */
   hashSha256: string;
-  /** `YYYY-MM-DD`: the date the list's prices correspond to. */
   fechaLista: string;
   filasLeidas: number;
   filasAplicadas: number;
@@ -311,13 +253,11 @@ export async function insertListaPrecioProveedor(tx: Prisma.TransactionClient, i
   });
 }
 
-/** R21: has this exact file (by SHA-256) already been imported for this proveedor? Read time warning; the DB unique `(tenant, proveedor, hash)` is the real guard. */
 export async function existeListaConHash(tx: Prisma.TransactionClient, tenantId: string, proveedorId: string, hashSha256: string): Promise<boolean> {
   const row = await tx.listaPrecioProveedor.findFirst({ where: { tenantId, proveedorId, hashSha256 }, select: { id: true } });
   return row !== null;
 }
 
-/** R21, with the date for the message ("Esta lista ya fue importada ... el <fecha>"): the list already imported with this hash for this proveedor, or `null`. */
 export async function buscarListaPorHash(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -327,15 +267,6 @@ export async function buscarListaPorHash(
   return tx.listaPrecioProveedor.findFirst({ where: { tenantId, proveedorId, hashSha256 }, select: { id: true, registradoEn: true } });
 }
 
-// ============================================================================
-// Reads of the list import (E4): matching drogas, synonyms, units, vigentes
-// ============================================================================
-
-/**
- * Every vigente droga with the magnitud of its unidad base, for matching list rows (R17) and
- * offering the right units (R5, R6). Bajas are left out (R12). The same "vigentes only" rule as
- * modules/stock/infrastructure/factura-compra-repository.ts (modules never share infrastructure).
- */
 export async function listDrogasVigentesParaLista(tx: Prisma.TransactionClient, tenantId: string): Promise<DrogaParaLista[]> {
   const rows = await tx.droga.findMany({
     where: { tenantId, fechaBaja: null },
@@ -345,7 +276,6 @@ export async function listDrogasVigentesParaLista(tx: Prisma.TransactionClient, 
   return rows.map((row) => ({ id: row.id, nombre: row.nombre, unidadBaseId: row.unidadBaseId, tipoMagnitud: row.unidadBase.tipoMagnitud }));
 }
 
-/** Vigente synonyms (of vigente drogas) among the given normalized texts (R17: a remembered synonym wins over the name). */
 export async function listAliasesVigentesParaLista(tx: Prisma.TransactionClient, tenantId: string, aliasesNormalizados: readonly string[]): Promise<AliasDroga[]> {
   if (aliasesNormalizados.length === 0) return [];
   return tx.drogaAlias.findMany({
@@ -354,12 +284,7 @@ export async function listAliasesVigentesParaLista(tx: Prisma.TransactionClient,
   });
 }
 
-/**
- * What `aliasNormalizado` already resolves to, for "recordar equivalencia" (openspec/specs/sinonimos-droga/spec.md):
- * a VIGENTE synonym of a VIGENTE droga (`id` = the synonym's), or else -- `esNombre: true`, `id` = the droga's --
- * the normalized name of a vigente droga (a synonym can never repeat a droga's name, INV-DRG-002). `null` = free.
- * Same query as the invoice import's (modules/stock/infrastructure/factura-compra-repository.ts).
- */
+/** Checks vigente synonyms and vigente drug names (INV-DRG-002: a synonym can never repeat a drug's name); returns `esNombre: true` for the latter. */
 export async function getDrogaAlias(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -383,7 +308,6 @@ export async function getDrogaAlias(
   return row ? { id: row.id, drogaId: row.droga_id, esNombre: row.es_nombre } : null;
 }
 
-/** `texto` = the synonym as written on the list (display); `aliasNormalizado` = its normalized form (match key). */
 export async function insertDrogaAlias(
   tx: Prisma.TransactionClient,
   input: { tenantId: string; drogaId: string; aliasNormalizado: string; texto: string; creadoPorId: string },
@@ -391,7 +315,6 @@ export async function insertDrogaAlias(
   return tx.drogaAlias.create({ data: input, select: { id: true } });
 }
 
-/** The unit catalog (global, DP-39), bajas included and flagged (`vigente: false`): a droga's unidad base may be one, but it is never offered. */
 export async function listUnidadesParaLista(tx: Prisma.TransactionClient): Promise<UnidadParaLista[]> {
   const rows = await tx.unidadMedida.findMany({
     orderBy: [{ tipoMagnitud: "asc" }, { factorABase: "desc" }, { codigo: "asc" }],
@@ -407,7 +330,6 @@ export async function listUnidadesParaLista(tx: Prisma.TransactionClient): Promi
   }));
 }
 
-/** Every vigente costo of ONE proveedor (R1: at most one per droga): what the preview compares each row against (R18, R23). */
 export async function getCostosVigentesDeProveedor(tx: Prisma.TransactionClient, tenantId: string, proveedorId: string): Promise<VigenteParaLista[]> {
   const rows = await tx.costoProveedor.findMany({
     where: { tenantId, proveedorId, vigenteHasta: null },
@@ -435,15 +357,7 @@ export async function getCostosVigentesDeProveedor(tx: Prisma.TransactionClient,
   }));
 }
 
-// ============================================================================
-// Reads
-// ============================================================================
-
-/**
- * The tenant's `alicuota_iva_porcentaje` parametro (R7a), with the defensive fallback to `ALICUOTA_IVA_POR_DEFECTO`
- * for a missing or unreadable row (same discipline as modules/entregas/infrastructure/entrega-repository.ts). Reads
- * `fsj.parametro` directly: modules can not reach into modules/parametros' infrastructure.
- */
+/** Reads `fsj.parametro` directly (modules cannot import another module's infrastructure), falling back to `ALICUOTA_IVA_POR_DEFECTO` when missing/unreadable (R7a). */
 export async function getAlicuotaIvaPorDefecto(tx: Prisma.TransactionClient, tenantId: string): Promise<string> {
   const row = await tx.parametro.findUnique({ where: { tenantId_clave: { tenantId, clave: "alicuota_iva_porcentaje" } }, select: { valor: true } });
   return parsearAlicuotaIva(row?.valor) ?? ALICUOTA_IVA_POR_DEFECTO;
@@ -452,12 +366,9 @@ export async function getAlicuotaIvaPorDefecto(tx: Prisma.TransactionClient, ten
 export interface ListCostosVigentesFilter {
   proveedorId?: string;
   drogaId?: string;
-  /** `YYYY-MM-DD`, inclusive range on `fecha_precio` (R39). */
   fechaDesde?: string;
   fechaHasta?: string;
-  /** `manual` = no lista (`lista_precio_id IS NULL`), `lista` = imported. */
   origen?: "manual" | "lista";
-  /** `YYYY-MM-DD`: prices dated on or before it are "sin actualizar" (R39). Always given, to count them. */
   limiteDesactualizado: string;
   soloDesactualizados?: boolean;
   page: number;
@@ -468,24 +379,19 @@ export interface CostoProveedorListItem {
   id: string;
   drogaId: string;
   drogaNombre: string;
-  /** Symbol of the droga's unidad base: what `costoUnitario` is per. */
   drogaUnidadBaseSimbolo: string;
   proveedorId: string;
   proveedorRazonSocial: string;
-  /** The proveedor was given de baja: its costo is not used to quote (R26) but stays listed. */
   proveedorDeBaja: boolean;
   precioInformado: string;
   unidadPrecioId: string;
   unidadPrecioSimbolo: string;
   costoUnitario: string;
-  /** R7a: percent, and both prices with it. */
   alicuotaIva: string;
   precioInformadoConIva: string;
   costoUnitarioConIva: string;
-  /** `YYYY-MM-DD`. */
   fechaPrecio: string;
   descripcionProveedor: string | null;
-  /** `null` = manual entry. */
   listaPrecioId: string | null;
   listaNombreArchivo: string | null;
   motivo: string | null;
@@ -495,13 +401,11 @@ export interface CostoProveedorListItem {
 export interface ListCostosVigentesResult {
   items: CostoProveedorListItem[];
   total: number;
-  /** R39: how many of the vigentes matching the other filters are "sin actualizar". */
   totalDesactualizados: number;
   page: number;
   pageSize: number;
 }
 
-/** The "Vigentes" tab: vigente costos, by droga name then proveedor, one page. */
 export async function listCostosVigentes(tx: Prisma.TransactionClient, tenantId: string, filter: ListCostosVigentesFilter): Promise<ListCostosVigentesResult> {
   const filtros: Prisma.CostoProveedorWhereInput[] = [];
   if (filter.proveedorId) filtros.push({ proveedorId: filter.proveedorId });
@@ -578,29 +482,22 @@ export interface HistorialCostoItem {
   precioInformado: string;
   unidadPrecioSimbolo: string;
   costoUnitario: string;
-  /** R7a: percent, and both prices with it. */
   alicuotaIva: string;
   precioInformadoConIva: string;
   costoUnitarioConIva: string;
-  /** `YYYY-MM-DD`. */
   fechaPrecio: string;
   descripcionProveedor: string | null;
   listaPrecioId: string | null;
   listaNombreArchivo: string | null;
   motivo: string | null;
   vigenteDesde: Date;
-  /** `null` = the vigente version. */
   vigenteHasta: Date | null;
   creadoPorNombre: string;
   creadoPorApellido: string;
-  /**
-   * The motivo of the baja that closed this version, when it was closed without a replacement. The costo row's own
-   * `motivo` is immutable (R2), so a baja's motivo lives only in its audit record (`BAJA` on `costo_proveedor`).
-   */
+  /** From `BAJA` audit record: `costo_proveedor.motivo` is immutable (R2, R11). */
   bajaMotivo: string | null;
 }
 
-/** Every version of one (droga, proveedor) pair, newest first (the vigente one on top). */
 export async function listHistorialCosto(tx: Prisma.TransactionClient, tenantId: string, drogaId: string, proveedorId: string): Promise<HistorialCostoItem[]> {
   const rows = await tx.costoProveedor.findMany({
     where: { tenantId, drogaId, proveedorId },
@@ -623,7 +520,6 @@ export async function listHistorialCosto(tx: Prisma.TransactionClient, tenantId:
       creadoPor: { select: { nombre: true, apellido: true } },
     },
   });
-  // A baja closes a version with no successor and leaves its motivo only in the audit trail (R11): read it for the closed ones.
   const cerradas = rows.filter((row) => row.vigenteHasta !== null).map((row) => row.id);
   const bajas =
     cerradas.length === 0
@@ -659,7 +555,6 @@ export async function listHistorialCosto(tx: Prisma.TransactionClient, tenantId:
 
 export interface ListListasPrecioFilter {
   proveedorId?: string;
-  /** `YYYY-MM-DD`, inclusive range on `fecha_lista` (R39). */
   fechaDesde?: string;
   fechaHasta?: string;
   page: number;
@@ -672,7 +567,6 @@ export interface ListaPrecioListItem {
   proveedorRazonSocial: string;
   formato: string;
   nombreArchivo: string;
-  /** `YYYY-MM-DD`. */
   fechaLista: string;
   filasLeidas: number;
   filasAplicadas: number;
@@ -688,7 +582,6 @@ export interface ListListasPrecioResult {
   pageSize: number;
 }
 
-/** The "Listas importadas" tab: newest first, one page. */
 export async function listListasPrecio(tx: Prisma.TransactionClient, tenantId: string, filter: ListListasPrecioFilter): Promise<ListListasPrecioResult> {
   const where: Prisma.ListaPrecioProveedorWhereInput = { tenantId };
   if (filter.proveedorId) where.proveedorId = filter.proveedorId;
@@ -739,32 +632,23 @@ export async function listListasPrecio(tx: Prisma.TransactionClient, tenantId: s
   };
 }
 
-/** A vigente costo of a droga, with what R26 (`elegirCostoProveedor`) and the cotización snapshot (R32) need. */
 export interface CostoProveedorCandidato {
   id: string;
   drogaId: string;
   proveedorId: string;
   proveedorNombre: string;
-  /** The proveedor was given de baja: not usable to quote (R26). The row is returned so the caller can tell "no costo" from "only a baja proveedor's". */
   proveedorDeBaja: boolean;
   precioInformado: string;
   unidadPrecioSimbolo: string;
   costoUnitario: string;
-  /** R7a: percent, and both prices with it (`costoUnitarioConIva` is what the cotización multiplies). */
   alicuotaIva: string;
   precioInformadoConIva: string;
   costoUnitarioConIva: string;
-  /** `YYYY-MM-DD`. */
   fechaPrecio: string;
   vigenteDesde: Date;
 }
 
-/**
- * Every vigente costo of the given drogas (all proveedores, bajas included
- * and flagged), ordered by (droga, proveedor) so ties in
- * `elegirCostoProveedor` resolve deterministically. ONE query, whatever the
- * number of drogas. Read-only: calculating a cotización never writes here (R34).
- */
+/** Ordered by `(drogaId, proveedorId)` so tie-breaking in `elegirCostoProveedor` is deterministic; includes baja proveedores so callers can distinguish "no costo" from "only baja". */
 export async function getCostosProveedorVigentesDeDrogas(tx: Prisma.TransactionClient, tenantId: string, drogaIds: readonly string[]): Promise<CostoProveedorCandidato[]> {
   if (drogaIds.length === 0) return [];
   const rows = await tx.costoProveedor.findMany({
@@ -802,10 +686,6 @@ export async function getCostosProveedorVigentesDeDrogas(tx: Prisma.TransactionC
   }));
 }
 
-// ============================================================================
-// Sin precio (R38)
-// ============================================================================
-
 export interface ListSinCostoFilter {
   search?: string;
   tipo: "droga" | "excipiente" | "material" | "todos";
@@ -829,10 +709,6 @@ export interface ListSinCostoResult {
 
 const CLASE_POR_TIPO = { droga: "DROGA", excipiente: "EXCIPIENTE", material: "MATERIAL" } as const;
 
-/**
- * The "Sin precio" tab: drogas, excipientes and materiales of the tenant without a vigente costo de proveedor.
- * Single query with NOT EXISTS against vigente costs, paginated and ordered by name.
- */
 export async function listSinCosto(
   tx: Prisma.TransactionClient,
   tenantId: string,

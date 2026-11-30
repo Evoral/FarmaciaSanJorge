@@ -1,6 +1,3 @@
-/**
- * Re-exports the generic .xlsx reader from shared/xlsx/leer-xlsx.server.
- */
 import "server-only";
 import {
   hashSha256,

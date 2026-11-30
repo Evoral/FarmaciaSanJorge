@@ -1,6 +1,6 @@
 "use server";
 
-/** Server Actions for `/costos-proveedor` (openspec/specs/costos-proveedor/spec.md): manual entry, baja, the vigente lookup of the form, and the list import (read + confirm). */
+/** Server Actions for `/costos-proveedor` (openspec/specs/costos-proveedor/spec.md). */
 import { revalidatePath } from "next/cache";
 import { listarCostosVigentes } from "@/modules/costos-proveedor/application/listar-costos-vigentes";
 import { registrarCostosProveedor } from "@/modules/costos-proveedor/application/registrar-costos-proveedor";
@@ -14,12 +14,10 @@ function texto(formData: FormData, nombre: string): string {
   return String(formData.get(nombre) ?? "");
 }
 
-/** As typed: the command reads it (`precioInformadoSchema` -> `interpretarNumero`) and refuses an ambiguous or bad one with its message. */
 function normalizarDecimal(valor: string): string {
   return valor.trim();
 }
 
-/** The rows a form posted as `filas.<i>.<campo>` (the same names the command's errors point at). */
 function filasDe(formData: FormData): Record<string, unknown>[] {
   const indices = new Set<number>();
   for (const clave of formData.keys()) {
@@ -36,7 +34,7 @@ function filasDe(formData: FormData): Record<string, unknown>[] {
         unidadPrecioId: texto(formData, `filas.${i}.unidadPrecioId`),
         fechaPrecio: texto(formData, `filas.${i}.fechaPrecio`),
         motivo: texto(formData, `filas.${i}.motivo`),
-        // "" = the user saw no vigente costo for the pair (R23); the field is always posted.
+        // "" means the user saw no vigente costo for the pair (R23).
         vigenteEsperadoId: esperado === "" ? null : esperado,
       };
     });
@@ -71,11 +69,6 @@ export async function darDeBajaCostoProveedorAction(_prevState: CostoProveedorAc
   }
 }
 
-/**
- * The vigente costo of one pair, for the manual form (it shows it and sends its id back as `vigenteEsperadoId`).
- * A thin wrapper over `listarCostosVigentes` filtered by BOTH ids (one vigente per pair, R1): same
- * `stock.valorizado.ver` permiso, read only.
- */
 export async function obtenerCostoVigenteDelParAction(drogaId: string, proveedorId: string): Promise<CostoVigenteDelParState> {
   try {
     const { items } = await listarCostosVigentes({ drogaId: String(drogaId ?? ""), proveedorId: String(proveedorId ?? ""), page: 1, pageSize: 1 });
@@ -100,7 +93,6 @@ export async function obtenerCostoVigenteDelParAction(drogaId: string, proveedor
   }
 }
 
-/** Reads a supplier price list into the import preview (R13) -- writes nothing; the file is read in memory and discarded. */
 export async function leerListaPreciosAction(_prevState: LeerListaState, formData: FormData): Promise<LeerListaState> {
   try {
     const vista = await leerListaPrecios({
@@ -115,7 +107,6 @@ export async function leerListaPreciosAction(_prevState: LeerListaState, formDat
   }
 }
 
-/** Confirms the import (R20): the kept rows travel as ONE JSON field, so an error never loses what was edited. */
 export async function importarListaPreciosAction(_prevState: CostoProveedorActionState, formData: FormData): Promise<CostoProveedorActionState> {
   try {
     const resultado = await importarListaPrecios(JSON.parse(String(formData.get("listaJson") ?? "{}")));
