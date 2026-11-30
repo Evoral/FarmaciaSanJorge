@@ -1,10 +1,6 @@
 /**
- * Server-side "now" (`SELECT now()`), shared by every module that versions a
- * row by closing the open one and inserting the next (regla_precio,
- * costo_proveedor): the closed row's `vigente_hasta` and the new row's
- * `vigente_desde` are the SAME instant -- no gap or overlap between versions
- * (INV-PL-002: fecha de negocio, del servidor, nunca del cliente).
- * `now()` is the transaction start time, so it is stable for the whole use case.
+ * Server-side `now()` so versioned rows share one exact tx-start instant
+ * (no gap or overlap) and use server time, never client time.
  */
 import type { Prisma } from "@/generated/prisma/client";
 

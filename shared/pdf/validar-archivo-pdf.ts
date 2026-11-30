@@ -1,18 +1,7 @@
 /**
- * Trust boundary for an uploaded PDF, shared by every PDF import (spec order
- * from openspec/specs/importacion-receta-pdf/spec.md, "Pieza 3"; the caller's
- * use-case pipeline checks the permiso BEFORE this runs):
- *
- *   1. `instanceof File`;
- *   2. `size === 0` -> error;
- *   3. `size > maxBytes` -> error, BEFORE `arrayBuffer()` (never read an
- *      oversized body into memory);
- *   4. `file.type === "application/pdf"`;
- *   5. the `%PDF-` signature within the first 1024 bytes -- the check that
- *      actually counts (type and extension are client-controlled).
- *
- * The bytes only ever live in memory and nothing is logged. No runtime
- * dependencies.
+ * Trust boundary for uploaded PDFs (openspec/specs/importacion-receta-pdf/spec.md):
+ * checks `size <= maxBytes` before `arrayBuffer()` and verifies `%PDF-` magic bytes
+ * (client MIME/extension are untrusted). Bytes stay in memory and are never logged.
  */
 import { ValidationError } from "@/shared/errors";
 
@@ -35,7 +24,6 @@ function tieneFirmaPdf(bytes: Uint8Array): boolean {
   return false;
 }
 
-/** Steps 1-5 above, in that order; returns the file's bytes. Throws `ValidationError` (shown verbatim in the UI) on the first failure. */
 export async function validarArchivoPdf(archivo: unknown, maxBytes: number, mensajes: MensajesArchivoPdf): Promise<Uint8Array> {
   if (!(archivo instanceof File)) throw new ValidationError(mensajes.noEsArchivo);
   if (archivo.size === 0) throw new ValidationError(mensajes.vacio);

@@ -7,12 +7,8 @@ const POSICION = {
 } as const;
 
 /**
- * Small info icon that shows `children` as a floating note on hover/focus
- * (same tooltip look as `SubmitButton`'s `disabledReason`). Safe inside a
- * `<label>`: a button is interactive content, so clicking it does not toggle
- * the labelled control. `placement="bottom-end"` opens the note below and
- * towards the left: for a right-aligned table header, where above it would be
- * clipped by the table's scroll container.
+ * Info icon tooltip; `<button>` avoids toggling a parent `<label>`.
+ * Use `placement="bottom-end"` in right-aligned table headers to avoid clipping.
  */
 export function InfoHint({ label, children, placement = "top-start" }: { label: string; children: ReactNode; placement?: keyof typeof POSICION }) {
   const tipId = useId();

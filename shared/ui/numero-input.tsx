@@ -1,13 +1,9 @@
 "use client";
 
 /**
- * The input for every quantity, price or amount the user types: it shows es-AR thousands dots as they type
- * ("1.234.567,5"), display only. A typed "." (or the numpad's) is the decimal comma; deleting a grouping dot deletes
- * the digit next to it. The value never carries those dots: `onValueChange` receives it without them and, inside a
- * form, the submitted FormData entry is cleaned on the form's `formdata` event, so every parser keeps reading what it
- * read before (`interpretarNumero`). Pure rules: shared/decimal/numero-en-edicion.ts.
- *
- * Controlled (`value` + `onValueChange`, the value without dots) or uncontrolled (`defaultValue` + `name`).
+ * Es-AR numeric input with live thousands grouping (display-only; stripped on
+ * `onValueChange` and `formdata` submit so `interpretarNumero` reads ungrouped
+ * text). Pure rules: `shared/decimal/numero-en-edicion.ts`.
  */
 import { useEffect, useEffectEvent, useRef, type ChangeEvent, type ClipboardEvent, type ComponentProps } from "react";
 import {
@@ -21,10 +17,8 @@ import {
 } from "@/shared/decimal/numero-en-edicion";
 
 export type NumeroInputProps = Omit<ComponentProps<"input">, "type" | "value" | "defaultValue" | "onChange" | "onPaste"> & {
-  /** Controlled value, without grouping dots ("1234,5" or a canonical "1234.5"). */
   value?: string;
   defaultValue?: string | null;
-  /** The new value without grouping dots, on every edit. */
   onValueChange?: (valor: string) => void;
 };
 

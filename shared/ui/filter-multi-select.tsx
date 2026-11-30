@@ -1,20 +1,8 @@
 "use client";
 
 /**
- * "Filtros (n)" dropdown that groups a list page's BOOLEAN filters (one
- * checkbox each) inside a `FilterForm` (`./filter-form.tsx`). Global
- * convention: yes/no filters live here; filters with 2+ values (estado,
- * magnitud, orden...) keep their own `<select>`.
- *
- * - Every option is a real `<input type="checkbox" name=... value="1">`
- *   inside the form, so `FilterForm` applies it on change and the form
- *   still works without JS (native `<details>`/`<summary>` opens the list;
- *   Enter submits).
- * - Closes on outside click, Escape (focus returns to the button) and when
- *   focus leaves the list. Opaque surface, same as the calendar popover
- *   (a see-through popover over a table is hard to read).
- * - The count in the button follows the checkboxes immediately, and
- *   re-syncs with the server's values after every navigation.
+ * Boolean-filter dropdown (`name=1` checkboxes) inside `FilterForm` using
+ * native `<details>`/`<summary>` so it works without JS.
  */
 import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { ChevronDown } from "lucide-react";
@@ -22,7 +10,6 @@ import { ChevronDown } from "lucide-react";
 const CHECKED = 'input[type="checkbox"]:checked';
 
 export interface FilterMultiSelectOption {
-  /** Query param name; the checkbox submits `name=1` when checked. */
   name: string;
   label: string;
   checked: boolean;
@@ -30,7 +17,6 @@ export interface FilterMultiSelectOption {
 
 export interface FilterMultiSelectProps {
   options: readonly FilterMultiSelectOption[];
-  /** Button text; the active count is appended ("Filtros (2)"). */
   label?: string;
 }
 

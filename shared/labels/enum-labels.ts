@@ -1,18 +1,6 @@
 /**
- * THE human (Spanish) label of every enum value the UI shows -- one map per
- * enum, next to shared/labels/field-labels.ts (field names). Screens never
- * render a raw code such as `UNGUENTO` or `PENDIENTE_PREPARACION`.
- *
- * Keyed by the Prisma enums (`@/generated/prisma/enums`, types only -- this
- * file is also bundled into client components), so a new enum value is a
- * type error here, and tests/unit/enum-labels.test.ts also checks every map
- * against the enum's runtime values.
- *
- * Enums whose map already lived in their module's domain keep it there
- * (TIPO_MAGNITUD_LABELS, TIPO_CONTROL_LABELS, MOTIVO_AJUSTE_LABELS,
- * MOTIVO_DEMORA_LABELS, ESTADO_LOTE_ARCHIVO_LABELS, JURISDICCION_MATRICULA_LABELS;
- * role names are per-tenant data, `rol.nombre`, since migration 0054); this file
- * holds the ones that were missing or duplicated.
+ * Human (Spanish) labels for UI-rendered Prisma enums; keyed by enum so new
+ * values fail typecheck and `tests/unit/enum-labels.test.ts`.
  */
 import type {
   EstadoPreparacion,
@@ -86,7 +74,6 @@ export const TIPO_LIBRO_LABELS: Readonly<Record<TipoLibro, string>> = {
   ESTUPEFACIENTE: "Estupefacientes",
 };
 
-/** Stock movements (kardex, partida detail). */
 export const TIPO_MOVIMIENTO_LABELS: Readonly<Record<TipoMovimiento, string>> = {
   INGRESO_COMPRA: "Ingreso de compra",
   EGRESO_PREPARACION: "Egreso por preparación",
@@ -98,25 +85,21 @@ export const TIPO_MOVIMIENTO_LABELS: Readonly<Record<TipoMovimiento, string>> = 
   CORRECCION_INICIAL_RESTA: "Existencia inicial (resta)",
 };
 
-/** Partida origin (openspec/specs/existencia-inicial/spec.md, openspec/changes/lotes-elaborados). */
+/** Partida origin (openspec/specs/existencia-inicial/spec.md). */
 export const ORIGEN_PARTIDA_LABELS: Readonly<Record<OrigenPartida, string>> = {
   COMPRA: "Compra",
   EXISTENCIA_INICIAL: "Existencia inicial",
   ELABORACION_PROPIA: "Elaborado en farmacia",
 };
 
-/** What a partida de existencia inicial without proveedor shows where a proveedor goes (migration 0100). */
 export const ETIQUETA_SIN_PROVEEDOR = "Sin proveedor (existencia inicial)";
 
-/** What a partida made in the farmacia shows where a proveedor goes (migration 0111). */
 export const ETIQUETA_ELABORADO_EN_FARMACIA = "Elaborado en farmacia";
 
-/** The label shown instead of a proveedor for a partida without one, by its origen. */
 export function etiquetaSinProveedor(origen: OrigenPartida): string {
   return origen === "ELABORACION_PROPIA" ? ETIQUETA_ELABORADO_EN_FARMACIA : ETIQUETA_SIN_PROVEEDOR;
 }
 
-/** Libro contralor movements. */
 export const TIPO_MOVIMIENTO_CONTRALOR_LABELS: Readonly<Record<TipoMovimientoContralor, string>> = {
   APERTURA: "Apertura",
   INGRESO: "Ingreso",
@@ -124,7 +107,7 @@ export const TIPO_MOVIMIENTO_CONTRALOR_LABELS: Readonly<Record<TipoMovimientoCon
   AJUSTE: "Ajuste",
 };
 
-/** Lookup for a value that may be outside the enum (old rows, a filter param): its label, or the value itself. */
+/** Fallback to raw value when outside the enum (old rows or filter params). */
 export function etiquetaDe<K extends string>(labels: Readonly<Record<K, string>>, valor: string): string {
   return Object.hasOwn(labels, valor) ? labels[valor as K] : valor;
 }

@@ -1,18 +1,8 @@
 "use client";
 
 /**
- * Minimal Server Action form wrapper, shared by every module (no
- * re-authentication branch -- see `modules/auth/ui/reauth-aware-form.tsx`
- * for actions that require recent re-auth). Renders `children` (the form's
- * own fields) inside a `<form action>`, shows the action's error/success
- * message, and on success resets the form, runs `router.refresh()` and
- * then `onSuccess`. Layout, button variants and message styling live in
- * `./form-parts.tsx`.
- *
- * An error result NEVER clears what the user typed: submits go through
- * `./use-form-submit.ts` (which bypasses React 19's automatic reset of a
- * `<form action>`), the form is reset explicitly on success only, and the
- * error's `fields` are marked invalid (`./field-errors.ts`).
+ * Server Action form wrapper (no re-auth branch): uses `useFormSubmit` so
+ * errors never wipe typed input, resets only on success, and marks `fields`.
  */
 import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -36,25 +26,17 @@ export interface SimpleFormProps<S extends FormActionState> {
   action: (prevState: S, formData: FormData) => Promise<S>;
   children?: ReactNode;
   submitLabel: string;
-  /** Defaults to "Guardando…". */
   pendingLabel?: string;
-  /** Defaults to `"primary"`. */
   submitVariant?: ButtonVariant;
-  /** `"sm"` inside table rows. */
   submitSize?: "sm";
   submitDisabled?: boolean;
-  /** Floating note explaining why the submit is disabled (see `SubmitButton`). */
   submitDisabledReason?: ReactNode;
-  /** Defaults to `"stack"` -- see `FormLayout`. */
   layout?: FormLayout;
-  /** Extra buttons (e.g. "Cancelar", always `type="button"`) rendered in the same actions row, after the submit button. `stack` layout only. */
   extraActions?: ReactNode;
-  /** Width constraints only (e.g. `max-w-lg`); spacing comes from the layout. */
   className?: string;
-  /** Overrides the success text (default: the state's own `message`). */
   successMessage?: (state: SuccessState<S>) => string | undefined;
   onSuccess?: (state: SuccessState<S>) => void;
-  /** The permiso of the action: in a cuenta de sector that asks a PIN for it, "who is acting" is asked before the first submit (see `./use-form-submit.ts`). */
+  /** Permiso(s) for cuenta-de-sector pre-submit PIN prompting (`./use-form-submit.ts`). */
   accion?: string | readonly string[];
 }
 

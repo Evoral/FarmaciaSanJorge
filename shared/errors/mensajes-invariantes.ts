@@ -1,28 +1,10 @@
 /**
- * Global Spanish translation table for every `INV-XXX` code the database
- * raises (`RAISE EXCEPTION 'INV-XXX: ...' USING ERRCODE = 'P0001'` in
- * prisma/migrations/**), reached through `mapDbError` ->
- * `InvariantViolationError.invariantCode`.
- *
- * Layering (most specific wins):
- *   1. A module's own table (`modules/<m>/domain/mensajes-invariantes.ts`),
- *      applied inside that module's application layer, where the exact
- *      operation is known (e.g. "no se pudo anular el asiento").
- *   2. This table, applied centrally by `userMessageFor`
- *      (shared/errors/user-message.ts) for every other flow, and used by
- *      the module tables as their second-level fallback.
- *   3. `MENSAJE_INVARIANTE_GENERICO`, for a code missing here.
- *
- * Messages are written for the end user: what rule applies / what to do,
- * never the internal code, table or column names. The raw DB text is still
- * logged server-side (shared/errors/log-error.ts).
- *
- * tests/unit/mensajes-invariantes-global.test.ts scans the migrations and
- * fails if a raised code is missing here -- add the message together with
- * any new `RAISE EXCEPTION 'INV-...'`.
+ * Global Spanish translation table for DB-raised `INV-XXX` codes.
+ * Completeness against `prisma/migrations/**` is enforced by
+ * `tests/unit/mensajes-invariantes-global.test.ts`.
  */
 export const MENSAJES_INVARIANTES: Readonly<Record<string, string>> = {
-  // Archivo de recetas / destrucción (M15)
+  // Archivo de recetas / destrucción
   "INV-ARC-005": "El lote de archivo no puede pasar a ese estado desde su estado actual.",
   "INV-ARC-006":
     "La receta no puede archivarse: debe estar entregada o anulada, y una vez asignada a un lote no puede cambiar de lote.",
@@ -32,7 +14,7 @@ export const MENSAJES_INVARIANTES: Readonly<Record<string, string>> = {
   // Autenticación
   "INV-AU-002": "La credencial de activación ya fue usada, fue revocada o está vencida. Pedile al administrador una nueva.",
 
-  // Cierre diario (M13)
+  // Cierre diario
   "INV-C01": "Esa jornada ya fue firmada.",
   "INV-C03": "La jornada ya fue firmada por el Director Técnico: no se pueden registrar más movimientos ni asientos en ella.",
   "INV-C04": "Un cierre diario firmado no se puede modificar.",
@@ -55,10 +37,10 @@ export const MENSAJES_INVARIANTES: Readonly<Record<string, string>> = {
   "INV-DT-004": "Esa fecha de cese dejaría una jornada ya firmada sin Director Técnico vigente. Elegí una fecha de cese posterior.",
   "INV-DT-005": "El usuario elegido no está activo: no puede ser designado Director Técnico.",
 
-  // Entregas (M14)
+  // Entregas
   "INV-ENT-001": "Una entrega registrada no se puede modificar, salvo confirmar el retorno, que no se puede revertir.",
   "INV-ENT-002": "La receta no puede marcarse como entregada sin una entrega registrada (retiro presencial, o envío con el retorno confirmado).",
-  // INV-ENT-003's trigger was dropped by migration 0051 (receta física attribute removed); kept because the scan covers 0040/0041.
+  // Trigger dropped in a later migration; kept because the global test scans all migrations.
   "INV-ENT-003": "La receta fue enviada y está esperando retorno: confirmá el retorno en lugar de registrar solo la recepción física.",
   "INV-ENT-004": "Una entrega solo se elimina anulándola, para que quede su registro en el historial de entregas anuladas.",
   "INV-ENT-005": "Un envío necesita un repartidor asignado, y el repartidor de un envío registrado se puede cambiar pero no quitar.",
@@ -76,10 +58,10 @@ export const MENSAJES_INVARIANTES: Readonly<Record<string, string>> = {
   "INV-IMMUTABLE": "Ese registro forma parte del historial y no se puede modificar ni eliminar.",
   "INV-T03": "Un registro no se puede pasar a otra farmacia.",
   "INV-PL-004": "Solo se pueden modificar los datos de la farmacia de la sesión actual.",
-  // Raised only by the 0105 trigger, dropped by 0115 (kept: the global test covers every migration).
+  // Raised only by an earlier trigger later dropped (kept: global test scans every migration).
   "INV-PL-005": "El CUIT de la farmacia ya no se puede cambiar: hay cierres diarios firmados que lo llevan.",
 
-  // Plataforma (superadmin, migration 0124)
+  // Plataforma
   "INV-PLAT-AUTH": "Tu sesión de plataforma no es válida o expiró. Iniciá sesión nuevamente.",
   "INV-PLAT-TENANT": "La farmacia no existe.",
   "INV-PLAT-BAJA": "La farmacia está dada de baja: no se puede suspender ni reactivar.",
@@ -92,7 +74,7 @@ export const MENSAJES_INVARIANTES: Readonly<Record<string, string>> = {
   "INV-PLAT-MOVIMIENTO": "El movimiento no existe.",
   "INV-PLAT-INMUTABLE": "Un cargo o un pago no se puede modificar: solo anular.",
 
-  // Libro recetario / contralor (M12)
+  // Libro recetario / contralor
   "INV-L01": "Los asientos del libro no se pueden modificar: solo se pueden anular o rectificar, según corresponda.",
   "INV-L02": "La jornada del asiento ya está firmada: no se puede anular, corresponde un asiento rectificativo.",
   "INV-L03": "No hay un libro recetario abierto disponible. Contactá al administrador.",
@@ -124,10 +106,9 @@ export const MENSAJES_INVARIANTES: Readonly<Record<string, string>> = {
 
   // Recetas
   "INV-R01": "La receta debe tener al menos un ítem.",
-  // INV-R07's trigger/CHECK were dropped by migration 0051; kept because the scan covers 0016.
+  // Trigger/CHECK dropped in a later migration; kept because the global test scans all migrations.
   "INV-R07": "No se puede registrar el retiro presencial sin haber recibido la receta física.",
   "INV-R08": "La receta no admite ese cambio de estado desde su estado actual.",
-  // INV-R07's trigger/CHECK were dropped by migration 0051; kept because the scan covers 0016.
   "INV-R11": "La receta ya no se puede editar: solo se editan recetas pendientes de preparación y sin preparaciones iniciadas.",
   "INV-R12":
     "Esta receta ya tiene preparaciones registradas en el libro recetario. Para anularla, dejá sin efecto esos asientos desde el Libro recetario (requiere autorización del Director Técnico). La receta se anulará automáticamente.",
@@ -135,7 +116,7 @@ export const MENSAJES_INVARIANTES: Readonly<Record<string, string>> = {
   "INV-R14": "Una receta entregada tiene que quedar pagada.",
   "INV-R15": "La receta ya no está en curso: su cotización no se puede recalcular.",
 
-  // Stock (M07)
+  // Stock
   "INV-S01": "El stock disponible de una partida solo cambia registrando un movimiento de stock.",
   "INV-S10": "La partida está vencida: no se puede descontar stock de una partida vencida. Si es una droga, requiere acción del Director Técnico (reanálisis o marcarla como vencida).",
   "INV-S21": "La fecha de vencimiento es obligatoria para una droga; solo los excipientes y materiales pueden no vencer.",
@@ -148,21 +129,21 @@ export const MENSAJES_INVARIANTES: Readonly<Record<string, string>> = {
   "INV-S17": "La fecha de apertura de la partida ya fue registrada y no se puede cambiar.",
   "INV-STK-002": "No se pudo registrar el ingreso de la partida: la cantidad ingresada no coincide con su cantidad inicial. Volvé a intentarlo.",
 
-  // Lotes elaborados (migration 0111, openspec/changes/lotes-elaborados)
+  // Lotes elaborados
   "INV-EL1": "No se pudo registrar el lote elaborado: su ingreso no coincide con la cantidad producida. Volvé a intentarlo.",
   "INV-EL2": "Un lote elaborado tiene que consumir al menos un lote, y nunca a sí mismo.",
   "INV-EL3": "La dilución no conserva el principio activo consumido, o el lote consume la misma droga que produce: revisá las cantidades.",
   "INV-EL4": "El lote elaborado no puede vencer después que los lotes que consume.",
   "INV-EL5": "Una fórmula tiene un solo nivel: un componente no puede ser la misma droga ni tener su propia fórmula.",
 
-  // Roles (migration 0054, DP-03)
+  // Roles
   "INV-ROL-001": "El código de un rol no se puede cambiar.",
   "INV-ROL-002": "El rol Administrador y el rol interno del sistema no se pueden modificar ni eliminar.",
   "INV-ROL-003": "El rol Director Técnico no se puede eliminar.",
   "INV-ROL-004": "El rol está asignado a uno o más usuarios: quitáselo antes de eliminarlo.",
   "INV-ROL-005": "El rol interno del sistema no se puede asignar a un usuario.",
 
-  // Cuentas de sector (migration 0077)
+  // Cuentas de sector
   "INV-SEC-001": "Una cuenta de sector no puede tener el rol Administrador ni el de Director Técnico.",
   "INV-SEC-002": "Un usuario no puede pasar a ser cuenta de sector ni dejar de serlo: se define al crearlo.",
 
@@ -177,12 +158,12 @@ export const MENSAJES_INVARIANTES: Readonly<Record<string, string>> = {
 export const MENSAJE_INVARIANTE_GENERICO =
   "No se pudo completar la operación: se violó una regla del sistema. Contactá al administrador si el problema persiste.";
 
-/** The global Spanish message for `codigo`, or `undefined` when the table has none (lets module tables chain their own generic fallback). */
+/** Returns `undefined` when absent so module tables can chain their own fallback. */
 export function mensajeGlobalParaInvariante(codigo: string): string | undefined {
   return Object.hasOwn(MENSAJES_INVARIANTES, codigo) ? MENSAJES_INVARIANTES[codigo] : undefined;
 }
 
-/** The Spanish message for `codigo` (e.g. `"INV-S10"`), falling back to `MENSAJE_INVARIANTE_GENERICO`. Never returns the code itself. */
+/** Spanish message for `codigo`, falling back to `MENSAJE_INVARIANTE_GENERICO` (never returns the code). */
 export function mensajeParaInvariante(codigo: string): string {
   return mensajeGlobalParaInvariante(codigo) ?? MENSAJE_INVARIANTE_GENERICO;
 }

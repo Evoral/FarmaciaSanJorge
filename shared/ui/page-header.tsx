@@ -1,15 +1,10 @@
-/**
- * Screen header for list and detail pages: optional breadcrumbs, the title,
- * a one-line description and the page's actions (primary last, so it sits
- * at the trailing edge where the eye lands). Server Component.
- */
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
 export interface Breadcrumb {
   label: string;
-  /** Omitted for the current page (the last crumb) and for a grouping with no page of its own (e.g. "Catálogos"). */
+  /** Omitted for the current page or a grouping without its own page. */
   href?: string;
 }
 
@@ -17,7 +12,6 @@ export interface PageHeaderProps {
   title: ReactNode;
   description?: ReactNode;
   breadcrumbs?: readonly Breadcrumb[];
-  /** Secondary actions first, the primary action last. */
   actions?: ReactNode;
 }
 

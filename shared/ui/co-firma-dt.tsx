@@ -1,8 +1,3 @@
-/**
- * The "co-firma en el mismo acto" block: the Director Técnico who authorizes picks themselves and types THEIR OWN
- * password inside the same form (the action verifies it server-side before writing anything). Used by the stock
- * ajuste and the libro anulación/rectificativo forms. Submits `dtUsuarioId` and `dtPassword`. Presentational only.
- */
 import { ShieldCheck } from "lucide-react";
 import { PasswordInput } from "@/shared/ui/password-input";
 
@@ -13,11 +8,8 @@ export interface CoFirmaDtOpcion {
 
 export interface CoFirmaDtProps {
   dts: readonly CoFirmaDtOpcion[];
-  /** Suffix for the field ids when two forms share a page. */
   idSuffix?: string;
-  /** The operator is themselves a vigente DT (they still type their own password). */
   operadorEsDt?: boolean;
-  /** Block title; the libro forms call it "Firma". */
   titulo?: string;
 }
 

@@ -1,26 +1,13 @@
 /**
- * How a number TYPED by a user is read (openspec/specs/numeros-ingresados/spec.md). The lab writes es-AR numbers -- comma for
- * decimals, dot for thousands -- while `new Decimal()` reads "1.500" as one and a half: a silent 1000x error in a
- * weight or a price. Every place that turns user input into a quantity or an amount goes through
- * `interpretarNumero`; nothing is ever guessed:
- *
- *   - comma = decimal separator: "1,5" -> 1.5, ",5" -> 0.5;
- *   - dot + comma = es-AR thousands + decimals: "1.234,5" -> 1234.5 (dots only in groups of three);
- *   - a dot alone is read as a decimal point when it can not be a thousands separator ("0.015", "12.5", "1.25") --
- *     what the forms accepted until now;
- *   - a dot alone that COULD be thousands ("1.500", "12.000", "1.234.567") is refused with a message that offers
- *     both readings: the user decides;
- *   - spaces are ignored; anything else (letters, "1e3", two commas) is refused.
- *
- * Pure (no server imports): the zod schemas at the server edge and the forms' live previews read the same.
- * Prefilled form values go through `numeroParaInput`, so saving an edit form untouched never trips the ambiguity
- * rule (a stored 1.234 is shown as "1,234").
+ * Pure parser for user-typed es-AR numbers (openspec/specs/numeros-ingresados/spec.md).
+ * `new Decimal("1.500")` would silently read thousands as 1.5 (a 1000x error),
+ * so `interpretarNumero` accepts comma decimals, dot+comma thousands, or
+ * unambiguous dot decimals, and refuses ambiguous dot-thousands like `"1.500"`.
  */
 import { Decimal } from "decimal.js";
 
-export type NumeroIngresado = { ok: true; /** Canonical, for `new Decimal()`: "1234.5". */ valor: string } | { ok: false; mensaje: string };
+export type NumeroIngresado = { ok: true; valor: string } | { ok: false; mensaje: string };
 
-/** The help shown next to numeric fields and appended to every refusal. */
 export const AYUDA_NUMERO = "Usá coma para los decimales (1,5) y no separes los miles (1500).";
 
 const SIN_SEPARADOR = /^\d+$/;
@@ -56,14 +43,13 @@ export function interpretarNumero(texto: string): NumeroIngresado {
   return { ok: false, mensaje: `"${texto.trim()}" no es un número válido. ${AYUDA_NUMERO}` };
 }
 
-/** The canonical value, or `null` when the text is not a number (any reason). */
 export function numeroONull(texto: string | null | undefined): string | null {
   if (texto == null) return null;
   const resultado = interpretarNumero(texto);
   return resultado.ok ? resultado.valor : null;
 }
 
-/** A stored number ("1234.5", a `Decimal`'s `toString()`) as a form prefill: comma decimals, no thousands ("1234,5"). */
+/** Formats a stored `Decimal` string as comma-decimal prefill so untouched edit forms never trip ambiguity checks. */
 export function numeroParaInput(valor: string | number | null | undefined): string {
   if (valor == null || valor === "") return "";
   let texto = String(valor);

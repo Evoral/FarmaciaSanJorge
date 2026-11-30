@@ -1,11 +1,8 @@
 "use client";
 
 /**
- * Modal shell for an intercepted route (`@slot/(.)segment/page.tsx`): the route renders over the page it was opened
- * from, and closing it is a `router.back()` (so the browser's back button closes it too). Same native `<dialog>` +
- * `showModal()` approach as modules/preparaciones/ui/ver-receta-pendiente-dialog.tsx: focus trap, Escape and the
- * backdrop click come from the browser. Forms inside call `useRouteDialogClose()` to close it after a success; outside
- * a dialog (the same content rendered as a full page) the hook returns `undefined`.
+ * Intercepted-route modal using native `<dialog>` + `showModal()` and
+ * `router.back()` on close.
  */
 import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";

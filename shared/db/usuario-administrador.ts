@@ -1,8 +1,4 @@
-/**
- * Prisma `select` fragment for a `usuario` row: its ADMINISTRADOR assignment, if any (at most one row). Spread it into
- * a usuario select and read the flag with `esAdministradorDe`, so a listing can flag the Administrador
- * (`shared/format/usuario.ts`) without loading every role.
- */
+/** Prisma `select` fragment for a user's ADMINISTRADOR role assignment (at most one), avoiding loading all roles. */
 export const SELECT_ROL_ADMINISTRADOR = {
   rolesAsignados: { where: { rol: { esAdministrador: true } }, select: { rolId: true }, take: 1 },
 } as const;

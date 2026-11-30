@@ -1,10 +1,6 @@
 "use client";
 
-/**
- * Fixed-size loading hint for a `<Link>` (must be rendered inside it): a
- * thin bar that fades in while that navigation is pending, so a slow
- * server-rendered list still acknowledges the click. No layout shift.
- */
+/** Fixed-size pending bar rendered inside a `<Link>` (no layout shift). */
 import { useLinkStatus } from "next/link";
 
 export function LinkPending() {

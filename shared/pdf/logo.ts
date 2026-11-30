@@ -1,11 +1,6 @@
 /**
- * The farmacia's logo for printed documents: the tenant's OWN uploaded logo (`fsj.tenant.logo`,
- * openspec/specs/logo-farmacia/spec.md R6), never a fixed file -- in a multi-tenant app a fixed logo would print one
- * farmacia's brand on another's documents. Used by the etiqueta (`modules/preparaciones/infrastructure/etiqueta-pdf.ts`)
- * and the hoja de envíos (`modules/entregas/infrastructure/envios-pdf.ts`).
- *
- * PDFKit draws PNG and JPEG only: a WebP logo, an unreadable one or none returns null and the caller draws its
- * document without it.
+ * Formats the tenant's own uploaded logo (openspec/specs/logo-farmacia/spec.md)
+ * for PDFKit (PNG/JPEG only; returns `null` otherwise).
  */
 
 export interface LogoPdf {

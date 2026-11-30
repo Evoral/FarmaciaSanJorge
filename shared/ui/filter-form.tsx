@@ -1,33 +1,9 @@
 "use client";
 
 /**
- * Auto-applying GET filter form for list pages. Selects and checkboxes
- * navigate as soon as they change; text/search/number inputs wait for a
- * short pause in typing (debounce). The URL is built from the form's
- * non-empty fields only, so every filter change drops `page` (back to page
- * 1) and never leaves `?q=&estado=` noise behind. `router.replace` keeps
- * the search input mounted (and focused) across the navigation.
- *
- * - A name shared by several controls (e.g. checked chips plus an "add"
- *   select, all `name="droga"`) is serialized as a REPEATED param
- *   (`?droga=a&droga=b`, DOM order): values are appended, never overwritten.
- *   Pages read it back as `string | string[] | undefined`.
- * - Listens to NATIVE `input`/`change` events (not React's `onChange`), so
- *   composite widgets that submit through a hidden input can apply the
- *   form by dispatching a bubbling `change` on it -- `./date-input.tsx`
- *   does exactly that when a complete date is committed or cleared, never
- *   while a date is half typed. Unnamed controls (a widget's visible field)
- *   are ignored: they are not part of the query.
- * - "Limpiar filtros" (`hasActiveFilters`) empties every field except
- *   hidden context inputs (e.g. `drogaId`) and controls marked
- *   `data-preserve-on-clear` (display options such as "Unificar
- *   unidades").
- * - When the URL changes from OUTSIDE the form (a link that sets filters,
- *   the sidebar link to the bare list), the fields are reset to the new
- *   server-rendered defaults, so an edited field never contradicts the URL.
- *
- * Progressive enhancement: without JS it is still a plain `method="get"`
- * form, submitted with Enter.
+ * Auto-applying GET filter form (`input` debounced, `change` immediate; drops
+ * `page` and empty params). Listens to native events so hidden-input widgets
+ * (`DateInput`) apply on commit; repeated names serialize via `append`.
  */
 import { useEffect, useEffectEvent, useRef, useTransition, type FormEvent, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -64,7 +40,6 @@ export interface FilterFormProps {
   children: ReactNode;
   className?: string;
   "aria-label": string;
-  /** Shows the "Limpiar filtros" button. */
   hasActiveFilters: boolean;
 }
 
@@ -74,7 +49,6 @@ export function FilterForm({ children, className, "aria-label": ariaLabel, hasAc
   const [isPending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
   const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  /** Queries this form navigated to recently (a fast typist can have two in flight), and the last one seen in the address bar. */
   const appliedQueries = useRef<string[]>([]);
   const seenQuery = useRef<string | null>(null);
 

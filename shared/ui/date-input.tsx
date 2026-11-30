@@ -1,35 +1,10 @@
 "use client";
 
 /**
- * Date field with the app's own calendar popover, replacing the browser's
- * native `<input type="date">` picker (whose popup cannot be styled).
- *
- * - Same form contract as the native field: a hidden input named `name`
- *   submits ISO `YYYY-MM-DD` (or ""), so server actions and GET filter
- *   forms keep working unchanged.
- * - Typing stays first-class: `dd/mm/aaaa` with auto-inserted slashes and a
- *   numeric keypad on mobile. The calendar button is NOT a tab stop (keeps
- *   keyboard data entry fast); ArrowDown / Alt+ArrowDown opens it.
- * - Cheap by design: the calendar only renders while open, document/window
- *   listeners only exist while open, and there is no date library (Date.UTC
- *   math on ISO strings).
- * - Native constraint validation (`required`, `min`, `max`, bad format)
- *   runs on the visible field through setCustomValidity.
- * - Server-side field errors (`shared/ui/field-errors.ts`) arrive as a
- *   `FIELD_ERROR_EVENT` on the hidden input: the visible field shows them
- *   through the SAME React-owned `aria-invalid` as its own errors (so the
- *   two never fight) and clears the mark as soon as the date is edited.
- * - Committing a complete valid date (typed or picked) or clearing the
- *   field dispatches a bubbling `change` on the hidden input, after React
- *   has written the new value; a half-typed date never does. That is what
- *   `./filter-form.tsx` auto-applies on. Server Action forms ignore it
- *   (nothing listens for `change` on a hidden input there).
- * - `precision="month"` (a lot's vencimiento, shared/time/vencimiento-lote.ts): typed as `mm/aaaa`, the calendar
- *   opens on the months, and the value is the month's LAST day (`YYYY-MM-DD`), so the form contract is unchanged.
- * - The calendar is portalled to `document.body`, or into the field's own
- *   `<dialog>` when it sits in one: a `showModal()` dialog lives in the top
- *   layer and makes everything outside it inert, so a popover on `body`
- *   would be hidden behind it and unclickable.
+ * Custom calendar date field (replaces unstylable native `<input type="date">`).
+ * Submits ISO `YYYY-MM-DD` via hidden input, dispatches `change` only on complete
+ * valid dates or clears (for `FilterForm`), handles `FIELD_ERROR_EVENT`, and
+ * portals into `<dialog>` when inside one so the top layer does not trap it.
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
@@ -40,20 +15,15 @@ import { FIELD_ERROR_EVENT, type FieldErrorEventDetail } from "./field-errors";
 
 export interface DateInputProps {
   id?: string;
-  /** Form field name; carried by a hidden input holding the ISO value. */
   name?: string;
-  /** Uncontrolled initial ISO value (`YYYY-MM-DD` or ""). */
   defaultValue?: string;
-  /** Controlled ISO value (`YYYY-MM-DD` or ""). */
   value?: string;
   onValueChange?: (value: string) => void;
   required?: boolean;
   disabled?: boolean;
-  /** Inclusive ISO lower bound. */
   min?: string;
-  /** Inclusive ISO upper bound. */
   max?: string;
-  /** `month`: month and year only, the value is the month's last day (see the module doc comment). */
+  /** `"month"` = `mm/aaaa` input stored as the month's last day (`YYYY-MM-DD`). */
   precision?: "day" | "month";
 }
 
@@ -85,16 +55,13 @@ export function DateInput({ id, name, defaultValue = "", value, onValueChange, r
   }
   const iso = controlled ? value : innerValue;
 
-  // Text the user is typing that is not (yet) a complete valid date.
   const [draft, setDraft] = useState<string | null>(null);
   const [showError, setShowError] = useState(false);
-  // Marked invalid by a server action error (see the module doc comment).
   const [serverInvalid, setServerInvalid] = useState(false);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("days");
   const [cursor, setCursor] = useState("");
   const [position, setPosition] = useState<{ left: number; top?: number; bottom?: number }>({ left: 0 });
-  // Where the open calendar is portalled (see the module doc comment); set on open.
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -173,7 +140,7 @@ export function DateInput({ id, name, defaultValue = "", value, onValueChange, r
     calendarRef.current?.querySelector<HTMLButtonElement>("[data-focus]")?.focus();
   }, [open, cursor, view]);
 
-  // A committed edit (see the module doc comment) is announced to the form once React has written it to the hidden input.
+  // Announces committed edits to the form once React writes the hidden input value.
   useEffect(() => {
     if (!commitRef.current) return;
     commitRef.current = false;

@@ -1,22 +1,7 @@
 /**
- * Reads an uploaded .xlsx spreadsheet with `exceljs`. Returns a `LibroHojas` (`./libro-hojas.ts`).
- * Interpreting domain semantics is the consumer's job; this file turns the workbook into plain values:
- *
- *   - sheet names in workbook order, each flagged when it has no data (`vacia: true`);
- *   - for one sheet, its rows from row 1 as raw cell values (`string | number | Date | null`),
- *     so the index of a row is its 1-based row number minus one.
- *
- * Cell values:
- *   - a FORMULA cell yields its cached result (the file was saved by Excel, which stores it;
- *     a formula with no cached result is empty);
- *   - rich text is joined into plain text;
- *   - a hyperlink yields its text;
- *   - booleans and error values are ignored (`null`);
- *   - dates: by default ignored (`null`) for consumers that expect text and numbers only;
- *     when `options.admitirFechas` is `true`, a Date cell yields its JS `Date` instance.
- *
- * Anything exceljs cannot read (not a zip, truncated, corrupt XML) is a `ValidationError` with a
- * user-readable message, never a stack trace. The bytes only live in memory and nothing is logged.
+ * Reads uploaded `.xlsx` workbooks via `exceljs` into `LibroHojas`. Extracts
+ * cached formula results, rich text, and hyperlink text; corrupt files throw
+ * `ValidationError` without stack traces. Bytes stay in memory and are not logged.
  */
 import "server-only";
 import { createHash } from "node:crypto";
@@ -37,7 +22,6 @@ export const MENSAJES_LECTURA_XLSX = {
   ...MENSAJES_LECTURA_HOJA,
 } as const;
 
-/** SHA-256 of the file's bytes, lowercase hex. */
 export function hashSha256(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
@@ -47,7 +31,6 @@ export interface LeerXlsxOptions {
   admitirFechas?: boolean;
 }
 
-/** A cell's content as plain value. Recursive on a formula's cached result. */
 function valorDeCelda(
   valor: ExcelJS.CellValue | undefined,
   admitirFechas: boolean,
@@ -68,7 +51,6 @@ function valorDeCelda(
   return null;
 }
 
-/** Opens the workbook. Throws `ValidationError(MENSAJES_LECTURA_XLSX.ilegible)` for anything that is not a readable .xlsx. */
 export async function leerLibroXlsx(
   bytes: Uint8Array,
   options?: { admitirFechas?: false },

@@ -1,11 +1,3 @@
-/**
- * Linked rows that summarize another screen (dashboards, "what needs me").
- * One component, two densities:
- * - `prominent`: tone tile + title + context/breakdown + big count. For
- *   items that need action, most urgent first.
- * - `compact`: a quiet one-line row. For items that are fine right now.
- * Server Component.
- */
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
@@ -25,7 +17,6 @@ export interface SummaryListItem {
   icon: ReactNode;
   description?: string;
   count?: number;
-  /** Short flag next to the title, e.g. "Urgente" (only for `danger`). */
   flag?: string;
   breakdown?: readonly SummaryBreakdown[];
 }

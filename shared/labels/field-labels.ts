@@ -1,41 +1,12 @@
 /**
- * THE single dictionary of human (Spanish) field labels, shared by two
- * consumers so a field is named the same way everywhere:
- *
- *   - validation errors: `parseInput` in shared/usecase.ts turns a zod
- *     issue path into a label via `formatIssuePath`, since the resulting
- *     `ValidationError` message is shown verbatim in the UI (otherwise the
- *     user would see raw keys like `numeroMatricula: ...`);
- *   - the audit diff table: modules/auditoria/domain/presentacion.ts's
- *     `etiquetaCampo` labels each changed key of `valor_anterior` /
- *     `valor_nuevo` via `fieldLabel`.
- *
- * Labels are worded to read on their own (an error alert or an audit row
- * has no form around it), so where a form's text leans on its layout the
- * entry here is the more explicit wording ("Motivo del ajuste", not just
- * "Motivo").
- *
- * Why ONE global dictionary keyed by field name, instead of a label map per
- * schema/module: the same key names repeat across modules with the same
- * meaning (`nombre`, `motivo`, `observaciones`, `vigenteDesde`,
- * `pacienteId`, ...), so a per-schema map would duplicate most entries
- * dozens of times and drift apart. Id fields (`drogaId`, `usuarioId`) map
- * to the entity name, since in the UI they are a picker of that entity.
- *
- * Completeness is enforced, not hoped for:
- * tests/unit/usecase-registry-all-modules.test.ts walks the input schema of
- * EVERY registered use case and fails if any object key has no entry here.
- * Audit-only keys (never a use-case input) are not covered by that guard;
- * they sit in their own section at the end. Lookup still never throws on an unmapped key (a schema built
- * outside the registry, a key added between test runs): it falls back to
- * humanizing the key ("fechaVencimiento" -> "Fecha vencimiento",
- * "laboratorioId" -> "Laboratorio"),
- * which is readable if not perfectly worded.
+ * Single dictionary of Spanish field labels for validation errors (`parseInput`)
+ * and audit diffs (`etiquetaCampo`). Completeness against all use-case inputs
+ * is enforced by `tests/unit/usecase-registry-all-modules.test.ts`.
  */
 
 export const FIELD_LABELS: Readonly<Record<string, string>> = {
   // Identity, contact and registration data.
-  // Plataforma: alta of a pharmacy (openspec/specs/plataforma/spec.md P10).
+  // Plataforma (openspec/specs/plataforma/spec.md).
   zonaHoraria: "Zona horaria",
   contactoNombre: "Nombre de contacto",
   contactoEmail: "Email de contacto",
@@ -219,7 +190,6 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   cantidadManual: "Cantidad real registrada",
   equivalenciaManual: "Cantidad manual por falta de equivalencia",
   cantidadReal: "Cantidad real pesada",
-  // Lotes elaborados (openspec/changes/lotes-elaborados)
   cantidadProducida: "Cantidad producida",
   cantidadReferencia: "Cantidad de referencia",
   consumos: "Lotes consumidos",
@@ -269,7 +239,7 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   observacion: "Observación",
   observaciones: "Observaciones",
 
-  // Chat de ayuda (CA1–CA14).
+  // Chat de ayuda.
   pregunta: "Pregunta",
   respuesta: "Respuesta",
   historial: "Historial",
@@ -328,9 +298,7 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   truncated: "Resultado recortado",
   ventana: "Ventana",
 
-  // Keys that only appear in audit diffs (valorAnterior/valorNuevo), not in
-  // any use-case input: readable siblings of reference ids written next to
-  // the id at audit time, plus derived/summary values.
+  // Audit-diff-only keys (not in use-case inputs).
   asiento: "Asiento",
   casoDeUso: "Operación",
   permiso: "Permiso requerido",
@@ -393,7 +361,7 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   total: "Total",
 };
 
-/** "fechaVencimiento" -> "Fecha vencimiento"; "laboratorioId" -> "Laboratorio"; "campo_nuevo" -> "Campo nuevo". Fallback only -- see the module doc comment. */
+/** Fallback humanizer for unmapped keys. */
 function humanizeKey(key: string): string {
   const words = key
     .replace(/(.)Id$/, "$1")
@@ -404,10 +372,8 @@ function humanizeKey(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** Label for a single field key: its `FIELD_LABELS` entry, or the humanized fallback. */
 export function fieldLabel(key: string): string {
-  // Own-property check: a plain `FIELD_LABELS[key]` would resolve
-  // inherited keys such as "constructor" to an Object.prototype function.
+  // Own-property check: avoids resolving Object.prototype keys such as "constructor".
   return Object.hasOwn(FIELD_LABELS, key) ? FIELD_LABELS[key]! : humanizeKey(key);
 }
 
@@ -417,13 +383,7 @@ function formatSegment(segment: PropertyKey): string {
   return fieldLabel(segment);
 }
 
-/**
- * A zod issue path as a human label: each key mapped through
- * `FIELD_LABELS` (humanized fallback), each array index shown 1-based
- * (`n.º 2`), segments joined with " › " -- e.g. `["items", 1, "drogaId"]`
- * -> "Ítems › n.º 2 › Droga". Returns `null` for an empty path (an issue
- * about the input as a whole), so the caller can omit the prefix.
- */
+/** Formats a zod issue path into a human label, or `null` for root-level issues. */
 export function formatIssuePath(path: readonly PropertyKey[]): string | null {
   if (path.length === 0) return null;
   return path.map(formatSegment).join(" › ");

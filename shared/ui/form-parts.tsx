@@ -1,26 +1,9 @@
-/**
- * Building blocks shared by every Server Action form wrapper
- * (`shared/ui/simple-form.tsx`, `modules/auth/ui/reauth-aware-form.tsx`):
- * the base action-state shape, the submit-button variants, the two layouts
- * and the success/error message. Change the look of every form's button,
- * spacing or feedback HERE -- never per call site.
- */
+/** Shared building blocks for Server Action form wrappers (`SimpleForm`, `ReauthAwareForm`). */
 import { useId, type ReactNode } from "react";
 import Link from "next/link";
 import { CAMPO_OPERADOR_PIN } from "@/shared/auth/operador-campos";
 
-/**
- * Base shape every module's `ui/action-state.ts` union conforms to. Module
- * states may carry extra fields (e.g. elaboracion's success `version`).
- * `reauth-required` is only ever acted on by `ReauthAwareForm`; `SimpleForm`
- * accepts states that declare it but treats it as idle. The error's
- * `fields` (built by `./action-error.ts`) name the controls to mark as
- * invalid -- see `./field-errors.ts`; its `href` (a pending step,
- * `./action-error.ts`) is rendered as a link after the message.
- * `operador-required` (a cuenta de
- * sector must say which empleado is acting, `shared/auth/operador-context.ts`)
- * is answered by `./use-form-submit.ts` in both wrappers.
- */
+/** Base union for module action states (`reauth-required` for `ReauthAwareForm`, `operador-required` for `useFormSubmit`). */
 export type FormActionState =
   | { status: "idle" }
   | { status: "error"; message: string; fields?: string[]; href?: string }
@@ -30,20 +13,13 @@ export type FormActionState =
 
 export type SuccessState<S extends FormActionState> = Extract<S, { status: "success" }>;
 
-/** The field names an error state points at (`undefined` for any other state). */
 export function errorFieldsOf(state: { status: string; fields?: readonly string[] }): readonly string[] | undefined {
   return state.status === "error" ? state.fields : undefined;
 }
 
-/**
- * - `stack`: a form with fields. The form is a vertical flex column; spacing between fields, message and button
- *   comes from its gap. Callers pass only width constraints (e.g. `max-w-lg`) via `className`.
- * - `inline`: a single button (no fields, or only hidden inputs) meant to sit in a row next to other buttons.
- *   The button carries no margin and the message floats below it, so it never shifts the surrounding layout.
- */
+/** `stack` = vertical flex column; `inline` = single button with floating message so it never shifts surrounding layout. */
 export type FormLayout = "stack" | "inline";
 
-/** Maps 1:1 to the `.btn-*` classes in `app/globals.css`. */
 export type ButtonVariant = "primary" | "secondary" | "danger" | "danger-solid";
 
 export function buttonClassName(variant: ButtonVariant = "primary", size?: "sm"): string {
@@ -61,13 +37,8 @@ export interface SubmitButtonProps {
   pending: boolean;
   disabled?: boolean;
   variant?: ButtonVariant;
-  /** `"sm"` for buttons inside table rows, next to other `btn-sm` actions. */
   size?: "sm";
-  /**
-   * Why the button is disabled, shown as a floating note on hover/focus.
-   * A disabled button gets no pointer or focus events, so the wrapper takes
-   * them: it is focusable and the button ignores the pointer.
-   */
+  /** Floating note on hover/focus; wrapper handles events since disabled buttons receive none. */
   disabledReason?: ReactNode;
 }
 
@@ -93,7 +64,6 @@ export function SubmitButton({ label, pendingLabel, pending, disabled, variant, 
   );
 }
 
-/** Wraps the submit button in `stack` layout so it keeps its intrinsic width inside the flex column. */
 export function FormActions({ layout, children }: { layout: FormLayout; children: ReactNode }) {
   return layout === "inline" ? <>{children}</> : <div className="flex flex-wrap items-center gap-3">{children}</div>;
 }
@@ -107,7 +77,6 @@ const FLOATING_CLASS = "absolute right-0 top-full mt-1 w-max max-w-xs text-right
 
 export interface FormMessageProps {
   tone: "error" | "success";
-  /** `true` in `inline` layout: positioned below the button, outside the flow. */
   floating?: boolean;
   children: ReactNode;
 }
@@ -123,20 +92,14 @@ export function FormMessage({ tone, floating = false, children }: FormMessagePro
 export interface FormFeedbackProps<S extends FormActionState> {
   state: S;
   layout: FormLayout;
-  /** Overrides the success text (default: the state's own `message`, hidden when absent). */
   successMessage?: (state: SuccessState<S>) => string | undefined;
 }
 
-/**
- * Renders the error / success message (if any) for an action state. Forms with their own custom alert (e.g. `/cuenta`)
- * only show the text, without the `href` link -- acceptable: the next navigation lands on the pending step anyway.
- */
 export function FormFeedback<S extends FormActionState>({ state, layout, successMessage }: FormFeedbackProps<S>) {
   const current: FormActionState = state;
   const floating = layout === "inline";
 
-  // A rejected PIN reopens the operador prompt with this same message (./use-form-submit.ts): shown there only, never
-  // twice -- and never floating out of a table row.
+  // Rejected PIN reopens the operador prompt with this message: show it there only.
   if (current.status === "error" && current.fields?.includes(CAMPO_OPERADOR_PIN)) return null;
 
   if (current.status === "error") {

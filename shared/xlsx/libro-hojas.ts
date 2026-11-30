@@ -1,7 +1,4 @@
-/**
- * Generic spreadsheet reader contracts and types for exceljs (.xlsx) and BIFF8 (.xls) readers.
- * Used by supplier price list import and stock existencia inicial import.
- */
+/** Generic spreadsheet reader contracts for `.xlsx` and `.xls` readers. */
 
 export interface HojaLibro {
   nombre: string;
@@ -22,11 +19,7 @@ export const MENSAJES_LECTURA_HOJA = {
 } as const;
 
 export interface LibroHojas<T = CeldaCruda> {
-  /** In workbook order. */
   hojas: HojaLibro[];
-  /**
-   * The rows of one sheet from row 1 (row N = index N-1), padded with `null` to the sheet's widest used column.
-   * Throws a `ValidationError` for an unknown sheet.
-   */
+  /** Rows from row 1, padded with `null` to widest column; throws `ValidationError` on unknown sheet. */
   leerHoja(nombre: string): FilaCruda<T>[];
 }

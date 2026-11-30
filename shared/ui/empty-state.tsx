@@ -1,7 +1,3 @@
-/**
- * Empty and no-results state for lists: an icon, what happened, and the one
- * action that gets the user out of it. Server Component.
- */
 import type { ReactNode } from "react";
 
 export interface EmptyStateProps {

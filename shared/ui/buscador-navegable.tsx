@@ -1,10 +1,8 @@
 "use client";
 
 /**
- * Generic list-search autocomplete for catalog-like lists: typing shows matching records (from a read-only Server
- * Action the page passes in) and every way out only filters the list -- Enter, the last row or a suggestion (by its
- * label); a record is opened from the list itself, never from the box. Clearing the box removes that search. One
- * component for drogas, médicos, unidades...: the page decides the source and the list URL.
+ * List-search autocomplete that only filters the list (Enter, last row, or
+ * suggestion); records open from the list itself.
  */
 import { ListFilter } from "lucide-react";
 import { useCallback } from "react";
@@ -15,9 +13,8 @@ import { hrefConParam } from "./href-con-param";
 export interface SugerenciaNavegable {
   id: string;
   label: string;
-  /** Short trailing detail (matrícula, símbolo, unidad...). */
   description?: string;
-  /** The synonym the search matched through (drogas, openspec/specs/sinonimos-droga/spec.md): shown as a quiet hint after the label. */
+  /** Matched synonym (openspec/specs/sinonimos-droga/spec.md) shown as a muted hint. */
   sinonimo?: string | null;
 }
 
@@ -25,15 +22,10 @@ export interface BuscadorNavegableProps {
   id: string;
   label: string;
   placeholder: string;
-  /** Read-only Server Action: the term in, at most a handful of suggestions out. */
   buscar: (busqueda: string) => Promise<SugerenciaNavegable[]>;
-  /** The list's URL without the search param (the other filters kept). */
   listaHref: string;
-  /** Query param of the list's search. Defaults to "q". */
   param?: string;
-  /** The list's current search, shown in the box. */
   busquedaActual?: string;
-  /** Last row text when nothing is typed, e.g. "Ver todas las drogas". */
   textoVerTodos: string;
 }
 

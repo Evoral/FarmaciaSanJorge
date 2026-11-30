@@ -28,16 +28,11 @@ export interface ArchivoXlsxValidado {
   nombreArchivo: string;
 }
 
-/** Sanitizes the file's name without path and bounds it to 200 characters. */
 export function sanitizarNombreArchivoXlsx(archivo: File): string {
   const nombre = archivo.name.split(/[\\/]/).pop()?.trim() ?? "";
   return (nombre || "archivo.xlsx").slice(0, MAX_CARACTERES_NOMBRE_XLSX);
 }
 
-/**
- * Validates that the input is a valid .xlsx file within size limits with a zip signature.
- * Throws a ValidationError with a user-facing message on failure.
- */
 export async function validarArchivoXlsx(archivo: unknown): Promise<ArchivoXlsxValidado> {
   if (!(archivo instanceof File)) {
     throw new ValidationError(MENSAJES_ARCHIVO_XLSX.noEsArchivo);

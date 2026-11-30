@@ -1,15 +1,8 @@
 "use client";
 
 /**
- * Full-viewport interactive background: vertical lines bent by Perlin noise
- * that the pointer pushes around like a spring field. Purely decorative
- * (aria-hidden, no pointer events), drawn on a canvas behind the page.
- *
- * Follows the app skin: the stroke is read from the `--color-brand` token
- * at mount, over the white `surface` color. Styling goes through Tailwind
- * classes only -- the production CSP has no 'unsafe-inline' for styles.
- *
- * With `prefers-reduced-motion: reduce` it draws a single static frame.
+ * Decorative canvas background; styles use Tailwind classes only because
+ * production CSP forbids `unsafe-inline` styles.
  */
 import { useEffect, useRef } from "react";
 

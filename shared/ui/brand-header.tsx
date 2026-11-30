@@ -1,7 +1,3 @@
-/**
- * Logo + name of the farmacia, shown above the card of every page outside the
- * app shell (`app/(auth)/layout.tsx`, `app/(pasos)/layout.tsx`).
- */
 import Image from "next/image";
 
 export function BrandHeader() {

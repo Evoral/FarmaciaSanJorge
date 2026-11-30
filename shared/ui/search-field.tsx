@@ -1,10 +1,8 @@
 "use client";
 
 /**
- * Search input with a leading icon and a clear button (also Escape). Works
- * inside `FilterForm`: clearing dispatches a native `input` event, which
- * the form already debounces and applies. Uncontrolled, so the form's own
- * `reset()` after an outside navigation still restores the URL's value.
+ * Uncontrolled search input (`FilterForm` `reset()` restores the URL value on
+ * outside navigation); clearing dispatches a native `input` event.
  */
 import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -13,7 +11,6 @@ export interface SearchFieldProps {
   id: string;
   name: string;
   label: string;
-  /** Visually hide the label (it stays for screen readers). */
   hideLabel?: boolean;
   defaultValue?: string;
   placeholder?: string;

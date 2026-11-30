@@ -1,43 +1,11 @@
 /**
- * Display formatting for stock quantities (stock por droga, partidas,
- * ajustes, kardex, stock valorizado). Pure and dependency-light: no DB
- * access -- callers hand in the global unit catalog (`fsj.unidad_medida`,
- * DP-39) they loaded once per request (see
- * modules/unidades/application/catalogo-unidades.ts), so this file runs the
- * same in a Server Component and in a unit test.
- *
- * DISPLAY ONLY. Nothing here may feed a stored value, a form input or
- * anything submitted to the server: stored quantities stay exact in the
- * droga's unidad base. Conversions use `decimal.js` end to end (INV-PL-003:
- * never IEEE-754 floats for quantities).
- *
- * Rules:
- *   - Only the unit chains whitelisted by `codigo` in `CADENAS_CONVERTIBLES`
- *     are ever converted (masa: mcg/mg/g/kg, volumen: mcL/mL/L). Every
- *     other unit (UNIDAD, and whatever DP-07 adds later) keeps its own
- *     symbol, rounded to 2 decimals. Factors come from the catalog
- *     (`factor_a_base`), never from constants here.
- *   - "auto" (default): the LARGEST unit of the chain in which the value is
- *     >= 1 with at most 4 integer digits (e.g. 0.7 kg -> 700 g); when none
- *     qualifies, the closest one. Rounded to 2 decimals.
- *   - "base" ("Unificar unidades"): the magnitude's base unit (g / mL), up
- *     to 3 decimals.
- *   - Zero is always shown in the magnitude's base unit ("0 g"). A non-zero
- *     value that rounds to zero is shown as "< 0,01 <unidad>" so an
- *     almost-empty partida never reads as empty.
- *   - Numbers use the es-AR convention (`1.234,56`), trailing zeros
- *     stripped. `exacto` carries the unrounded value in the ORIGINAL unit,
- *     for a `title` tooltip.
- *   - `equivalenciasPracticas` / `unidadesPracticas` (ajuste form) only use
- *     the vigente `UNIDADES_PRACTICAS` and never round: the user compares
- *     the saldo with the quantity they type. `UNIDADES_PRACTICAS` is a
- *     `codigo` whitelist, so modules/stock's server-side check of the
- *     ajuste unit shares it (the conversion itself still runs in the DB,
- *     `fsj.convertir`).
+ * Pure display-only formatting for stock quantities (es-AR, `decimal.js`).
+ * Never feeds stored values or form inputs; conversion factors come from
+ * the unit catalog, never hardcoded constants. Zero is shown in base unit;
+ * non-zero values rounding to zero show `< 0,01 <unidad>`.
  */
 import { Decimal } from "@/shared/decimal";
 
-/** The catalog fields this formatter needs (one `fsj.unidad_medida` row; `factorABase` is its numeric(20,10) as text). */
 export interface UnidadFormato {
   id: string;
   codigo: string;
@@ -45,11 +13,10 @@ export interface UnidadFormato {
   tipoMagnitud: string;
   factorABase: string;
   esBase: boolean;
-  /** `false` for a unit dada de baja (it still formats quantities recorded before the baja); omitted = vigente. */
+  /** `false` for a unit dada de baja (still formats historical quantities); omitted = vigente. */
   vigente?: boolean;
 }
 
-/** The unit a quantity is recorded in. `simbolo` is the fallback when `id` is not in the catalog. */
 export interface UnidadOrigen {
   id: string;
   simbolo: string;
@@ -58,28 +25,18 @@ export interface UnidadOrigen {
 export type ModoCantidad = "auto" | "base";
 
 export interface CantidadFormateada {
-  /** Rounded, in the chosen display unit: "1,5 g". */
   texto: string;
-  /** Exact and unrounded, in the original unit: "1.500 mg". For a `title` tooltip. */
+  /** Unrounded value in the original unit, for `title` tooltips. */
   exacto: string;
 }
 
-/**
- * The ONLY units that may be converted, by `codigo`, per magnitude. A unit
- * missing from this list is never converted, even if it shares a
- * `tipo_magnitud` with one that is.
- */
+/** Only whitelisted unit `codigo` chains are converted; all others keep their own unit. */
 export const CADENAS_CONVERTIBLES: Readonly<Record<string, readonly string[]>> = {
   MASA: ["MICROGRAMO", "MILIGRAMO", "GRAMO", "KILOGRAMO"],
   VOLUMEN: ["MICROLITRO", "MILILITRO", "LITRO"],
 };
 
-/**
- * The units a pharmacist actually measures with (spatulas, scales,
- * graduated cylinders), by `codigo`, per magnitude: a subset of
- * `CADENAS_CONVERTIBLES` without mcg/mcL. The ajuste form only offers
- * these (plus the droga's own unidad base, see modules/stock/domain/partida.ts).
- */
+/** Subset of `CADENAS_CONVERTIBLES` that pharmacists actually measure with (omits mcg/mcL). */
 export const UNIDADES_PRACTICAS: Readonly<Record<string, readonly string[]>> = {
   MASA: ["MILIGRAMO", "GRAMO", "KILOGRAMO"],
   VOLUMEN: ["MILILITRO", "LITRO"],
@@ -87,7 +44,7 @@ export const UNIDADES_PRACTICAS: Readonly<Record<string, readonly string[]>> = {
 
 const DECIMALES_AUTO = 2;
 const DECIMALES_BASE = 3;
-const LIMITE_ENTERO = new Decimal(10000); // "at most 4 integer digits"
+const LIMITE_ENTERO = new Decimal(10000); // at most 4 integer digits
 
 interface UnidadConvertible {
   unidad: UnidadFormato;
@@ -96,7 +53,7 @@ interface UnidadConvertible {
 
 export interface CatalogoUnidades {
   readonly porId: ReadonlyMap<string, UnidadFormato>;
-  /** tipoMagnitud -> the whitelisted units present in the catalog, largest factor first. */
+  /** `tipoMagnitud` -> whitelisted units, largest factor first. */
   readonly cadenas: ReadonlyMap<string, readonly UnidadConvertible[]>;
 }
 
@@ -118,7 +75,7 @@ export function crearCatalogoUnidades(unidades: readonly UnidadFormato[]): Catal
   return { porId, cadenas };
 }
 
-/** es-AR number: `.` thousands, `,` decimals, trailing zeros stripped. Rounds (ROUND_HALF_UP) only when `maxDecimales` is given. */
+/** es-AR number with trailing zeros stripped; rounds (`ROUND_HALF_UP`) only when `maxDecimales` is given. */
 export function formatNumero(valor: Decimal | string, maxDecimales?: number): string {
   const numero = typeof valor === "string" ? new Decimal(valor) : valor;
   const redondeado = maxDecimales === undefined ? numero : numero.toDecimalPlaces(maxDecimales);
@@ -128,20 +85,15 @@ export function formatNumero(valor: Decimal | string, maxDecimales?: number): st
   return `${signo}${entero.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}${decimales ? `,${decimales}` : ""}`;
 }
 
-/** Exact value in its recorded unit (only trailing zeros stripped) -- for legal records such as the libro contralor. */
+/** Exact value in its recorded unit (trailing zeros stripped) for legal records. */
 export function formatCantidadExacta(valor: string, simbolo: string): string {
   const numero = parse(valor);
   return numero === null ? `${valor} ${simbolo}`.trim() : `${formatNumero(numero)} ${simbolo}`.trim();
 }
 
-/** Grams per unit, by símbolo, for the mass units (`CADENAS_CONVERTIBLES.MASA`). */
 const GRAMOS_POR_SIMBOLO: Readonly<Record<string, string>> = { mcg: "0.000001", mg: "0.001", g: "1", kg: "1000" };
 
-/**
- * The same mass in grams and in milligrams, exact (only the decimal point moves), leaving out the unit it is already
- * in: "500 mg" for 0,5 g, "0,5 g" for 500 mg, "0,0005 g · 0,5 mg" for 500 mcg. `null` when the unit is not a mass or
- * the value is not a number. Display only: the recorded quantity stays in its own unit.
- */
+/** Exact mass equivalence in g/mg excluding the current unit; `null` for non-mass units. */
 export function equivalenciaGramosMg(valor: string, simbolo: string): string | null {
   const gramosPorUnidad = GRAMOS_POR_SIMBOLO[simbolo];
   const numero = parse(valor);
@@ -159,10 +111,7 @@ export interface CantidadesFichaTecnica {
   equivalencia: string | null;
 }
 
-/**
- * Ficha técnica display: mass values are shown primarily in mg, with their equivalent in grams below
- * ("= 0,36 g"). Non-mass values keep their original unit with no secondary equivalence.
- */
+/** Ficha técnica display: mass shown primarily in mg with gram equivalence; `null` for non-mass. */
 export function cantidadesFichaTecnica(valor: string, simbolo: string): CantidadesFichaTecnica | null {
   const gramosPorUnidad = GRAMOS_POR_SIMBOLO[simbolo];
   const numero = parse(valor);
@@ -176,7 +125,6 @@ export function cantidadesFichaTecnica(valor: string, simbolo: string): Cantidad
   };
 }
 
-/** The mass (g) and volume (mL) chains by símbolo, largest unit first: what `formatStockEntero` may scale to. */
 const CADENAS_POR_SIMBOLO: readonly (readonly { simbolo: string; factor: string }[])[] = [
   [
     { simbolo: "kg", factor: "1000" },
@@ -191,12 +139,7 @@ const CADENAS_POR_SIMBOLO: readonly (readonly { simbolo: string; factor: string 
   ],
 ];
 
-/**
- * A stock figure at a glance, whole numbers only: the LARGEST practical unit in which the value is at least 1
- * -- kg, else g, else mg (L, else mL for volumes) -- then rounded (ROUND_HALF_UP): 767.398,5 mg -> "767 g",
- * 4.975.398 mg -> "5 kg", 500.000 mg -> "500 g" (never "1 kg": the unit is chosen BEFORE rounding). A non-zero value below 1 of the smallest practical unit reads "< 1 mg" so an almost
- * empty partida never reads as empty. Any other unit keeps its símbolo, rounded to an integer. Display only.
- */
+/** Whole-number stock summary choosing the largest practical unit >= 1 before rounding. */
 export function formatStockEntero(valor: string, simbolo: string): string {
   const numero = parse(valor);
   if (numero === null) return `${valor} ${simbolo}`.trim();
@@ -213,11 +156,7 @@ export function formatStockEntero(valor: string, simbolo: string): string {
   return `< 1 ${practicas[practicas.length - 1]!.simbolo}`;
 }
 
-/**
- * One quantity for display. `opciones.en` forces the display unit (used by
- * `formatCantidadesFila`); it is ignored unless it belongs to the same
- * convertible chain as `unidad`.
- */
+/** Formats one quantity; `opciones.en` forces the display unit if in the same convertible chain. */
 export function formatCantidad(
   valor: string,
   unidad: UnidadOrigen,
@@ -244,11 +183,7 @@ export function formatCantidad(
   return { texto: redondear(valorBase.div(destino.factor), decimales, destino.unidad.simbolo), exacto };
 }
 
-/**
- * Several quantities of the SAME row (same unit, e.g. stock disponible and
- * stock mínimo) in ONE display unit, chosen from the largest absolute value
- * so the figures stay comparable side by side.
- */
+/** Formats multiple quantities of one row in a single unit (chosen from the largest absolute value) for comparison. */
 export function formatCantidadesFila(
   valores: readonly string[],
   unidad: UnidadOrigen,
@@ -265,7 +200,6 @@ export function formatCantidadesFila(
   return valores.map((valor) => formatCantidad(valor, unidad, catalogo, { modo, en }));
 }
 
-/** One exact equivalence of a quantity, e.g. `{ unidadId: <g>, texto: "500 g" }`. */
 export interface EquivalenciaPractica {
   unidadId: string;
   texto: string;
@@ -273,27 +207,15 @@ export interface EquivalenciaPractica {
 
 export interface EquivalenciasPracticas {
   primaria: EquivalenciaPractica;
-  /** `null` when the unit is not convertible or its magnitude has a single vigente practical unit. */
   secundaria: EquivalenciaPractica | null;
 }
 
-/**
- * The vigente `UNIDADES_PRACTICAS` of `unidad`'s magnitude, SMALLEST first
- * (mg, g, kg). Empty when `unidad` is not convertible (UNIDAD, UI, GOTA,
- * %...) or not in the catalog.
- */
+/** Vigente `UNIDADES_PRACTICAS` of `unidad`'s magnitude, smallest first; empty if non-convertible. */
 export function unidadesPracticas(unidad: UnidadOrigen, catalogo: CatalogoUnidades): UnidadFormato[] {
   return practicasDe(unidad, catalogo)?.practicas.map((c) => c.unidad) ?? [];
 }
 
-/**
- * A quantity as two EXACT equivalences in practical units, e.g.
- * 500000000 mcg -> "500 g" + "500.000 mg". Primary: the largest practical
- * unit in which the value is >= 1 (else the smallest one). Secondary: the
- * next SMALLER practical unit, or the next larger one when the primary is
- * already the smallest. No rounding (only trailing zeros stripped). When
- * `unidad` has no practical units, the exact value in `unidad` itself.
- */
+/** Two exact practical-unit equivalences without rounding (falls back to `unidad` if none). */
 export function equivalenciasPracticas(valor: string, unidad: UnidadOrigen, catalogo: CatalogoUnidades): EquivalenciasPracticas {
   const numero = parse(valor);
   const contextoPractico = numero === null ? null : practicasDe(unidad, catalogo);
@@ -322,7 +244,6 @@ export function equivalenciasPracticas(valor: string, unidad: UnidadOrigen, cata
   };
 }
 
-/** `unidad`'s vigente practical units (smallest first) and its own factor; `null` when there are none. */
 function practicasDe(
   unidad: UnidadOrigen,
   catalogo: CatalogoUnidades,

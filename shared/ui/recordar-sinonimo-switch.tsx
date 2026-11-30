@@ -1,9 +1,4 @@
-/**
- * The "recordar equivalencia" switch of every import that matches text to a droga (lista de precios, factura,
- * receta): on confirm, the imported text is saved as a synonym ("Otros nombres") of the droga the user picked, so
- * the next imports match it on their own (openspec/specs/sinonimos-droga/spec.md). The copy spells that out, because
- * "recordar como esta droga" alone does not say what is stored nor that it applies beyond this import.
- */
+/** Switch to persist an imported text as a droga synonym (openspec/specs/sinonimos-droga/spec.md). */
 export function RecordarSinonimoSwitch({
   texto,
   drogaNombre,
@@ -12,9 +7,7 @@ export function RecordarSinonimoSwitch({
   disabled = false,
   className = "",
 }: {
-  /** The text as written on the imported document. */
   texto: string;
-  /** The picked droga's name; without one the switch reads "la droga elegida". */
   drogaNombre?: string | null;
   checked: boolean;
   onChange: (checked: boolean) => void;

@@ -1,40 +1,17 @@
 /**
- * Branded Excel (.xlsx) report builder, shared by every list export route
- * (recetas, kardex, stock valorizado, libro recetario, libro contralor,
- * cumplimiento de cierres). Replaces the former plain CSV exports: a CSV
- * cannot carry colors, a logo or column widths, and Excel in an es-AR locale
- * does not even split it into columns (it expects `;`, not `,`).
- *
- * Layout of every sheet:
- *   - rows 1-5: the tenant's own logo (when it uploaded a PNG or JPEG) next to the farmacia name,
- *     the report title, a short description of what it contains, the
- *     emission date and the applied filters;
- *   - a brand-colored rule, then the column header (brand green, white
- *     bold text), frozen and with auto-filter;
- *   - data rows with zebra striping; subtotal/total rows and notes (e.g.
- *     "truncated") styled apart.
- *
- * Cells are typed per column: dates and numbers are real Excel dates and
- * numbers (so they sort, filter and sum), shown as dd/mm/aaaa [hh:mm] and with
- * the viewer's own decimal separator. Text is always written as a string
- * value -- exceljs only emits a formula for an explicit `{ formula }` object,
- * so user text starting with `=`/`+`/`-`/`@` can never become one.
+ * Branded `.xlsx` report builder (replaces CSV for logos, styling, and es-AR
+ * Excel column splitting). Values are typed per column; text is never emitted
+ * as a formula.
  */
 import ExcelJS from "exceljs";
 import { formatFechaHora } from "@/shared/format/fecha";
 import { logoParaPdf } from "@/shared/pdf/logo";
 
-/**
- * Zone instants (fecha de ingreso, fecha de firma, emisión) are shown in: the
- * schema default of `tenant.zona_horaria`. Export routes don't load the
- * tenant's own zone yet; every Argentine zone is UTC-3 without DST.
- */
+/** Default display time zone for export instants (all Argentine zones are UTC-3 without DST). */
 export const REPORT_TIME_ZONE = "America/Argentina/Mendoza";
 
 export const XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-
-/** ARGB versions of the `app/globals.css` theme tokens. */
 const COLOR = {
   primary: "FF037A5C",
   brand: "FF03B386",
@@ -50,15 +27,11 @@ const COLOR = {
 
 const FONT = "Calibri";
 const FIRST_DATA_COLUMN_MIN_WIDTH = 10; // the logo sits over column A
-/** Farmacia name, title, description, emission date, filters. */
 const BANNER_ROWS = 5;
-/** After the banner: the brand rule row and a spacer row. */
 const HEADER_ROW = BANNER_ROWS + 3;
-/** Characters of 10 pt text that fit in one Excel width unit (units are sized on 11 pt digits). */
 const CHARS_PER_WIDTH_UNIT = 1.1;
 const WRAPPED_LINE_HEIGHT = 14;
 
-/** Row height (points) that shows `text` wrapped across `width` units without clipping it. */
 function wrappedHeight(text: string, width: number): number {
   const lines = Math.max(1, Math.ceil(text.length / Math.max(1, width * CHARS_PER_WIDTH_UNIT)));
   return Math.max(16, lines * WRAPPED_LINE_HEIGHT + 2);
@@ -76,32 +49,22 @@ export type XlsxColumnFormat = "text" | keyof typeof NUM_FMT;
 
 export interface XlsxColumn {
   header: string;
-  /** Width in Excel character units. */
   width: number;
   format?: XlsxColumnFormat;
-  /** Wrap long text (fórmula, observación) instead of overflowing. */
   wrap?: boolean;
 }
 
-/**
- * A cell value: `string`/`number` as-is (a decimal string in a numeric
- * column becomes a number), a `YYYY-MM-DD` string or `Date` in a date column,
- * a `Date` instant in a datetime column. `null`/`undefined` is an empty cell.
- */
 export type XlsxCell = string | number | Date | null | undefined;
 
 export interface XlsxReportOptions {
-  /** The tenant's name (nombre de fantasía or razón social): each farmacia's export carries its own, never a fixed brand. */
   farmacia: string;
-  /** The tenant's uploaded logo (`getLogoTenant`), never a fixed file (openspec/specs/logo-farmacia/spec.md R6). Excel shows PNG and JPEG only: anything else, or none, draws the banner without it. */
+  /** Tenant logo (openspec/specs/logo-farmacia/spec.md); PNG/JPEG only. */
   logo?: { bytes: Uint8Array; tipo: string } | null;
   title: string;
-  /** One or two sentences under the title saying what the export contains. */
   description: string;
-  /** Worksheet tab name (Excel caps it at 31 characters). */
+  /** Excel caps sheet tab names at 31 characters. */
   sheetName: string;
   issuedAt: Date;
-  /** Readable summary of the applied filters; blank or omitted is written as "Sin filtros". */
   filters?: string;
   columns: readonly XlsxColumn[];
   timeZone?: string;
@@ -110,11 +73,7 @@ export interface XlsxReportOptions {
 const DECIMAL_STRING = /^-?\d+(\.\d+)?$/;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/**
- * The wall-clock time of `instant` in `timeZone`, as a `Date` whose UTC
- * fields hold it: Excel dates have no zone and exceljs serializes a `Date`
- * from its UTC fields.
- */
+/** Wall-clock time in `timeZone` encoded in UTC fields because Excel dates are timezone-naive. */
 export function toExcelWallClock(instant: Date, timeZone: string): Date {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
@@ -130,15 +89,13 @@ export function toExcelWallClock(instant: Date, timeZone: string): Date {
   return new Date(Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second")));
 }
 
-/** Text that a spreadsheet would turn into a formula if the user edits the cell (OWASP CSV/formula injection). */
 const PREFIJO_FORMULA = /^[=+\-@\t\r]/;
 
-/** Stored text, quoted with `'` when it starts like a formula (security audit P4-03). */
+/** Prefixes formula-like leading characters with `'` to prevent spreadsheet formula injection. */
 export function textoSeguro(texto: string): string {
   return PREFIJO_FORMULA.test(texto) ? `'${texto}` : texto;
 }
 
-/** Converts a raw value to what the column's format stores. Unparseable input is kept as text, never dropped. */
 export function toCellValue(value: XlsxCell, format: XlsxColumnFormat, timeZone: string): string | number | Date | null {
   const convertido = convertir(value, format, timeZone);
   return typeof convertido === "string" ? textoSeguro(convertido) : convertido;
@@ -166,11 +123,6 @@ function convertir(value: XlsxCell, format: XlsxColumnFormat, timeZone: string):
 const thinBorder = (argb: string): Partial<ExcelJS.Border> => ({ style: "thin", color: { argb } });
 const solidFill = (argb: string): ExcelJS.Fill => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
 
-/**
- * Incremental report: `push` data rows as pages arrive from the DB,
- * `pushSummary` for subtotal/total lines, `pushNote` for a full-width
- * message, then `toBuffer()`.
- */
 export class XlsxReport {
   private readonly workbook = new ExcelJS.Workbook();
   private readonly sheet: ExcelJS.Worksheet;
@@ -210,7 +162,6 @@ export class XlsxReport {
     });
   }
 
-  /** A subtotal (light grey) or total (brand tint, bold rule above) line. */
   pushSummary(values: readonly XlsxCell[], kind: "subtotal" | "total"): void {
     const row = this.addRow(values);
     this.forEachCell(row, (cell) => {
@@ -220,7 +171,6 @@ export class XlsxReport {
     });
   }
 
-  /** A full-width message below the data (e.g. the truncation warning). */
   pushNote(text: string): void {
     const row = this.sheet.addRow([text]);
     this.mergeAcross(row.number);
@@ -298,7 +248,7 @@ export class XlsxReport {
     this.sheet.autoFilter = { from: { row: HEADER_ROW, column: 1 }, to: { row: HEADER_ROW, column: this.columns.length } };
   }
 
-  /** Every cell of the table's width, including trailing empty ones (`Row.eachCell` stops at the last value). */
+  /** Iterates all columns including trailing empty cells (`Row.eachCell` stops at last value). */
   private forEachCell(row: ExcelJS.Row, apply: (cell: ExcelJS.Cell) => void): void {
     for (let col = 1; col <= this.columns.length; col++) apply(row.getCell(col));
   }

@@ -1,9 +1,3 @@
-/**
- * Link tabs for one screen's views (`?estado=` tabs, sub-sections). Each tab
- * is a plain link, so the server decides what is active and the URL stays
- * shareable. `count` is optional: show it only where the page already
- * knows it (never add queries just to fill a tab). Server Component.
- */
 import Link from "next/link";
 import { LinkPending } from "./link-pending";
 
@@ -16,7 +10,6 @@ export interface TabNavItem {
 }
 
 export interface TabNavProps {
-  /** Accessible name of the `<nav>`. */
   label: string;
   items: readonly TabNavItem[];
 }

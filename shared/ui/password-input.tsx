@@ -3,11 +3,6 @@
 import { useState, type ComponentProps } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
-/**
- * Drop-in replacement for `<input type="password">` (passwords and PINs) with
- * the standard show/hide toggle, so a usuario can check what they typed
- * before submitting. Every other prop (ref included) goes to the input.
- */
 export function PasswordInput({ className, ...props }: Omit<ComponentProps<"input">, "type">) {
   const [visible, setVisible] = useState(false);
   return (

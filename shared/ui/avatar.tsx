@@ -1,7 +1,3 @@
-/**
- * Initials avatar for a person's name ("Lucía Aguirre" or "Aguirre, Lucía"
- * -> "LA"). Decorative: the name is always printed next to it.
- */
 function iniciales(nombre: string): string {
   const ordenado = nombre.includes(",") ? nombre.split(",").reverse().join(" ") : nombre;
   const partes = ordenado.trim().split(/\s+/).filter(Boolean);

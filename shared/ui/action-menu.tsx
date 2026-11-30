@@ -1,11 +1,8 @@
 "use client";
 
 /**
- * Overflow menu for contextual actions ("..." on a row). Items are links,
- * buttons or separators; `tone: "danger"` marks the destructive ones and
- * they are expected LAST, after a separator. Fixed-positioned from the
- * trigger (flips up near the bottom edge), so an `overflow: auto` table
- * never clips it. Keyboard: ArrowUp/Down/Home/End, Escape returns focus.
+ * Fixed-positioned overflow menu ("...") so `overflow: auto` tables never clip
+ * it; flips up near the bottom edge.
  */
 import Link from "next/link";
 import { MoreHorizontal, type LucideIcon } from "lucide-react";
@@ -17,7 +14,6 @@ export type ActionMenuItem =
   | { kind: "separator" };
 
 export interface ActionMenuProps {
-  /** Accessible name of the trigger, e.g. "Acciones de la receta Nº 123". */
   label: string;
   items: readonly ActionMenuItem[];
 }

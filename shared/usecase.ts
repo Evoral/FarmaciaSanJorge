@@ -1,49 +1,19 @@
 /**
- * The use-case pipeline (plan §8 / docs/architecture.md, FASE 2 point 2.7):
- * `requireSession -> authorize -> zod.parse -> [prepare, queries only,
- * opt-in] -> transaction -> audit -> mapDbError`. `defineCommand`/
- * `defineQuery` are the ONLY way to build a use case in this codebase --
- * there is no lower-level escape hatch -- so
- * the pipeline order is structurally guaranteed, not just documented
- * convention: a Server Action that wants to touch the database has
- * nothing to call except the `execute()` this file hands back, and that
- * function always runs `authorize()` before anything else happens.
+ * Use-case pipeline: `requireSession -> authorize -> zod.parse -> [prepare,
+ * queries only] -> withTenantTransaction -> audit -> mapDbError`.
+ * `defineCommand`/`defineQuery` are the only way to build a use case so the
+ * pipeline order is structurally guaranteed.
  *
- * `defineCommand` (writes): opens `withTenantTransaction` and requires the
- * handler to hand back `audit` data (or the command must explicitly opt
- * out via `audit: { skip: true, reason }`) -- see the `audit` field below.
+ * `defineCommand` writes require `audit` data (or an explicit `{ skip: true,
+ * reason }`) in the same transaction. `defineQuery` reads still open a
+ * `withTenantTransaction` because `set_config('app.tenant_id', ..., true)` is
+ * transaction-local (shared/db/transaction.ts), and `prepare` runs outside the
+ * tx so network I/O never holds a pooled connection.
  *
- * `defineQuery` (reads): same `requireSession -> authorize -> zod.parse`
- * prefix, then runs the handler inside a (read-only) `withTenantTransaction`
- * too -- NOT because reads need atomicity, but because
- * `withTenantTransaction` is the only mechanism that sets `app.tenant_id`
- * for RLS (`set_config(..., true)` is transaction-local, see
- * shared/db/transaction.ts), so even a pure read needs a transaction scope
- * to see any tenant-scoped row at all. Queries never call `audit.record`.
- *
- * A query may also declare an opt-in `prepare` step (same prefix, then
- * `prepare`, then the transaction): it runs after authorize + parse but
- * OUTSIDE any transaction, so network I/O never holds a pooled connection,
- * and its result reaches the handler as `prepared`. Errors thrown by
- * `prepare` are mapped like handler errors (an `AppError` passes through,
- * anything else becomes `INTERNAL_ERROR`), and `prepare` must be declared
- * BEFORE `handler` in the config literal so TypeScript can infer `prepared`.
- *
- * A session that lacks the use case's permiso is rejected by `authorize()`
- * before anything else runs -- and that rejection is itself audited
- * (`ACCESO_DENEGADO`, in its own short transaction, best-effort), see
- * `authorizeAuditado` below.
- *
- * Commands have one more step right after `authorize`: `resolverActor`
- * (below). In a cuenta de sector -- a session shared by the empleados of a
- * work area, openspec/specs/cuentas-de-sector/spec.md -- the acciones the farmacia
- * asks a PIN for are attributed to the empleado who identified themselves
- * in that request, not to the shared account. Queries never ask for it.
- *
- * Every entry created this way is pushed to an in-process registry
- * (`listRegisteredUseCases`), which is what makes "every registered use
- * case calls authorize" a real, executable test
- * (tests/unit/usecase.test.ts) instead of a convention someone can forget.
+ * `authorize()` rejections are best-effort audited (`ACCESO_DENEGADO`). Commands
+ * in a cuenta de sector (openspec/specs/cuentas-de-sector/spec.md) attribute
+ * PIN-protected actions to the identified empleado via `resolverActor`. All
+ * entries register in `listRegisteredUseCases` for auth/label tests.
  */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -62,15 +32,12 @@ import { record as auditRecord } from "@/shared/audit";
 import { getLogger } from "@/shared/logging/logger";
 import { formatIssuePath } from "@/shared/labels/field-labels";
 
-// zod's built-in messages (enum, max length, type mismatches...) surface to
-// the UI through `parseInput` below, so they must be Spanish like the custom
-// ones in shared/validation. Global config, set here because every command
-// and query parses its input through this file.
+// zod's built-in messages surface to the UI through parseInput, so they must be Spanish.
 z.config(z.locales.es());
 
 export { TipoAccion };
 
-/** Data for the one `audit.record` write a command may perform, returned by the handler alongside its result. `entidadId` is required because only the handler (post-write) knows which row was affected. */
+/** Audit data returned by the handler; `entidadId` is required because only the post-write handler knows it. */
 export interface AuditWrite {
   entidadId: string;
   valorAnterior?: Prisma.InputJsonValue | null;
@@ -81,13 +48,7 @@ export interface AuditWrite {
   ip?: string;
 }
 
-/**
- * A command must declare either what it audits (`entidad`/`accion`, used
- * for every invocation of that command) or explicitly opt out with a
- * `reason` -- there is no third, silent option. This is what makes
- * "forgetting auditing" a deliberate act: TypeScript will not let
- * `defineCommand` compile without one of the two.
- */
+/** Requires either an audit target or an explicit `{ skip: true, reason }` opt-out so forgetting audit fails at compile time. */
 export type AuditDeclaration = { entidad: string; accion: TipoAccion } | { skip: true; reason: string };
 
 export interface CommandHandlerArgs<TInput> {
@@ -98,7 +59,7 @@ export interface CommandHandlerArgs<TInput> {
 
 export interface CommandHandlerResult<TOutput> {
   output: TOutput;
-  /** Required unless the command's `audit` declaration is `{ skip: true, ... }` -- checked at runtime (see `defineCommand`), since a handler's return type can't be conditioned on a sibling config field in a way that stays ergonomic. */
+  /** Required unless `audit` is `{ skip: true, ... }` (checked at runtime in `defineCommand`). */
   audit?: AuditWrite;
 }
 
@@ -107,20 +68,9 @@ export interface DefineCommandConfig<TInput, TOutput> {
   permiso: Permiso;
   input: z.ZodType<TInput>;
   audit: AuditDeclaration;
-  /**
-   * FASE 2 point 2.5 / INV-X02 (step-up). When set, the pipeline calls
-   * `requireRecentReauth(session, maxAgeMinutes)` right after `authorize()`
-   * and before `zod.parse` -- a command that needs a recent
-   * re-authentication declares it here instead of every handler
-   * re-implementing the check. Omitted by default; throws
-   * `StepUpRequiredError` (shared/errors) before opening a transaction.
-   * Since the 2026-10-21 decision the only caller is `reanclarLibro` (a
-   * DT-only act): everywhere else the session (or the PIN in a cuenta de
-   * sector) identifies who acts, and the DT authorizes with their own
-   * password (co-firma).
-   */
+  /** Requires recent re-authentication before opening a tx; throws `StepUpRequiredError`. */
   requireRecentReauth?: { maxAgeMinutes: number };
-  /** Only the flows that resolve a pending step (change the temporary password, configure the PIN) set this: every other use case is blocked while the session has pending steps (openspec/specs/contrasena-temporal/spec.md). */
+  /** Only flows that resolve pending steps set this; all others are blocked while steps are pending (openspec/specs/contrasena-temporal/spec.md). */
   permitirPasosPendientes?: true;
   handler: (args: CommandHandlerArgs<TInput>) => Promise<CommandHandlerResult<TOutput>>;
 }
@@ -134,7 +84,6 @@ export interface QueryHandlerArgs<TInput, TPrepared = undefined> {
   tx: Prisma.TransactionClient;
   session: AuthenticatedSession;
   input: TInput;
-  /** What `prepare` returned; `undefined` for a query that declares no `prepare`. */
   prepared: TPrepared;
 }
 
@@ -143,20 +92,15 @@ export interface DefineQueryConfig<TInput, TOutput, TPrepared = undefined> {
   permiso: Permiso;
   input: z.ZodType<TInput>;
   /**
-   * Opt-in step for work that must NOT hold a pooled DB connection, typically
-   * network I/O (e.g. an external lookup that can take seconds). Runs AFTER
-   * `authorize()` and `zod.parse`, OUTSIDE any transaction; its result reaches
-   * the handler as `prepared`. A throw aborts the use case before a transaction
-   * opens. Declare it BEFORE `handler` in the config literal so TypeScript
-   * infers `TPrepared` from it.
+   * Runs after `authorize()` and `zod.parse`, outside any transaction, so network
+   * I/O never holds a pooled connection. Declare before `handler` so TS infers `TPrepared`.
    */
   prepare?: (args: QueryPrepareArgs<TInput>) => Promise<TPrepared>;
-  /** See `DefineCommandConfig.permitirPasosPendientes`. */
   permitirPasosPendientes?: true;
   handler: (args: QueryHandlerArgs<TInput, TPrepared>) => Promise<TOutput>;
 }
 
-/** Lets tests (and, in principle, trusted internal callers that already hold a verified session) skip the real `requireSession()` cookie/DB round trip. Production Server Actions/route handlers never pass this. */
+/** Test-only (and trusted internal callers): skips the cookie/DB session round trip. */
 export interface ExecuteOptions {
   session?: AuthenticatedSession;
 }
@@ -173,59 +117,31 @@ export interface RegisteredUseCase {
   permiso: Permiso;
 }
 
-/**
- * Internal registry entry: same as `RegisteredUseCase` plus the callable
- * `execute`, so a test can actually INVOKE every registered use case (not
- * just inspect its metadata) -- see `listRegisteredUseCasesForTests` -- and
- * the zod `input` schema, so a test can walk every field name a use case
- * accepts and prove each one has a human label in
- * shared/labels/field-labels.ts (the completeness guard in
- * tests/unit/usecase-registry-all-modules.test.ts). Deliberately NOT part
- * of the public `RegisteredUseCase` metadata: nothing outside tests has a
- * reason to reach into another use case's schema.
- */
+/** Includes callable `execute` and zod `input` so tests can verify every use case enforces `authorize` and has field labels. */
 interface InternalRegistryEntry extends RegisteredUseCase {
   execute: (rawInput: unknown, options?: ExecuteOptions) => Promise<unknown>;
   input: z.ZodType;
-  /** Whether the use case opted out of the pending-steps gate (`requireSession`). */
   permitirPasosPendientes: boolean;
 }
 
 let registry: InternalRegistryEntry[] = [];
 
-/** Every use case defined via `defineCommand`/`defineQuery` in the current module graph (metadata only). */
 export function listRegisteredUseCases(): readonly RegisteredUseCase[] {
   return registry.map(({ kind, name, permiso }) => ({ kind, name, permiso }));
 }
 
-/**
- * Test-only: same entries as `listRegisteredUseCases`, but including the
- * real callable `execute`. This is what makes "every registered use case
- * calls authorize" an executable test (tests/unit/usecase.test.ts) instead
- * of a structural claim taken on faith: the test calls `entry.execute(...)`
- * with a permissionless session for every entry here and asserts it
- * rejects with `AuthorizationError`.
- */
+/** Test-only: exposes callable `execute` so tests verify every registered use case enforces `authorize()`. */
 export function listRegisteredUseCasesForTests(): readonly InternalRegistryEntry[] {
   return registry;
 }
 
-/** Test-only: clears the registry (mirrors `resetEnvCacheForTests`/`resetLoggerForTests` elsewhere in shared/). */
 export function resetUsecaseRegistryForTests(): void {
   registry = [];
 }
 
 /**
- * The `ValidationError` message is shown verbatim in the UI, so each issue
- * is prefixed with the field's human label (`Matrícula: ...`), never the
- * raw code key (`numeroMatricula: ...`) -- see
- * shared/labels/field-labels.ts. Issues about the input as a whole
- * (empty path, e.g. a cross-field `superRefine` on the root object) get no
- * prefix: their message already stands on its own.
- *
- * The error also carries `fields`: the distinct top-level input keys with
- * an issue (`issue.path[0]`), which match the submitted form controls'
- * `name`s, so the UI can mark exactly those fields (shared/ui/field-errors.ts).
+ * Formats Zod issues with human field labels (shared/labels/field-labels.ts) for UI
+ * display and attaches top-level field names for form error marking (shared/ui/field-errors.ts).
  */
 export function parseInput<TInput>(schema: z.ZodType<TInput>, rawInput: unknown): TInput {
   const result = schema.safeParse(rawInput);
@@ -241,13 +157,8 @@ export function parseInput<TInput>(schema: z.ZodType<TInput>, rawInput: unknown)
 }
 
 /**
- * SECURITY: an injected session is honoured ONLY under NODE_ENV=test.
- * Otherwise the session always comes from the session cookie via
- * requireSession(), so no production code path can hand the pipeline a
- * hand-built session (and with it, arbitrary permissions and tenant).
- * `requireSession()` also blocks a session with pending steps (temporary
- * password, PIN to configure) unless the use case opted out with
- * `permitirPasosPendientes`; an injected session is never gated.
+ * SECURITY: injected sessions are honored only under NODE_ENV=test so production
+ * always reads from the session cookie; gates pending steps unless opted out.
  */
 async function resolveSession(options: ExecuteOptions | undefined, permitirPasosPendientes: boolean): Promise<AuthenticatedSession> {
   if (options?.session) {
@@ -260,13 +171,8 @@ async function resolveSession(options: ExecuteOptions | undefined, permitirPasos
 }
 
 /**
- * `authorize()`, auditing a rejection before re-throwing it (OWASP: log
- * access-control failures). The UI hides every action a session cannot
- * perform, so a denial here means a tampered request, a forged URL or a
- * bug. The audit row is written in its OWN transaction (the operation
- * itself never starts) and best-effort: if it cannot be written, the
- * failure is logged and the caller still gets the original
- * AuthorizationError -- auditing must never change what the user sees.
+ * Audits access denials in a separate best-effort tx so rejections are logged even
+ * though the operation never starts; never masks the original AuthorizationError.
  */
 async function authorizeAuditado(session: AuthenticatedSession, casoDeUso: string, permiso: Permiso): Promise<void> {
   try {
@@ -288,7 +194,7 @@ async function authorizeAuditado(session: AuthenticatedSession, casoDeUso: strin
         try {
           getLogger().warn({ error: auditError, casoDeUso, permiso }, "Could not audit a denied access attempt");
         } catch {
-          // Logging itself unavailable (e.g. logger env not configured): still surface the ORIGINAL denial below.
+          // Logging unavailable: still surface the original denial below.
         }
       }
     }
@@ -296,7 +202,7 @@ async function authorizeAuditado(session: AuthenticatedSession, casoDeUso: strin
   }
 }
 
-/** The request's operador credential, verified once per request (memoized on the request); a rejection throws on the PIN field. */
+/** Memoizes operador verification per request; rejections throw on the PIN field. */
 async function operadorVerificado(session: AuthenticatedSession, solicitud: SolicitudDeOperador): Promise<Extract<VerificacionDeOperador, { ok: true }>> {
   const { credencial } = solicitud;
   solicitud.verificacion ??= withTenantTransaction(session.tenantId, (tx) => verificarOperadorEnTx(tx, session, credencial));
@@ -306,26 +212,9 @@ async function operadorVerificado(session: AuthenticatedSession, solicitud: Soli
 }
 
 /**
- * Who a command is attributed to (openspec/specs/cuentas-de-sector/spec.md). For an
- * individual session, and for a cuenta de sector's acciones the farmacia
- * does not ask a PIN for, that is the session itself. For an acción "con
- * PIN" in a cuenta de sector it is the empleado who identified themselves
- * in THIS request:
- *
- *   - no credential in the request -> `OperadorRequeridoError`, before any
- *     transaction of the command opens (the form then asks who is acting and
- *     resubmits);
- *   - the credential is verified in a short transaction of its own, so the
- *     audit of a rejection is committed whatever happens next -- once per
- *     request (an action that chains two commands verifies the PIN a single
- *     time);
- *   - the empleado must hold the permiso THEMSELVES (`authorizeAuditado`,
- *     denial audited under their name).
- *
- * The session handed to the handler then carries the empleado as `usuario`
- * (so every `session.usuario.id` a handler writes -- `registradaPorId`,
- * `preparadaPorId`... -- and the audit row are theirs), `permisos` =
- * cuenta de sector ∩ empleado, and `terminal` = where they acted from.
+ * Attributes commands in a cuenta de sector (openspec/specs/cuentas-de-sector/spec.md)
+ * to the PIN-verified empleado, verifying their own permiso in a separate tx and
+ * intersecting permissions with the sector.
  */
 async function resolverActor(session: AuthenticatedSession, casoDeUso: string, permiso: Permiso): Promise<AuthenticatedSession> {
   const solicitud = solicitudDeOperador();
@@ -355,7 +244,7 @@ async function resolverActor(session: AuthenticatedSession, casoDeUso: string, p
   return actor;
 }
 
-/** Fails at module load (not at call time) if an audit opt-out carries no real reason. */
+/** Fails at module load if an audit opt-out lacks a substantive reason. */
 function assertAuditDeclaration(name: string, audit: AuditDeclaration): void {
   if ("skip" in audit && audit.reason.trim().length < 10) {
     throw new Error(
@@ -364,14 +253,13 @@ function assertAuditDeclaration(name: string, audit: AuditDeclaration): void {
   }
 }
 
-/** Writes (mutating Server Actions / route handlers). See the module doc comment for the full pipeline. */
 export function defineCommand<TInput, TOutput>(config: DefineCommandConfig<TInput, TOutput>): DefinedUseCase<TOutput> {
   assertAuditDeclaration(config.name, config.audit);
   async function execute(rawInput: unknown, options?: ExecuteOptions): Promise<TOutput> {
     const sesionOriginal = await resolveSession(options, config.permitirPasosPendientes === true);
     await authorizeAuditado(sesionOriginal, config.name, config.permiso);
     const session = await resolverActor(sesionOriginal, config.name, config.permiso);
-    // An empleado who just proved their identity for this very act satisfies the step-up (INV-X02) by construction.
+    // An empleado who just proved their identity for this act satisfies step-up by construction.
     if (config.requireRecentReauth && !session.terminal) {
       requireRecentReauth(session, config.requireRecentReauth.maxAgeMinutes);
     }
@@ -419,7 +307,7 @@ export function defineCommand<TInput, TOutput>(config: DefineCommandConfig<TInpu
   return { name: config.name, permiso: config.permiso, execute };
 }
 
-/** Runs a query's `prepare` and maps whatever it throws like a handler error (`withTenantTransaction` does the same): an `AppError` passes through, anything else becomes `INTERNAL_ERROR`. */
+/** Runs `prepare` and maps thrown errors via `mapDbError` so non-AppError failures become `INTERNAL_ERROR`. */
 async function runPrepare<TInput, TPrepared>(
   prepare: (args: QueryPrepareArgs<TInput>) => Promise<TPrepared>,
   args: QueryPrepareArgs<TInput>,
@@ -431,7 +319,7 @@ async function runPrepare<TInput, TPrepared>(
   }
 }
 
-/** Reads. See the module doc comment for why queries still open a tenant transaction. */
+/** Read-only use case; still opens a tenant tx to set `app.tenant_id` for RLS. */
 export function defineQuery<TInput, TOutput, TPrepared = undefined>(
   config: DefineQueryConfig<TInput, TOutput, TPrepared>,
 ): DefinedUseCase<TOutput> {

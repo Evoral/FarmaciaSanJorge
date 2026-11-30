@@ -1,18 +1,10 @@
 "use client";
 
-/**
- * Labeled `desde`/`hasta` pair of `DateInput`s for GET filter forms.
- *
- * The `hasta` field stays hidden until `desde` has a value: most searches
- * are "from this day on", and an empty second field is noise. It is still
- * shown when it already carries a value (e.g. a shared URL with only
- * `hasta`), so an active filter is never invisible.
- */
+/** Labeled `desde`/`hasta` pair; `hasta` stays hidden until `desde` or `hasta` has a value. */
 import { useState } from "react";
 import { DateInput } from "./date-input";
 
 export interface DateRangeFieldProps {
-  /** Base id for the group label; each input uses its field name as id. */
   id: string;
   label: string;
   desdeName: string;

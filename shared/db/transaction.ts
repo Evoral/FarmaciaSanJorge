@@ -1,19 +1,8 @@
 /**
- * Transaction helpers that enforce the multi-tenant boundary (plan §8,
- * INV-T01). Every business-logic transaction MUST go through
- * `withTenantTransaction`, which sets `app.tenant_id` for the lifetime of
- * the transaction via `set_config(..., true)` (the `true` = "local to
- * transaction", which is what makes this safe with a transaction-mode
- * pooler such as Supavisor: the setting never leaks to another logical
- * session sharing the same physical connection).
- *
- * `withPlatformTransaction` is the explicit escape hatch for the small set
- * of genuinely tenant-less operations (platform operator managing tenants
- * themselves, M00). It does NOT set app.tenant_id, so any tenant-scoped
- * table it touches fails with SQLSTATE TN001 (migration 0122,
- * fsj.current_tenant_id() raises when unset) -- by design. Read global data
- * through SECURITY DEFINER functions (e.g. fsj.listar_tenants_activos()).
- * Never use it to bypass tenant isolation.
+ * Multi-tenant transaction helpers. `withTenantTransaction` sets
+ * transaction-local `app.tenant_id` (safe with Supavisor transaction pooling).
+ * `withPlatformTransaction` omits it so tenant-scoped tables raise TN001;
+ * read global data via SECURITY DEFINER functions.
  */
 import { Prisma } from "@/generated/prisma/client";
 import { getPrismaClient } from "@/shared/db/client";
@@ -28,25 +17,12 @@ function assertUuid(tenantId: string): void {
   }
 }
 
-/**
- * Prisma's interactive-transaction defaults (2 s to get a connection, 5 s for
- * the whole transaction) are too tight for batch imports (factura, recetas,
- * existencia inicial) on a pooled, remote database: the import would roll
- * back as "Transaction already closed". 60 s stays below the database's own
- * `statement_timeout` (120 s); keep the function's `maxDuration` above it.
- */
+/** Longer than Prisma defaults (2s/5s) for batch imports on pooled DB; stays below DB `statement_timeout` (120s). */
 const TRANSACTION_OPTIONS = { maxWait: 10_000, timeout: 60_000 } as const;
 
 export type TenantTransactionCallback<T> = (tx: Prisma.TransactionClient) => Promise<T>;
 
-/**
- * Runs `fn` inside an interactive transaction with `app.tenant_id` set to
- * `tenantId` for its duration. `tenantId` MUST come from the authenticated
- * session (`requireSession()`), never from client input, the URL, or headers.
- *
- * Postgres/Prisma errors thrown by `fn` are mapped via `mapDbError` before
- * propagating, so callers only ever see `AppError` subclasses.
- */
+/** `tenantId` must come from `requireSession()`, never client input; maps DB errors via `mapDbError`. */
 export async function withTenantTransaction<T>(
   tenantId: string,
   fn: TenantTransactionCallback<T>,
@@ -56,10 +32,6 @@ export async function withTenantTransaction<T>(
 
   try {
     return await prisma.$transaction(async (tx) => {
-      // set_config(..., true) = transaction-local: safe with Supavisor's
-      // transaction-mode pooler, and automatically unset when the
-      // transaction ends (commit or rollback), never leaking into the
-      // next logical session on a reused physical connection.
       await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
       return fn(tx);
     }, TRANSACTION_OPTIONS);
@@ -70,13 +42,6 @@ export async function withTenantTransaction<T>(
 
 export type PlatformTransactionCallback<T> = (tx: Prisma.TransactionClient) => Promise<T>;
 
-/**
- * Runs `fn` inside an interactive transaction WITHOUT setting
- * `app.tenant_id`. Only for genuinely tenant-less platform operations
- * (e.g. creating a new tenant). Because RLS policies key off
- * `app.tenant_id`, every tenant-scoped table is invisible inside this
- * transaction -- that's the point, not a bug.
- */
 export async function withPlatformTransaction<T>(fn: PlatformTransactionCallback<T>): Promise<T> {
   const prisma = getPrismaClient();
   try {

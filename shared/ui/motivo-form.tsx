@@ -1,18 +1,6 @@
 "use client";
 
-/**
- * Motivo-gated actions (baja, reactivar, anulación): a trigger button that
- * expands into a card with a required "Motivo" textarea, the submit button
- * and "Cancelar" in one actions row.
- *
- * `CollapsibleActionCard` and `MotivoField` are the visual pieces (also used
- * by forms with more fields, e.g. the DT cese form); the form
- * component is up to the caller. `MotivoForm` wires them to `SimpleForm`;
- * actions that need recent re-auth compose the same pieces with
- * `modules/auth/ui/reauth-aware-form.tsx` instead (see
- * `modules/usuarios/ui/estado-acciones.tsx`,
- * `app/(app)/admin/accesos/directores-tecnicos/cese-form.tsx`).
- */
+/** Collapsible confirmation card with a required `motivo` field wired to `SimpleForm`. */
 import { useId, useState, type ReactNode } from "react";
 import { SimpleForm } from "./simple-form";
 import { buttonClassName, type ButtonVariant, type FormActionState } from "./form-parts";
@@ -32,11 +20,8 @@ export function MotivoField({ name = "motivo", label = "Motivo" }: { name?: stri
 export interface CollapsibleActionCardProps {
   label: string;
   helpText?: string;
-  /** Trigger button variant. Defaults to `"secondary"`. */
   variant?: ButtonVariant;
-  /** Width constraints for the expanded card only (e.g. `w-64`). */
   className?: string;
-  /** Renders the form. `close` collapses the card; `cancelButton` goes in the form's `extraActions`. */
   children: (controls: { close: () => void; cancelButton: ReactNode }) => ReactNode;
 }
 
@@ -68,13 +53,11 @@ export function CollapsibleActionCard({ label, helpText, variant, className, chi
 
 export interface MotivoFormProps<S extends FormActionState> {
   action: (prevState: S, formData: FormData) => Promise<S>;
-  /** Sent as the hidden `id` field. */
   id: string;
   label: string;
   pendingLabel: string;
   helpText?: string;
   variant?: ButtonVariant;
-  /** The permiso of the action, so a cuenta de sector asks for the empleado's PIN before submitting (see `SimpleForm`). */
   accion?: string;
 }
 

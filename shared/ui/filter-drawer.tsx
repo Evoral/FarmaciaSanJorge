@@ -1,24 +1,13 @@
 "use client";
 
 /**
- * Scalable filter layout for a `FilterForm`: the few filters people use
- * every day stay inline, the rest live behind "Más filtros".
- *
- * - `FilterDrawer`: on md+ its children render inline (the wrapper is
- *   `display: contents`); on phones they move into a bottom sheet opened
- *   from a "Filtros (n)" button. ONE set of fields serves both layouts, so
- *   the form never submits a param twice.
- * - `FilterPopover`: a "Más filtros" popover on desktop; inside the phone
- *   sheet it renders as a plain section (no second layer on a small screen).
- *
- * Filters still auto-apply through `FilterForm`; the sheet's button only
- * closes it. Escape and outside clicks close both.
+ * Responsive filter layout: inline on md+, bottom sheet on phones
+ * (one set of fields so params never submit twice).
  */
 import { ChevronDown, ListFilter, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 export interface FilterDrawerProps {
-  /** Active filters inside the drawer, shown on the phone trigger. */
   activeCount: number;
   children: ReactNode;
 }
@@ -97,9 +86,7 @@ export function FilterDrawer({ activeCount, children }: FilterDrawerProps) {
 
 export interface FilterPopoverProps {
   label: string;
-  /** Active filters inside, appended to the trigger. */
   activeCount?: number;
-  /** "end" opens the panel from the trigger's right edge, for a trigger that may sit near the container's edge. */
   align?: "start" | "end";
   children: ReactNode;
 }

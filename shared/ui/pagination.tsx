@@ -1,9 +1,3 @@
-/**
- * Footer of a paginated list: the visible range ("21-40 de 380") and page
- * links with ellipses (first, last and the current page's neighbors). On
- * phones only prev/next and "3 / 19" remain. Server Component: the page
- * passes `hrefFor`, which keeps its own filters in the URL.
- */
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
@@ -13,13 +7,11 @@ export interface PaginationProps {
   pageSize: number;
   total: number;
   hrefFor: (page: number) => string;
-  /** Accessible name, e.g. "Paginación de recetas". */
   label: string;
 }
 
 const numberFormat = new Intl.NumberFormat("es-AR");
 
-/** Page numbers to show, with `null` for a gap. */
 function pageWindow(page: number, totalPages: number): (number | null)[] {
   if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
   const pages = new Set([1, totalPages, page - 1, page, page + 1].filter((p) => p >= 1 && p <= totalPages));

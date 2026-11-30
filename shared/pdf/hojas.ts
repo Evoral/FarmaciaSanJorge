@@ -1,21 +1,15 @@
 /**
- * Sheet layout shared by the printed libro recetario (openspec/specs/libro-recetario-y-contralor/spec.md, "Impresión"):
- * A4 landscape, one jornada per sheet group -- a day may take several sheets, two days never share one -- and a
- * "Hoja i de n" footer numbered within each day. Requires the document to be created with `bufferPages: true`
- * (`renderPdf(build, OPCIONES_HOJA_LIBRO)`), since the totals are only known once every page exists.
- *
- * `dibujarTabla` draws the asientos: every cell WRAPS (nothing is cut -- the libro must show the whole fórmula),
- * so each row is as tall as its tallest cell; a row that does not fit moves to a new sheet with the header repeated.
+ * A4 landscape sheet layout for printed libro recetario
+ * (openspec/specs/libro-recetario-y-contralor/spec.md). Requires
+ * `bufferPages: true` because "Hoja i de n" totals are only known after all pages exist.
  */
 export const OPCIONES_HOJA_LIBRO: PDFKit.PDFDocumentOptions = { layout: "landscape", bufferPages: true };
 
 export const HOJA_MARGEN = 40;
-/** A4 landscape, in points. */
 export const HOJA_ANCHO = 842;
 export const HOJA_ALTO = 595;
-/** Usable width between margins (762 pt). */
 export const HOJA_ANCHO_UTIL = HOJA_ANCHO - 2 * HOJA_MARGEN;
-/** Last y a table row may end at: leaves room for the footer. */
+/** Leaves room at the bottom for the page footer. */
 export const HOJA_LIMITE_INFERIOR = HOJA_ALTO - HOJA_MARGEN - 14;
 
 const PADDING_X = 5;
@@ -31,7 +25,6 @@ export interface ColumnaTabla {
   align?: "left" | "right";
 }
 
-/** One cell: the main text (bold when `negrita`), plus an optional smaller grey line below it (e.g. "Rectifica Nº 12"). */
 export type CeldaTabla = string | { texto: string; nota?: string; negrita?: boolean };
 
 function partes(celda: CeldaTabla): { texto: string; nota?: string; negrita?: boolean } {
@@ -67,11 +60,7 @@ function dibujarEncabezado(doc: PDFKit.PDFDocument, columnas: readonly ColumnaTa
   doc.y = y + alto;
 }
 
-/**
- * Draws `filas` under the current `doc.y`. `alNuevaHoja` writes the continuation title of the new sheet (it must
- * leave `doc.y` where the table goes on); the column header is repeated by this function. `altoMinimoFila` (points)
- * keeps every row at least that tall, e.g. to leave room for a handwritten signature.
- */
+/** Draws wrapped table rows; `altoMinimoFila` reserves minimum row height (e.g. for signatures). */
 export function dibujarTabla(
   doc: PDFKit.PDFDocument,
   columnas: readonly ColumnaTabla[],
@@ -105,10 +94,7 @@ export function dibujarTabla(
   }
 }
 
-/**
- * The stored fórmula text one droga per line: ítems are joined by " | " in the asiento, their componentes by "; " and
- * the cantidad y forma follows " — " (`formatearFormulaPrescripcion`). Display-only: the stored text (hashed) is untouched.
- */
+/** Display-only line-wrapping of stored fórmula text (stored hashed text stays untouched). */
 export function formulaParaHoja(formulaTexto: string): string {
   return formulaTexto
     .split(" | ")
@@ -116,25 +102,19 @@ export function formulaParaHoja(formulaTexto: string): string {
     .join("\n");
 }
 
-/** The page indexes (0-based, both inclusive) of one jornada and the label its footer repeats. */
 export interface GrupoDeHojas {
   primera: number;
   ultima: number;
   etiqueta: string;
 }
 
-/** The footnote of the sheets' Anulado column, mirroring the legalized libro's "NC" footnote. */
 export const LEYENDA_ANULADO = 'Aclaración: la leyenda "SI" en la columna Anulado indica que el asiento fue anulado en la misma jornada.';
 
-/** Text of the Anulado column: "SI" for an ANULADO asiento, empty otherwise. */
 export function celdaAnulado(anulado: boolean): string {
   return anulado ? "SI" : "";
 }
 
-/**
- * Writes "<etiqueta> — Hoja i de n" at the bottom of every page, numbered within its group, and `leyenda` (if any)
- * at the bottom left of every page. Call once, after the last page.
- */
+/** Writes `<etiqueta> — Hoja i de n` footers per group; call once after all pages exist. */
 export function numerarHojas(doc: PDFKit.PDFDocument, grupos: readonly GrupoDeHojas[], leyenda?: string): void {
   for (const grupo of grupos) {
     const total = grupo.ultima - grupo.primera + 1;

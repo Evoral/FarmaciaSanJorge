@@ -1,10 +1,6 @@
 /**
- * A lot's vencimiento (a partida bought, counted or elaborated): suppliers print month and year only ("03/2027"),
- * so the app keeps month precision. It is stored in the existing `date` columns as that month's LAST day: the lot
- * can be used through the whole month. Every input normalizes through `finDeMes`; every display uses
- * `formatVencimientoLote` (shared/format/fecha.ts). Pure, no I/O.
- *
- * Not for a preparado's vencimiento (days after elaboration): that one keeps the day.
+ * Lot expiry uses month precision (stored as the month's last day so the lot
+ * is usable all month); preparado expiry keeps day precision.
  */
 
 const MES_ISO = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/;

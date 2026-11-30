@@ -1,7 +1,4 @@
-/**
- * `href` with one query param set (or removed when `valor` is empty) and `page` dropped: what an autocomplete
- * navigates to when it applies a pick or a search to a list. Pure, works on relative hrefs.
- */
+/** Sets or removes a query param and drops `page` on relative or absolute hrefs. */
 export function hrefConParam(href: string, param: string, valor: string): string {
   const url = new URL(href, "http://local");
   if (valor) url.searchParams.set(param, valor);

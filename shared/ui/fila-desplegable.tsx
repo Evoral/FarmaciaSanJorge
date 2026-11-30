@@ -1,38 +1,20 @@
 "use client";
 
 /**
- * One expandable row of a `table.data-table`: a summary row (a toggle cell
- * followed by the caller's cells) and, while open, a full-width detail row
- * right below it. The ONLY client state is the open/closed boolean (closed by
- * default); `celdas` and `detalle` are rendered on the server by the caller and
- * arrive here as already-rendered output, so nothing they import ends up in
- * the client bundle.
- *
- * Interaction: the toggle button (first cell) is the keyboard / screen-reader
- * entry point (Enter/Space are native). Clicking anywhere else on the summary
- * row toggles too, except when the click originates inside a link, another
- * button or an input, so interactive content in `celdas` keeps working.
- *
- * Must be rendered directly inside a `<tbody>`: it returns a fragment of one
- * or two `<tr>`s. `colSpan` is the TOTAL column count, toggle column included.
+ * Expandable `<tbody>` row (`celdas` + `detalle` are server-rendered; only
+ * open/closed state is client-side). `colSpan` includes the toggle column.
  */
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 
 export interface FilaDesplegableProps {
-  /** Stable id (e.g. the entity's uuid); used to build the detail row id and the `aria-controls` link. */
   id: string;
-  /** Summary `<td>`s, WITHOUT the toggle cell (this component renders it first). */
   celdas: ReactNode;
-  /** Content of the detail row. */
   detalle: ReactNode;
-  /** Total number of columns of the table, toggle column included. */
   colSpan: number;
-  /** Accessible name of the row, e.g. "Receta Nº 123"; completes the toggle's label. */
   etiqueta: string;
 }
 
-/** DOM id of the detail row of the row `id`. */
 export function idDetalleFila(id: string): string {
   return `fila-detalle-${id}`;
 }

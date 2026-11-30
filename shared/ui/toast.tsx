@@ -1,13 +1,8 @@
 "use client";
 
 /**
- * Transient feedback ("Se copiaron 3 números"). Call `toast()` from any
- * client component; mount ONE `<Toaster />` per page. Toasts are for
- * transient confirmations only: errors that need action stay inline.
- * Announced politely; auto-dismiss after 4 s (paused while hovered).
- *
- * A modal `<dialog>` sits in the top layer, above the page's `<Toaster />`: it mounts its own
- * `<Toaster scope="..." />` and calls `toast(message, tone, scope)`; each Toaster shows only its scope's toasts.
+ * Transient feedback; mount `<Toaster scope="..." />` inside `<dialog>` so
+ * top-layer modals display their own scoped toasts.
  */
 import { AlertCircle, CheckCircle2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -30,7 +25,7 @@ export function toast(message: string, tone: ToastTone = "success", scope?: stri
   for (const listener of listeners) listener(item);
 }
 
-/** Fires `toast(message)` once when it mounts (e.g. after a redirect with `?creado=1`). Render it AFTER `<Toaster />` so the listener already exists. */
+/** Fires `toast()` once on mount; render after `<Toaster />` so the listener exists. */
 export function ToastOnMount({ message, tone = "success" }: { message: string; tone?: ToastTone }) {
   const fired = useRef(false);
   useEffect(() => {

@@ -1,14 +1,9 @@
-/**
- * Colored pill for workflow states (receta, lote, usuario...). Maps the
- * raw SCREAMING_SNAKE_CASE estado to a tone and a readable label; unknown
- * estados fall back to the neutral tone so new states never break a page.
- */
 import type { ReactNode } from "react";
 import { ESTADO_PREPARACION_LABELS, ESTADO_RECETA_LABELS, ESTADO_USUARIO_LABELS } from "@/shared/labels/enum-labels";
 
 export type BadgeTone = "success" | "warn" | "danger" | "neutral";
 
-/** Estados with a proper Spanish label (shared/labels/enum-labels.ts); anything else is humanized. */
+/** Estados with Spanish labels (`shared/labels/enum-labels.ts`); others are humanized. */
 const LABEL_BY_ESTADO: Readonly<Record<string, string>> = {
   ...ESTADO_USUARIO_LABELS,
   ...ESTADO_PREPARACION_LABELS,
@@ -67,10 +62,6 @@ export function StatusBadge({ estado }: { estado: string }) {
   );
 }
 
-/**
- * The same pill as `StatusBadge` for a flag that is not a workflow estado
- * ("Más barato", "Revisar"...): the caller picks the tone and the text.
- */
 export function ToneBadge({ tone, title, children }: { tone: BadgeTone; title?: string; children: ReactNode }) {
   return (
     <span className={`badge ${TONE_CLASSES[tone]}`} title={title}>

@@ -1,42 +1,12 @@
 "use client";
 
 /**
- * Autocomplete (ARIA 1.2 combobox + listbox) over an async source. THE
- * pattern for picking or filtering by paciente, médico, cliente,
- * proveedor, droga... : results appear and narrow while typing.
- *
- * - Opens on focus with the source's default suggestions, filters while
- *   typing (debounced); a stale answer never overwrites a newer one.
- * - Keyboard: ArrowUp/Down move, Enter picks, Escape closes (or clears
- *   the text when already closed), Tab leaves. The active option stays
- *   scrolled into view and is announced via aria-activedescendant.
- * - Visible states: loading, error (with retry), no matches, selected.
- * - `actionOption`: a last action row for the typed text (also reachable
- *   by keyboard): "Crear paciente “x”", "Buscar “x” en la lista"...
- * - `enterRunsAction`: a list's search box. It only filters, never opens
- *   or picks a record: Enter runs `actionOption` with the highlighted
- *   option's `filtro` (else the typed text), and so does a click on an
- *   option. No option starts highlighted.
- * - With `name`, a hidden input carries the value and a bubbling `change`
- *   is dispatched on pick/clear, so it drops into a `FilterForm` like
- *   `./date-input.tsx` does. It also handles `FIELD_ERROR_EVENT`
- *   (`./field-errors.ts`): a Server Action error that names the field marks
- *   the visible input as invalid and focuses it; picking or clearing a value
- *   removes the mark.
- * - An option found through one of its `sinonimos` is picked WITH that
- *   `sinonimo` (the whole option reaches `onChange`): while it is the
- *   value, the field shows the synonym the user chose, followed by the
- *   canonical `label` as a quiet hint ("Acetaminofén ≈ Paracetamol",
- *   openspec/specs/sinonimos-droga/spec.md "Nombre elegido al cargar"). Parents that
- *   keep the picked option as their `value` get this for free.
- *
- * - Inside a `<dialog>` the list is laid out `position: fixed` over the
- *   field, so the dialog's scrolling box (it has a max height) never clips
- *   it. Automatic: no prop to remember. `floating` forces the same anywhere
- *   else a scrolling container would clip it (a table with overflow).
- *
- * Sources that touch personal data (pacientes, DP-24) must search through
- * a Server Action (POST), never through the URL.
+ * Async ARIA 1.2 combobox + listbox. `enterRunsAction` = search-box mode
+ * (filters only, never opens/picks a record); `name` = hidden input with
+ * `change` events for `FilterForm` and `FIELD_ERROR_EVENT` handling.
+ * Automatically fixed-positioned inside `<dialog>` (or with `floating`) so
+ * scrolling containers never clip it. Sources with personal data must use a
+ * Server Action (POST), never GET URL params.
  */
 import { AlertCircle, Plus, Search, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
@@ -46,59 +16,43 @@ import { SinonimoHint } from "./sinonimo-hint";
 export interface ComboboxOption {
   value: string;
   label: string;
-  /** Short trailing detail (code, matrícula, unidad...). */
   description?: string;
-  /** Other names the option is also found by (a droga's synonyms, openspec/specs/sinonimos-droga/spec.md): searched by `filtrarOpciones`, never shown as such. */
+  /** Synonym keywords searched by `filtrarOpciones` (openspec/specs/sinonimos-droga/spec.md). */
   sinonimos?: readonly string[];
-  /**
-   * The synonym the query matched through, when the label itself did not match: in the list, a quiet hint after the
-   * label (`./sinonimo-hint.tsx`); on the selected `value`, the field's main text, with the label as the hint.
-   */
+  /** Synonym matched when `label` itself did not match (shown as a hint in the list and as main text when selected). */
   sinonimo?: string | null;
-  /** In a search box (`enterRunsAction`): the text the list is filtered by when this option is chosen. Defaults to `label`. */
+  /** Text used to filter the list in `enterRunsAction` mode (defaults to `label`). */
   filtro?: string;
 }
 
 export interface ComboboxActionOption {
-  /** Row text for the current query, e.g. (q) => `Crear paciente “${q}”`. */
   label: (query: string) => string;
   onSelect: (query: string) => void;
-  /** Defaults to a plus sign (create). */
   icon?: ReactNode;
 }
 
 export interface ComboboxProps {
   id?: string;
-  /** Accessible name (and the visible label unless `visibleLabel` is given). */
   label: string;
-  /** Shorter visible label; `label` is still what screen readers hear. */
   visibleLabel?: ReactNode;
-  /** Keep the label for screen readers only (filter bars). */
   hideLabel?: boolean;
   placeholder?: string;
-  /** Resolves the options for a trimmed query ("" = default suggestions). */
   search: (query: string, signal: AbortSignal) => Promise<readonly ComboboxOption[]>;
   value: ComboboxOption | null;
   onChange: (option: ComboboxOption | null) => void;
-  /** Form field name; when set, a hidden input submits the value. */
   name?: string;
   helperText?: ReactNode;
   disabled?: boolean;
   size?: "md" | "sm";
   actionOption?: ComboboxActionOption;
-  /**
-   * List search-box behavior: it only filters, never picks -- Enter runs `actionOption` with the highlighted option's
-   * `filtro` (arrows or mouse), else the typed text, and a click on an option runs it with that option's. No option
-   * starts highlighted; `onChange` only ever gets `null` (the box cleared). Without it, Enter picks the first suggestion.
-   */
+  /** Search-box mode: Enter/click runs `actionOption` with the highlighted `filtro` or typed text (never picks). */
   enterRunsAction?: boolean;
-  /** Lay the list out `position: fixed` over the field outside a `<dialog>` too (inside one it always is): it escapes a scrolling container instead of being clipped. */
+  /** Forces `position: fixed` outside `<dialog>` to escape overflow-clipped containers. */
   floating?: boolean;
 }
 
 const DEBOUNCE_MS = 200;
 
-/** What the field shows for a selected option: the synonym it was picked by, else its label. */
 function textoDe(option: ComboboxOption | null): string {
   return option ? option.sinonimo || option.label : "";
 }
@@ -109,13 +63,7 @@ const fold = (text: string) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
 
-/**
- * A local `search` source for options the page already received from the
- * server (no extra request): accent- and case-insensitive "contains" match
- * on label and description, then on the option's `sinonimos` (an option
- * found only through one carries it as `sinonimo`, for the hint), capped at
- * `limit` results.
- */
+/** Accent- and case-insensitive local filter over preloaded options (including `sinonimos`). */
 export function filtrarOpciones(options: readonly ComboboxOption[], limit = 30) {
   return async (query: string): Promise<readonly ComboboxOption[]> => {
     const q = fold(query.replace(/\s+/g, " ").trim());
@@ -136,10 +84,7 @@ export function filtrarOpciones(options: readonly ComboboxOption[], limit = 30) 
 
 type Status = "idle" | "loading" | "error" | "ready";
 
-/**
- * The list's fixed box under the field, kept in place while anything scrolls or the window resizes. Always inside a
- * `<dialog>` (its max height scrolls and would clip the list), or anywhere with `floating`.
- */
+/** Keeps the dropdown `position: fixed` over the field inside `<dialog>` or when `floating` is set. */
 function usePosicionFlotante(controlRef: RefObject<HTMLDivElement | null>, abierta: boolean, forzada: boolean): CSSProperties | null {
   const [posicion, setPosicion] = useState<CSSProperties | null>(null);
   useLayoutEffect(() => {

@@ -1,7 +1,6 @@
 /**
- * A query param echoed into a generated document (the "Filtros:" line of a PDF export): control characters (line
- * breaks, tabs) become spaces and the text is capped, so a crafted URL can not reshape the document's header
- * (security audit P4-02). Display only -- the filter itself is validated by the use case's zod schema.
+ * Sanitizes query params echoed into PDF export headers (strips control chars
+ * and caps length) so crafted URLs cannot reshape the document header.
  */
 const MAX_TEXTO_FILTRO = 60;
 

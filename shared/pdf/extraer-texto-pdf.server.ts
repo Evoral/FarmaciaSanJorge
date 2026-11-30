@@ -1,21 +1,7 @@
 /**
- * Positioned-text extraction from an uploaded PDF, shared by every PDF
- * import (recetas: modules/recetas/infrastructure/receta-pdf.server.ts;
- * facturas de compra: modules/stock/infrastructure/factura-compra-pdf.server.ts).
- * `unpdf` (a serverless pdf.js build: no worker, no canvas) -> text items
- * per page plus the URIs of the document's `Link` annotations. Interpreting
- * them is each module's pure parser's job.
- *
- * Coordinates: pdf.js places each text item with a `transform` matrix in
- * PDF user space (origin bottom-left, `transform[4..5]` = the baseline
- * start). The page viewport at scale 1 converts that point to the
- * top-left, y-down space the parsers expect (it also absorbs a cropbox
- * offset or page rotation); the item's top edge is then its baseline minus
- * its height.
- *
- * The bytes are only held in memory; a document needing an OPEN password
- * is rejected with `mensajes.protegido` (an owner/permissions-only password
- * opens with the empty user password and reads fine).
+ * Positioned-text and link extraction from uploaded PDFs via `unpdf`.
+ * Viewport at scale 1 converts PDF bottom-left coordinates to top-left y-down.
+ * Bytes stay in memory; open-password PDFs throw `mensajes.protegido`.
  */
 import "server-only";
 import { ValidationError } from "@/shared/errors";
@@ -49,9 +35,7 @@ export async function extraerTextoPdf(bytes: Uint8Array, { maxPaginas, mensajes 
 
   let pdf: Awaited<ReturnType<typeof getDocumentProxy>>;
   try {
-    // pdf.js may transfer (detach) the buffer it is handed -- give it a copy.
-    // verbosity 0 (errors only): pdf.js must not chatter about a document
-    // that may carry patient data into the server logs (DP-24).
+    // pdf.js may transfer (detach) the buffer it receives; copy it and silence logs to avoid leaking patient data.
     pdf = await getDocumentProxy(new Uint8Array(bytes), { verbosity: 0 });
   } catch (error) {
     throw new ValidationError(esErrorDeContrasena(error) ? mensajes.protegido : mensajes.ilegible);

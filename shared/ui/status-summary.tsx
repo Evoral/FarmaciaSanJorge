@@ -1,10 +1,6 @@
 /**
- * Per-estado (or per-signal) overview for a list page: an optional
- * headline metric (the work still in progress) with a meter of how it
- * splits, plus one tab per estado with its count. The tabs ARE the filter
- * (links that set/clear the param), so the numbers the user reads are the
- * shortcut they click. Secondary tabs (terminal estados) render quieter:
- * they are history, not work. Server Component.
+ * Per-estado overview and filter tabs for list pages; secondary (terminal)
+ * estados render quieter and outside the meter.
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -20,25 +16,17 @@ export interface StatusSummaryItem {
   href: string;
   active: boolean;
   tone: BadgeTone;
-  /** History estado (terminal, or a receta whose retiro expired): shown after the work estados, de-emphasized and left out of the meter. */
   secondary?: boolean;
-  /** Overrides the summary's `unit` for this tab (e.g. drogas vs partidas). */
   unit?: Unit;
 }
 
 export interface StatusSummaryProps {
-  /** Accessible name of the tab list, e.g. "Filtrar por estado". */
   label: string;
-  /** Omit for a plain strip of tabs (no lead column). */
   headline?: { value: number; label: string; caption?: ReactNode };
-  /** The "everything" tab; `count` is optional when the page does not know the unfiltered total. */
   all: { label: string; count?: number; href: string; active: boolean };
   items: readonly StatusSummaryItem[];
-  /** One quiet line under the headline (or under the tabs, without headline). */
   note?: ReactNode;
-  /** Unit for screen readers, e.g. ["receta", "recetas"]. */
   unit: Unit;
-  /** Control above the headline that scopes the counts (e.g. a period picker). Only rendered with a headline. */
   control?: ReactNode;
 }
 
