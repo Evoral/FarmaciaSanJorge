@@ -628,7 +628,6 @@ export function PlanillaExistenciaInicial({
         </section>
       ) : null}
 
-      {/* Pasar a stock native dialog */}
       <dialog
         ref={dialogRef}
         className={DIALOG_CLASS}
@@ -787,7 +786,6 @@ export function PlanillaExistenciaInicial({
         </div>
       </dialog>
 
-      {/* Importar desde Excel native dialog (R21) */}
       <dialog
         ref={importDialogRef}
         className={DIALOG_CLASS}
@@ -822,7 +820,6 @@ export function PlanillaExistenciaInicial({
         </div>
       </dialog>
 
-      {/* Partidas ya pasadas a stock (R5) */}
       <section className="flex flex-col gap-3">
         <div>
           <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
@@ -909,7 +906,6 @@ export function PlanillaExistenciaInicial({
         )}
       </section>
 
-      {/* Dialog corrección de partida de existencia inicial (R17, R18) */}
       <dialog
         ref={dialogCorreccionRef}
         onClose={cerrarCorreccion}
@@ -931,7 +927,6 @@ export function PlanillaExistenciaInicial({
         ) : null}
       </dialog>
 
-      {/* Faltan cargar (R16) */}
       <section className="flex flex-col gap-2 rounded-lg border border-zinc-200 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-800/20">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
@@ -1221,7 +1216,6 @@ function FilaPlanillaItem({
       onSubmit={(e) => e.preventDefault()}
       className={`rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 flex flex-col gap-3 @3xl:rounded-none @3xl:border-0 @3xl:border-b @3xl:bg-transparent @3xl:p-0 @3xl:py-2.5 @3xl:shadow-none @3xl:grid ${GRID_COLS_CLASS} @3xl:items-center @3xl:gap-2`}
     >
-      {/* 1. Droga */}
       <div className="flex flex-col gap-1 @3xl:contents">
         <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 @3xl:hidden">
           Droga o insumo
@@ -1268,7 +1262,6 @@ function FilaPlanillaItem({
         </div>
       </div>
 
-      {/* 2. Lote */}
       <div className="flex flex-col gap-1 @3xl:contents">
         <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 @3xl:hidden">
           Lote
@@ -1285,7 +1278,6 @@ function FilaPlanillaItem({
         />
       </div>
 
-      {/* 3. Vencimiento */}
       <div className="flex flex-col gap-1 @3xl:contents">
         <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 @3xl:hidden">
           Vencimiento
@@ -1304,7 +1296,6 @@ function FilaPlanillaItem({
         </div>
       </div>
 
-      {/* 4. Cantidad */}
       <div className="flex flex-col gap-1 @3xl:contents">
         <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 @3xl:hidden">
           Cantidad contada
@@ -1321,7 +1312,6 @@ function FilaPlanillaItem({
         />
       </div>
 
-      {/* 5. Unidad */}
       <div className="flex flex-col gap-1 @3xl:contents">
         <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 @3xl:hidden">
           Unidad
@@ -1349,7 +1339,6 @@ function FilaPlanillaItem({
         </div>
       </div>
 
-      {/* 6. Pureza o U.I. */}
       <div className="flex flex-col gap-1 @3xl:contents">
         <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 @3xl:hidden">
           {esDrogaUi ? "Pureza (%) o U.I." : "Pureza (%)"}
@@ -1441,7 +1430,6 @@ function FilaPlanillaItem({
         )}
       </div>
 
-      {/* 7. Costo */}
       <div className="flex flex-col gap-1 @3xl:contents">
         <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 @3xl:hidden">
           Costo por {fila.unidadSimbolo || "unidad"}
@@ -1459,7 +1447,7 @@ function FilaPlanillaItem({
         />
       </div>
 
-      {/* 8. Proveedor (last input: Enter adds a row) */}
+      {/* Last input: Enter adds a row. */}
       <div className="flex flex-col gap-1 @3xl:contents">
         <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 @3xl:hidden">
           Proveedor (opcional)
@@ -1486,12 +1474,10 @@ function FilaPlanillaItem({
         </div>
       </div>
 
-      {/* 9. Estado */}
       <div className="flex items-center gap-1.5 min-w-0 pt-2 @3xl:pt-0 overflow-hidden">
         <EstadoFilaBadge estado={fila.estado} />
       </div>
 
-      {/* 10. Quitar fila */}
       <div className="flex items-center justify-end @3xl:justify-center w-10">
         {puedeEditar ? (
           <button
@@ -1506,7 +1492,6 @@ function FilaPlanillaItem({
         ) : null}
       </div>
 
-      {/* Save error with no fields */}
       {saveError ? (
         <div className="col-span-full pt-1 text-xs font-medium text-red-600 dark:text-red-400">
           {saveError}
@@ -1607,7 +1592,6 @@ function DialogCorregirPartidaContent({
   const [unidadSeleccionadaId, setUnidadSeleccionadaId] = useState(partida.unidadBaseId);
   const [proveedorSeleccionadoId, setProveedorSeleccionadoId] = useState(partida.proveedorId);
 
-  // Droga details
   const droga = drogas.find((d) => d.id === partida.drogaId);
   const unidadesCompatibles = useMemo(() => {
     if (!droga?.tipoMagnitud) return unidades;
@@ -1622,7 +1606,6 @@ function DialogCorregirPartidaContent({
     [unidadesCompatibles],
   );
 
-  // Co-firma needed when controlled droga is lowered
   const esControlada = Boolean(partida.tipoControl && partida.tipoControl !== "NINGUNO");
   const esBaja = useMemo(() => {
     const parsed = parseDecimalSeguro(cantidadInput);
@@ -1654,7 +1637,6 @@ function DialogCorregirPartidaContent({
 
   return (
     <div className="flex flex-col max-h-[85vh] overflow-hidden">
-      {/* Dialog header */}
       <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
         <div>
           <h2 id="dialog-corregir-partida-titulo" className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
@@ -1682,7 +1664,6 @@ function DialogCorregirPartidaContent({
         </button>
       </div>
 
-      {/* Tabs */}
       <div className="flex border-b border-zinc-200 px-6 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/30">
         {puedeCorregirPartida ? (
           <button
@@ -1727,7 +1708,6 @@ function DialogCorregirPartidaContent({
         ) : null}
       </div>
 
-      {/* Dialog content */}
       <div className="overflow-y-auto p-6">
         {tab === "cantidad" && puedeCorregirPartida ? (
           <div className="flex flex-col gap-4">

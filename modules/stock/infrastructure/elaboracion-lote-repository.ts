@@ -91,13 +91,13 @@ function aPartida(r: PartidaParaElaborarRow): PartidaParaElaborar {
   };
 }
 
-/** EL5 (migration 0114): the partida is a lot elaborated from a DROGA -- its vencimiento follows its drugs. */
+/** EL5: the partida is a lot elaborated from a DROGA -- its vencimiento follows its drugs. */
 export async function loteSigueADrogas(tx: Prisma.TransactionClient, tenantId: string, partidaId: string): Promise<boolean> {
   const [row] = await tx.$queryRaw<{ sigue: boolean }[]>(Prisma.sql`SELECT fsj.lote_sigue_a_drogas(${tenantId}::uuid, ${partidaId}::uuid) AS sigue`);
   return row?.sigue === true;
 }
 
-/** EL5 (migration 0114): the lots that follow the partida's vencimiento (transitively) and still have saldo, by id (lock order). */
+/** EL5: the lots that follow the partida's vencimiento (transitively) and still have saldo, by id (lock order). */
 export async function lotesElaboradosConSaldo(tx: Prisma.TransactionClient, tenantId: string, partidaId: string): Promise<string[]> {
   const rows = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
     SELECT p.id
@@ -238,7 +238,7 @@ export async function insertLoteElaborado(tx: Prisma.TransactionClient, input: N
 
 export interface ElaboracionDePartida {
   tipo: TipoElaboracion;
-  /** The name printed on its etiqueta (migration 0115). */
+  /** The name printed on its etiqueta. */
   nombre: string;
   aspecto: string | null;
   /** Precargada from the droga's fórmula. */

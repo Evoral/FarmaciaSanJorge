@@ -133,9 +133,7 @@ export async function registrarPartidaCompra(
     throw new ValidationError("La fecha de vencimiento debe ser posterior a la fecha actual.", { fields: [campo("fechaVencimiento")] });
   }
 
-  // INV-L16 pre-check (mirrors migration 0014's
-  // fsj.movimiento_stock_validar_vale -- this is a fast app-level check
-  // for a clear Spanish message; the DB trigger is the real invariant).
+  // Fast app-level pre-check for a clear message; `fsj.movimiento_stock_validar_vale` is the real invariant.
   const fechaActivacionContralor = await getFechaActivacionContralor(tx, session.tenantId);
   // An existencia inicial carries no vale: the droga's APERTURA asiento already holds that stock (spec R8).
   const requiereVale = origen === "COMPRA" && droga.tipoControl !== "NINGUNO" && fechaActivacionContralor !== null;
@@ -188,7 +186,7 @@ export async function registrarPartidaCompra(
     paisOrigen: input.paisOrigen ?? null,
   });
 
-  // INV-L08: a compra of a controlled droga with the contralor activo is an INGRESO of its libro (security audit P3-01).
+  // A compra of a controlled droga with the contralor activo is an INGRESO of its libro.
   if (origen === "COMPRA" && requiereAsientoContralor(droga.tipoControl, fechaActivacionContralor, new Date())) {
     await insertAsientoContralorStock(tx, {
       tenantId: session.tenantId,

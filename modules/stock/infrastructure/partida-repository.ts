@@ -16,10 +16,6 @@ export async function jornadaActualTenant(tx: Prisma.TransactionClient, tenantId
   return rows[0].jornada;
 }
 
-// ============================================================================
-// 5.2: stock por droga (fsj.v_stock_droga -- NEVER summed in JS)
-// ============================================================================
-
 export interface StockDrogaItem {
   drogaId: string;
   drogaNombre: string;
@@ -28,11 +24,11 @@ export interface StockDrogaItem {
   stockMinimo: string;
   /** PHYSICAL stock (what is in the bottles). */
   stockDisponible: string;
-  /** Active ingredient (`stock_activo`, migration 0111): each partida weighted by its potencia; what the fichas draw. */
+  /** Active ingredient (`stock_activo`): each partida weighted by its potencia; what the fichas draw. */
   stockActivo: string;
   /** `stock_activo < stock_minimo`, compared in SQL (numeric): the mínimo is in active terms (lotes-elaborados). */
   bajoMinimo: boolean;
-  /** Earliest vencimiento VIGENTE (`fecha_vencimiento_vigente`, migration 0074) among partidas with balance (YYYY-MM-DD), `null` when none has balance. */
+  /** Earliest vencimiento VIGENTE (`fecha_vencimiento_vigente`) among partidas with balance (YYYY-MM-DD), `null` when none has balance. */
   proximoVencimiento: string | null;
   /** The synonym the search matched through, when the name itself did not match (openspec/specs/sinonimos-droga/spec.md). */
   sinonimoCoincidente: string | null;
@@ -42,14 +38,12 @@ export interface ListStockDrogasFilter {
   tenantId: string;
   search?: string;
   soloBajoMinimo?: boolean;
-  /** stock disponible = 0. */
   soloSinStock?: boolean;
   /** Has a partida with balance expiring within `[jornada, jornada + diasAlertaVencimiento]` (same window as `alertasPorVencer`). */
   conPartidasPorVencer?: boolean;
   /** Has an already-expired partida that still carries balance (same rule as `alertasVencidasConSaldo`). */
   conPartidasVencidas?: boolean;
   soloControladas?: boolean;
-  /** Required when `conPartidasPorVencer` -- see `getDiasAlertaVencimiento`. */
   diasAlertaVencimiento: number;
   orden?: OrdenStockDrogas;
   page: number;
@@ -64,23 +58,9 @@ export interface ListStockDrogasResult {
 }
 
 /**
- * Joins `fsj.droga` (vigentes only -- a baja droga has nothing left to
- * stock-manage) with `fsj.v_stock_droga` in ONE query -- the view already
- * does the SUM; this query only joins, filters, orders and paginates, ALL
- * in SQL (numeric comparisons included -- never `Number()` in JS).
- *
- * `total` comes from the same statement: `(SELECT count(*) FROM filtradas)`
- * LEFT JOINed to the page, so a page past the end still reports the real
- * total (the page side is then a single all-NULL row, dropped below).
- *
- * The "por vencer" / "vencidas con saldo" filters mirror
- * `alertasPorVencer` / `alertasVencidasConSaldo` below exactly (same
- * `fsj.jornada_actual` window): a droga is listed exactly when it has a
- * partida counted by that alert card.
- *
- * The statement itself is built by `listStockDrogasSql` so
- * tests/db/stock-drogas-filtros.test.ts runs this EXACT SQL on its raw `pg`
- * connection (Prisma cannot see that test's uncommitted rows).
+ * Joins `fsj.droga` with `fsj.v_stock_droga` in SQL so numeric comparisons and totals stay in Postgres;
+ * LEFT JOINed to `(SELECT count(*))` so an out-of-range page still returns `total` (all-NULL row dropped below).
+ * Built via `listStockDrogasSql` so DB tests can run the exact same statement on a raw `pg` connection.
  */
 export async function listStockDrogas(tx: Prisma.TransactionClient, filter: ListStockDrogasFilter): Promise<ListStockDrogasResult> {
   const rows = await tx.$queryRaw<ListStockDrogasRow[]>(listStockDrogasSql(filter));
@@ -202,10 +182,6 @@ export function listStockDrogasSql(filter: ListStockDrogasFilter): Prisma.Sql {
   `;
 }
 
-// ============================================================================
-// 5.2: partidas de una droga, con saldo
-// ============================================================================
-
 export interface PartidaListItem {
   id: string;
   lote: string;
@@ -214,12 +190,12 @@ export interface PartidaListItem {
   costoUnitario: string;
   cantidadInicial: string;
   cantidadDisponible: string;
-  /** Of `cantidadDisponible` (the physical saldo), what preparaciones INICIADA reserved (migration 0071); informational. */
+  /** Of `cantidadDisponible` (the physical saldo), what preparaciones INICIADA reserved; informational. */
   cantidadReservada: string;
   fechaIngreso: Date;
-  /** The ORIGINAL expiry printed on the lot; `null` = does not expire (migration 0064). */
+  /** The ORIGINAL expiry printed on the lot; `null` = does not expire. */
   fechaVencimiento: Date | null;
-  /** The vencimiento VIGENTE (migration 0074): the latest reanálisis, else `fechaVencimiento`. Every expiry decision uses this one. */
+  /** The vencimiento VIGENTE: the latest reanálisis, else `fechaVencimiento`. Every expiry decision uses this one. */
   fechaVencimientoVigente: Date | null;
   fechaApertura: Date | null;
   potenciaDeclarada: string | null;
@@ -326,15 +302,15 @@ export interface PartidaHistorialItem {
   cantidadInicial: string;
   cantidadDisponible: string;
   fechaIngreso: Date;
-  /** The ORIGINAL expiry printed on the lot; `null` = does not expire (migration 0064). */
+  /** The ORIGINAL expiry printed on the lot; `null` = does not expire. */
   fechaVencimiento: Date | null;
-  /** The vencimiento VIGENTE (migration 0074). Every expiry decision uses this one. */
+  /** The vencimiento VIGENTE. Every expiry decision uses this one. */
   fechaVencimientoVigente: Date | null;
   fechaApertura: Date | null;
   origen: OrigenPartida;
-  /** Migration 0058: declared purity (percent), `null` = 100 %. A dilución's is its concentration. */
+  /** Declared purity (percent), `null` = 100 %. A dilución's is its concentration. */
   potenciaDeclarada: string | null;
-  /** Migration 0133: declared activity (U.I./g), exclusive with `potenciaDeclarada`. */
+  /** Declared activity (U.I./g), exclusive with `potenciaDeclarada`. */
   actividadDeclarada: string | null;
 }
 
@@ -342,7 +318,6 @@ export interface ListPartidasHistorialFilter {
   tenantId: string;
   drogaId?: string;
   proveedorId?: string;
-  /** Case-insensitive "contains" on the lote. */
   lote?: string;
   /** The supplier invoice the lot was imported from (`comprobante_compra`): numero "contains", puntoVenta exact when given. */
   factura?: BusquedaFactura;
@@ -351,7 +326,6 @@ export interface ListPartidasHistorialFilter {
   hasta?: string;
   soloConSaldo?: boolean;
   soloVencidas?: boolean;
-  /** Only lots elaborated in the farmacia (origen ELABORACION_PROPIA, migration 0111). */
   soloElaboradas?: boolean;
   page: number;
   pageSize: number;
@@ -460,17 +434,13 @@ export async function listPartidasHistorial(tx: Prisma.TransactionClient, filter
   };
 }
 
-// ============================================================================
-// Detail read + lock-before-read (M3 discipline: see
-// modules/usuarios/infrastructure/admin-guard.ts's header comment -- lock
-// the row in ONE statement, THEN decide from a FRESH read).
-// ============================================================================
+// Lock-before-read: lock the row in ONE statement, then decide from a FRESH read.
 
 export interface PartidaParaAccion {
   id: string;
   drogaId: string;
   drogaNombre: string;
-  /** `droga.clase` (migration 0063): only a DROGA partida admits a reanálisis (migration 0074). */
+  /** Only a `DROGA` partida admits a reanálisis. */
   drogaClase: string;
   tipoControl?: string | null;
   /** The droga unidad base -- every quantity of the partida is recorded in it. */
@@ -483,19 +453,18 @@ export interface PartidaParaAccion {
   cantidadInicial: string;
   cantidadDisponible: string;
   fechaIngreso: Date;
-  /** The ORIGINAL expiry printed on the lot; `null` = does not expire (migration 0064). Never changes. */
+  /** The ORIGINAL expiry printed on the lot; `null` = does not expire. Never changes. */
   fechaVencimiento: Date | null;
-  /** The vencimiento VIGENTE (migration 0074): the latest reanálisis, else `fechaVencimiento`. Every expiry decision uses this one. */
+  /** The vencimiento VIGENTE: the latest reanálisis, else `fechaVencimiento`. Every expiry decision uses this one. */
   fechaVencimientoVigente: Date | null;
   fechaApertura: Date | null;
-  /** Migration 0058: declared purity (percent), `null` = 100%. */
+  /** Declared purity (percent), `null` = 100%. */
   potenciaDeclarada: string | null;
-  /** Migration 0133: declared activity (U.I./g), exclusive with `potenciaDeclarada`. */
+  /** Declared activity (U.I./g), exclusive with `potenciaDeclarada`. */
   actividadDeclarada: string | null;
   seDosificaEnUi: boolean;
-  /** Migration 0139: the droga's `admite_concentracion`. */
   admiteConcentracion: boolean;
-  /** Migration 0100: COMPRA or EXISTENCIA_INICIAL (openspec/specs/existencia-inicial/spec.md R10); 0111: ELABORACION_PROPIA. */
+  /** COMPRA, EXISTENCIA_INICIAL (openspec/specs/existencia-inicial/spec.md R10), or ELABORACION_PROPIA. */
   origen: OrigenPartida;
 }
 
@@ -549,15 +518,8 @@ export async function getPartidaParaAccion(tx: Prisma.TransactionClient, tenantI
 }
 
 /**
- * Locks the target partida row (`SELECT ... FOR UPDATE`) BEFORE any caller
- * reads its current balance -- same discipline as
- * `modules/proveedores/infrastructure/proveedor-repository.ts#lockProveedorParaAccion`.
- * Every write in this module that decides something FROM the partida's
- * current state (ajuste's saldo check, corregir-costo's optimistic version)
- * calls this FIRST, then re-reads via `getPartidaParaAccion` -- a FRESH
- * statement, not the locked snapshot's own columns -- so two concurrent
- * ajustes on the same partida serialize instead of both reading stale
- * balance. Returns `false` when no row matches.
+ * Locks the partida row (`FOR UPDATE`) before reading its balance in a fresh query
+ * so concurrent writes serialize instead of reading stale state. Returns `false` if not found.
  */
 export async function lockPartidaParaAccion(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
@@ -566,50 +528,47 @@ export async function lockPartidaParaAccion(tx: Prisma.TransactionClient, tenant
   return rows.length === 1;
 }
 
-// ============================================================================
-// 5.1: ingreso de partida (partida INSERT + mandatory INGRESO_COMPRA, SAME
-// transaction -- migration 0008's deferred constraint trigger,
-// INV-STK-002, requires exactly this atomicity by commit time).
-// ============================================================================
+// Partida INSERT + mandatory INGRESO movement in the same tx (deferred constraint trigger requires atomicity at commit).
 
 export interface NuevaPartidaInput {
-  /** Default COMPRA (INGRESO_COMPRA). EXISTENCIA_INICIAL writes INGRESO_INICIAL (migration 0100, INV-S25). */
+  /** Default COMPRA (INGRESO_COMPRA); EXISTENCIA_INICIAL writes INGRESO_INICIAL. */
   origen?: "COMPRA" | "EXISTENCIA_INICIAL";
   tenantId: string;
   drogaId: string;
   proveedorId: string | null;
   lote: string;
   costoUnitario: string;
-  /** Already converted to the droga's unidad base -- see ingresar-partida.ts. */
+  /** Already converted to the droga's unidad base. */
   cantidadInicialBase: string;
-  /** YYYY-MM-DD; `null` = does not expire -- an insumo only (migration 0064). */
+  /** YYYY-MM-DD; `null` = does not expire (insumo only). */
   fechaVencimiento: string | null;
   registradoPorId: string;
   numeroValeAdquisicion: string | null;
-  /** Migration 0058: the lot's purity (%), `null` = 100%. */
+  /** The lot's purity (%), `null` = 100%. */
   potenciaDeclarada: string | null;
-  /** Migration 0133: the lot's declared activity (U.I./g), exclusive with `potenciaDeclarada`. */
+  /** The lot's declared activity (U.I./g), exclusive with `potenciaDeclarada`. */
   actividadDeclarada?: string | null;
-  /** Migration 0062: set only by the invoice import (`null` for a manual alta). */
+  /** Set only by the invoice import (`null` for a manual alta). */
   comprobanteCompraId?: string | null;
   despachoImportacion?: string | null;
   paisOrigen?: string | null;
 }
 
-/** `uq (tenant, droga, proveedor, lote)` pre-check, for a clear message on the lote field instead of a generic unique violation. */
-/** `proveedorId` null = among the partidas without proveedor (uq_partida_lote_sin_proveedor, migration 0100). */
+/**
+ * Pre-check for `uq (tenant, droga, proveedor, lote)` and `uq_partida_lote_sin_proveedor` (when `proveedorId` is null)
+ * so the error targets the `lote` field instead of raising a generic unique violation.
+ */
 export async function existePartidaLote(tx: Prisma.TransactionClient, tenantId: string, drogaId: string, proveedorId: string | null, lote: string): Promise<boolean> {
   const row = await tx.partida.findFirst({ where: { tenantId, drogaId, proveedorId, lote }, select: { id: true } });
   return row !== null;
 }
 
-/** Reads what `ingresar-partida.ts` needs to decide unit conversion + INV-L16 (numero_vale_adquisicion), in one round trip. */
 export interface DrogaParaIngreso {
   id: string;
   nombre: string;
   unidadBaseId: string;
   tipoControl: string;
-  /** Migration 0063: only a DROGA requires fecha_vencimiento (0064). */
+  /** Only `DROGA` requires `fecha_vencimiento`. */
   clase: "DROGA" | "EXCIPIENTE" | "MATERIAL";
   seDosificaEnUi: boolean;
   admiteConcentracion: boolean;
@@ -640,7 +599,7 @@ export async function getEtiquetaUnidad(tx: Prisma.TransactionClient, unidadId: 
   return unidad ? `${unidad.nombre} (${unidad.simbolo})` : null;
 }
 
-/** What `ingresar-partida.ts` / `registrar-ajuste.ts` check about a unit BEFORE `fsj.convertir` (clear Spanish messages instead of INV-M01's). */
+/** Checked before `fsj.convertir` for clear Spanish messages instead of INV-M01. */
 export interface UnidadParaConversion {
   id: string;
   codigo: string;
@@ -668,21 +627,12 @@ export async function convertirUnidad(tx: Prisma.TransactionClient, valor: strin
   return rows[0].resultado;
 }
 
-/** `tenant.fecha_activacion_contralor` -- INV-L16 pre-check (mirrors migration 0014's `movimiento_stock_validar_vale` trigger). */
+/** `tenant.fecha_activacion_contralor` -- INV-L16 pre-check (mirrors `movimiento_stock_validar_vale` trigger). */
 export async function getFechaActivacionContralor(tx: Prisma.TransactionClient, tenantId: string): Promise<Date | null> {
   const row = await tx.tenant.findUnique({ where: { id: tenantId }, select: { fechaActivacionContralor: true } });
   return row?.fechaActivacionContralor ?? null;
 }
 
-/**
- * INSERT partida (cantidad_disponible defaults to 0 -- the trigger raises
- * it) + its mandatory INGRESO_COMPRA, in the SAME transaction. Two
- * statements, not a single CTE, because Prisma's `create` is the simplest
- * way to get back the generated id -- migration 0008's DEFERRED constraint
- * trigger (`trg_partida_ingreso_compra_obligatorio`) is what actually makes
- * this atomic by COMMIT time (both succeed, or the whole transaction rolls
- * back), not the ordering of these two statements.
- */
 function textoErrorDb(e: unknown): string {
   if (!(e instanceof Error)) return "";
   const metaCause = (e as { meta?: { driverAdapterError?: { cause?: { message?: string } } } }).meta?.driverAdapterError?.cause?.message;
@@ -821,7 +771,7 @@ export interface NuevoAjusteInput {
   observacion: string;
   registradoPorId: string;
   autorizadoPorId: string;
-  /** A pérdida registered during a preparación (openspec/specs/reserva-stock-preparacion/spec.md): `movimiento_stock.preparacion_id` (nullable, FK since 0013). */
+  /** A pérdida registered during a preparación (openspec/specs/reserva-stock-preparacion/spec.md): `movimiento_stock.preparacion_id`. */
   preparacionId?: string | null;
 }
 
@@ -895,7 +845,7 @@ export async function insertAjuste(tx: Prisma.TransactionClient, input: NuevoAju
 }
 
 /**
- * What preparaciones INICIADA reserved from each of `partidaIds` (fsj.reserva_stock, migration 0071), for listings:
+ * What preparaciones INICIADA reserved from each of `partidaIds` (`fsj.reserva_stock`), for listings:
  * ONE grouped query per page; partidas without reserva are absent (= 0). Same rule as `getReservadoEnPreparacion`.
  */
 export async function reservadoPorPartida(tx: Prisma.TransactionClient, tenantId: string, partidaIds: readonly string[]): Promise<Map<string, string>> {
@@ -911,10 +861,7 @@ export async function reservadoPorPartida(tx: Prisma.TransactionClient, tenantId
 }
 
 /**
- * Stock of `partidaId` reserved by preparaciones INICIADA (fsj.reserva_stock, migration 0071,
- * openspec/specs/reserva-stock-preparacion/spec.md), except `excluirPreparacionId`'s own, plus the receta Nº of each of them.
- * Own small read of the preparaciones tables (each module keeps its own cross-module reads, like
- * modules/preparaciones/infrastructure/preparacion-repository.ts does).
+ * Stock of `partidaId` reserved by preparaciones INICIADA (openspec/specs/reserva-stock-preparacion/spec.md).
  * Read AFTER `lockPartidaParaAccion`: a reserva is written only under the same partida lock.
  */
 export async function getReservadoEnPreparacion(
@@ -935,13 +882,8 @@ export async function getReservadoEnPreparacion(
   return { cantidad: rows[0]?.cantidad ?? "0", recetas: (rows[0]?.recetas ?? []).sort() };
 }
 
-// ============================================================================
-// 5.5: corrección de costo (DT o ADM, motivo, auditado; no altera cálculos
-// históricos -- costo_unitario is not referenced by any historical
-// snapshot). `fsj_app` has UPDATE grant on this ONE column (migration
-// 0008) -- optimistic concurrency via the old value, same shape as
-// `modules/proveedores/infrastructure/proveedor-repository.ts#updateProveedorDatos`.
-// ============================================================================
+// `fsj_app` has UPDATE grant on `costo_unitario` only; optimistic concurrency checks the old value
+// (does not alter historical calculations).
 
 export interface CorregirCostoInput {
   tenantId: string;
@@ -1015,10 +957,6 @@ export async function updateActividadPartida(tx: Prisma.TransactionClient, input
     mapPartidaActividadDbError(e, { actividad: "actividadDeclaradaNueva" });
   }
 }
-
-// ============================================================================
-// 5.2: kardex de movimientos (filtros + paginación)
-// ============================================================================
 
 export interface KardexItem {
   id: string;
@@ -1121,13 +1059,7 @@ export async function kardexMovimientos(tx: Prisma.TransactionClient, filter: Ka
   };
 }
 
-// ============================================================================
-// `/stock/ajustes`: listado de ajustes (AJUSTE movements, newest first).
-// Filters, order and pagination run in SQL. The date filter is on the
-// movement's jornada -- `fsj.jornada_de(registrado_en, tenant.zona_horaria)`,
-// the same business-date rule as every other legal date in this codebase --
-// never on the UTC calendar day of `registrado_en`.
-// ============================================================================
+// `/stock/ajustes`: date filters use `fsj.jornada_de(registrado_en, tenant.zona_horaria)` (pharmacy business day, never UTC).
 
 export interface AjusteListItem {
   id: string;
@@ -1296,13 +1228,9 @@ export async function listAjustes(tx: Prisma.TransactionClient, filter: ListAjus
   };
 }
 
-// ============================================================================
-// 5.7: alertas (bajo stock_minimo, por vencer, vencidas con saldo). Read-only
-// -- `stock.ver`. "Por vencer"/"vencidas" both key off `fsj.jornada_actual`,
-// never `new Date()`/CURRENT_DATE.
-// ============================================================================
+// Alertas: "por vencer" and "vencidas" key off `fsj.jornada_actual`, never `new Date()` / CURRENT_DATE.
 
-/** A droga whose ACTIVE stock (`stock_activo`, migration 0111) is below its `stock_minimo`. */
+/** A droga whose ACTIVE stock (`stock_activo`) is below its `stock_minimo`. */
 export interface AlertaBajoMinimo {
   drogaId: string;
   drogaNombre: string;
@@ -1371,13 +1299,12 @@ export interface AlertaPorVencer {
   cantidadDisponible: string;
   unidadBaseId: string;
   unidadBaseSimbolo: string;
-  /** The vencimiento VIGENTE (migration 0074). */
+  /** The vencimiento VIGENTE. */
   fechaVencimiento: Date;
   /** The ORIGINAL (printed) vencimiento; differs from `fechaVencimiento` only when `reanalizada`. */
   fechaVencimientoOriginal: Date;
-  /** A DROGA partida (migration 0063): blocked when vencida until the DT acts; re-analysable (openspec/specs/reanalisis-partida/spec.md). */
+  /** A DROGA partida: blocked when vencida until the DT acts; re-analysable (openspec/specs/reanalisis-partida/spec.md). */
   esDroga: boolean;
-  /** The vigente date comes from a reanálisis (differs from the original one). */
   reanalizada: boolean;
 }
 
@@ -1436,7 +1363,6 @@ export async function alertasPorVencer(tx: Prisma.TransactionClient, tenantId: s
   return rows.map(alertaDesdeRow);
 }
 
-/** Expired partidas (vencimiento VIGENTE < jornada) that STILL have balance. */
 export async function alertasVencidasConSaldo(tx: Prisma.TransactionClient, tenantId: string): Promise<AlertaVencidaConSaldo[]> {
   const rows = await tx.$queryRaw<AlertaVencimientoRow[]>`
     SELECT p.id AS partida_id, d.id AS droga_id, d.nombre, p.lote, coalesce(pv.razon_social, CASE WHEN p.origen = 'ELABORACION_PROPIA' THEN ${ETIQUETA_ELABORADO_EN_FARMACIA} ELSE ${ETIQUETA_SIN_PROVEEDOR} END) AS proveedor_razon_social,
@@ -1486,11 +1412,9 @@ export async function resumenVencimientosDrogas(tx: Prisma.TransactionClient, te
   return { drogasVencidas: rows[0]?.drogas_vencidas ?? 0, drogasPorVencer: rows[0]?.drogas_por_vencer ?? 0 };
 }
 
-// ============================================================================
-// Reanálisis de partida (migration 0074, openspec/specs/reanalisis-partida/spec.md):
+// Reanálisis de partida (openspec/specs/reanalisis-partida/spec.md):
 // append-only rows; the DB trigger moves partida.fecha_vencimiento_vigente
 // and re-checks INV-S22 (droga, saldo, date, DT vigente).
-// ============================================================================
 
 export interface NuevoReanalisisInput {
   tenantId: string;

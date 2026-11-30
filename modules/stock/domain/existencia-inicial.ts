@@ -57,7 +57,6 @@ export interface DrogaContexto {
   clase: "DROGA" | "EXCIPIENTE" | "MATERIAL";
   unidadBaseId: string;
   seDosificaEnUi?: boolean;
-  /** Migration 0139: the droga's `admite_concentracion`. */
   admiteConcentracion?: boolean;
 }
 

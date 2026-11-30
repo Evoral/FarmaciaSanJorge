@@ -108,7 +108,6 @@ export interface ImportarFacturaFormProps {
   unidades: OpcionConMagnitud[];
   /** `drogas.crear`: offer "Crear «…»" for products missing from the catalog. */
   puedeCrearProducto: boolean;
-  /** Vigente units for the alta's unidad base (`listUnidadesVigentesParaDroga`). */
   unidadesAltaDroga: UnidadOpcion[];
   /** `contralorActivoParaAltaDroga()`: a controlled alta asks for its saldo de apertura. */
   contralorActivo: boolean;
@@ -131,7 +130,6 @@ export function ImportarFacturaForm({
   manual = false,
   onImportada,
 }: ImportarFacturaFormProps) {
-  // Products created from this form join the local catalog right away.
   const [drogas, setDrogas] = useState(drogasIniciales);
   const [alta, setAlta] = useState<AltaProducto | null>(null);
   const { comprobante } = vistaPrevia;
@@ -215,7 +213,6 @@ export function ImportarFacturaForm({
     setAlta({ indice, nombre: texto.trim() || lineas[indice]!.drogaTexto });
   }
 
-  /** The alta created the droga: it joins the local catalog and is picked for the lote that asked for it. */
   function drogaCreada(creada: DrogaCreada) {
     if (!alta) return;
     const tipoMagnitud = unidades.find((u) => u.id === creada.unidadBaseId)?.tipoMagnitud ?? "";
@@ -229,7 +226,6 @@ export function ImportarFacturaForm({
   // The date picker submits through a hidden input, which the browser never validates: checked here.
   const sinVencimiento = activas.filter((l) => l.droga && !l.fechaVencimiento && (drogas.find((d) => d.id === l.droga?.value)?.clase ?? "DROGA") === "DROGA").length;
   const faltaEncabezado = !proveedor || !letra;
-  /** Why "Ingresar" is disabled -- shown floating over the button. */
   const bloqueos = [
     !proveedor ? "Elegí el proveedor." : null,
     !letra ? "Elegí la letra del comprobante." : null,
@@ -351,7 +347,6 @@ export function ImportarFacturaForm({
               <input id="numero" name="numero" required maxLength={30} value={numero} onChange={(e) => setNumero(e.target.value)} className="input font-mono" />
             </div>
           </div>
-          {/* A manual invoice has no totals read from a PDF. */}
           {manual ? null : (
             <dl className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-4 text-sm">
               <div>
@@ -454,7 +449,6 @@ export function ImportarFacturaForm({
                             <ToneBadge tone="neutral">{CLASE_DROGA_LABELS[clase]}</ToneBadge> Lleva stock y costo; no va al libro recetario.
                           </p>
                         ) : null}
-                        {/* A manual lote has no invoice text to remember. */}
                         {!l.matcheada && l.droga && l.drogaTexto.trim() && primeraDelProducto ? (
                           <RecordarSinonimoSwitch texto={l.drogaTexto} drogaNombre={l.droga.label} checked={l.recordar} onChange={(recordar) => actualizar(i, { recordar })} />
                         ) : null}
@@ -640,7 +634,6 @@ export function ImportarFacturaForm({
                         />
                       </div>
                     </div>
-                    {/* A PDF lote shows what the PDF read under its title; a manual lote has nothing read, so it asks for them. */}
                     {manual ? (
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div className="field">

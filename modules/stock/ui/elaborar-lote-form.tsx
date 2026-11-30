@@ -114,7 +114,6 @@ export function ElaborarLoteForm({ inicial, onElaborado, extraActions }: Elabora
     setCantidades((actuales) => Object.fromEntries(Object.entries(actuales).filter(([partidaId]) => !deLaDroga.has(partidaId))));
   }
 
-  // The drogas whose lots are shown, in order: what the tipo consumes, then the ones the user added.
   const grupos = useMemo(() => {
     if (!datos) return [];
     const base =
@@ -160,7 +159,6 @@ export function ElaborarLoteForm({ inicial, onElaborado, extraActions }: Elabora
       : null;
   const cantidadProducida = producidaEditada ?? (suma ? numeroParaInput(suma.toFixed()) : "");
   const producidaEnFormulario = cantidadValida(cantidadProducida);
-  /** The cantidad producida in the produced droga's unidad base. */
   const producida = datos && producidaEnFormulario ? aUnidadBase(producidaEnFormulario, datos.droga.unidadBaseSimbolo).toFixed() : null;
   const sumaDistinta = suma !== null && producidaEditada !== null && (producidaEnFormulario === null || !suma.equals(dec(producidaEnFormulario)));
   // Red until it is filled: with lots in different units (mL and mg) nothing can be summed and it must be typed.
@@ -187,7 +185,7 @@ export function ElaborarLoteForm({ inicial, onElaborado, extraActions }: Elabora
   const controlada = datos !== null && (datos.droga.tipoControl !== "NINGUNO" || consumos.some((c) => partidasVisibles.find((p) => p.id === c.partidaId)?.drogaTipoControl !== "NINGUNO"));
   const bloqueadaPorContralor = datos?.contralorActivo === true && controlada;
 
-  /** EL3: each component scaled to the cantidad producida, taken from its lots in consumption order (open first, then FEFO). */
+  /** Each component scaled to the cantidad producida, taken from its lots in consumption order (open first, then FEFO). */
   // Every reason it can not fill (or fills only part) is toasted: a silent button leaves the user guessing.
   function precargar() {
     if (!datos?.formula) return;
@@ -570,7 +568,6 @@ function GrupoDeLotes({
   );
 }
 
-/** The grams in grey under a mass shown in mg (nothing for another unit). */
 function EnGramos({ valor, simbolo }: { valor: string | null; simbolo: string }) {
   const texto = enGramos(valor, simbolo);
   return texto ? <span className="block text-xs font-normal text-zinc-500">{texto}</span> : null;

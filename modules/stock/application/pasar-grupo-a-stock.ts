@@ -98,7 +98,6 @@ export const pasarGrupoAStockCommand = defineCommand({
       admiteConcentracion: droga.admiteConcentracion,
     };
 
-    // 5. Verify completeness of all rows in group
     for (const f of filas) {
       const faltante = campoFaltanteFila(
         {
@@ -120,7 +119,6 @@ export const pasarGrupoAStockCommand = defineCommand({
       }
     }
 
-    // 6. Look up existing partida by droga, lote and proveedor (locked FOR UPDATE)
     const partidaExistente = await findPartidaPorDrogaLoteProveedor(
       tx,
       session.tenantId,
@@ -129,10 +127,8 @@ export const pasarGrupoAStockCommand = defineCommand({
       primeraProveedorId,
     );
 
-    // 7. A row's costo is typed per ITS unit (the price of a kg, as on the
-    // invoice), but partida.costo_unitario is per the droga's unidad base:
-    // divide by the same fsj.convertir factor the invoice import uses
-    // (registrarPartidaCompra's porUnidadCompra) before comparing or storing.
+    // Row costo is per its own unit, while partida.costo_unitario is per unidad base:
+    // divide by `fsj.convertir` factor before comparing or storing.
     const costoBasePorFila = new Map<string, string>();
     for (const f of filas) {
       if (!f.costo_unitario || f.costo_unitario.trim() === "") continue;
@@ -140,7 +136,6 @@ export const pasarGrupoAStockCommand = defineCommand({
       costoBasePorFila.set(f.id, dec(f.costo_unitario.trim()).dividedBy(factor).toDecimalPlaces(6).toString());
     }
 
-    // Check for conflicts within group and against existing partida
     const filasInput: FilaPlanillaInput[] = filas.map((f) => ({
       id: f.id,
       drogaId: f.droga_id,
@@ -175,7 +170,6 @@ export const pasarGrupoAStockCommand = defineCommand({
       throw new DomainError(`No se puede pasar a stock: ${conflictos.join(". ")}`);
     }
 
-    // 8. Sum quantities converted to the droga's base unit
     let totalCantidadBase = dec(0);
     for (const f of filas) {
       const cantBase = await convertirUnidad(
@@ -191,7 +185,6 @@ export const pasarGrupoAStockCommand = defineCommand({
     const esNueva = !partidaExistente;
 
     if (!partidaExistente) {
-      // Resolve costo: row costo -> vigente costo sugerido -> "0"
       const filaConCosto = filas.find((f) => costoBasePorFila.has(f.id));
       let costoFinal: string;
       if (filaConCosto) {
@@ -263,7 +256,6 @@ export const pasarGrupoAStockCommand = defineCommand({
       });
     }
 
-    // 9. Delete the processed rows in the same transaction
     await deleteFilasRelevamiento(tx, session.tenantId, input.filaIds);
 
     return {

@@ -68,7 +68,6 @@ function parsearFechaExcel(celda: unknown): { ok: true; fechaIso: string; date: 
       return { ok: true, fechaIso: iso, date: new Date(iso) };
     }
 
-    // dd/mm/aaaa or d/m/yyyy
     const matchDmy = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(texto);
     if (matchDmy) {
       const d = parseInt(matchDmy[1]!, 10);
@@ -83,7 +82,6 @@ function parsearFechaExcel(celda: unknown): { ok: true; fechaIso: string; date: 
       return { ok: true, fechaIso: iso, date: new Date(iso) };
     }
 
-    // YYYY-MM-DD
     const matchIso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto);
     if (matchIso) {
       const y = parseInt(matchIso[1]!, 10);
@@ -134,7 +132,6 @@ export const importarPlanillaExcelCommand = defineCommand({
       throw new ValidationError("La hoja está vacía.");
     }
 
-    // Match headers
     const encabezados = filasCrudas[0]!;
     let colDroga = -1;
     let colLote = -1;
@@ -195,7 +192,6 @@ export const importarPlanillaExcelCommand = defineCommand({
       );
     }
 
-    // Skip fully blank rows and count data rows
     const filasDatos: { filaExcel: number; celdas: readonly CeldaCruda[] }[] = [];
     for (let i = 1; i < filasCrudas.length; i++) {
       const fila = filasCrudas[i]!;
@@ -209,7 +205,6 @@ export const importarPlanillaExcelCommand = defineCommand({
       );
     }
 
-    // Catalogs
     const [drogas, unidades, proveedores] = await Promise.all([
       listDrogasParaMatchingEnTx(tx, session.tenantId),
       listUnidadesActivas(tx),
@@ -220,7 +215,6 @@ export const importarPlanillaExcelCommand = defineCommand({
     const filasParaCrear: UpsertFilaRelevamientoInput[] = [];
 
     for (const { filaExcel, celdas } of filasDatos) {
-      // 1. Droga
       const rawDroga = celdas[colDroga];
       const textoDrogaLeido = rawDroga !== null && rawDroga !== undefined ? String(rawDroga).trim() : "";
       let drogaId: string | null = null;
@@ -263,11 +257,9 @@ export const importarPlanillaExcelCommand = defineCommand({
         });
       }
 
-      // 2. Lote
       const rawLote = colLote >= 0 ? celdas[colLote] : null;
       const lote = rawLote !== null && rawLote !== undefined ? String(rawLote).trim() || null : null;
 
-      // 3. Vencimiento
       const rawVenc = colVencimiento >= 0 ? celdas[colVencimiento] : null;
       let fechaVencimiento: Date | null = null;
       if (rawVenc !== null && rawVenc !== undefined) {
@@ -288,7 +280,6 @@ export const importarPlanillaExcelCommand = defineCommand({
         }
       }
 
-      // 4. Cantidad
       const rawCantidad = celdas[colCantidad];
       let cantidad: Decimal | null = null;
       if (rawCantidad !== null && rawCantidad !== undefined) {
@@ -342,7 +333,6 @@ export const importarPlanillaExcelCommand = defineCommand({
         });
       }
 
-      // 5. Unidad
       const rawUnidad = colUnidad >= 0 ? celdas[colUnidad] : null;
       let unidadMedidaId: string | null = null;
       if (rawUnidad !== null && rawUnidad !== undefined) {
@@ -374,7 +364,6 @@ export const importarPlanillaExcelCommand = defineCommand({
         }
       }
 
-      // 6. Potencia
       const rawPotencia = colPotencia >= 0 ? celdas[colPotencia] : null;
       let potenciaDeclarada: Decimal | null = null;
       if (rawPotencia !== null && rawPotencia !== undefined) {
@@ -418,7 +407,6 @@ export const importarPlanillaExcelCommand = defineCommand({
         }
       }
 
-      // 6b. Actividad (U.I./g)
       const rawActividad = colActividad >= 0 ? celdas[colActividad] : null;
       let actividadDeclarada: Decimal | null = null;
       if (rawActividad !== null && rawActividad !== undefined) {
@@ -475,7 +463,6 @@ export const importarPlanillaExcelCommand = defineCommand({
         });
       }
 
-      // 7. Costo
       const rawCosto = colCosto >= 0 ? celdas[colCosto] : null;
       let costoUnitario: Decimal | null = null;
       if (rawCosto !== null && rawCosto !== undefined) {
@@ -515,7 +502,6 @@ export const importarPlanillaExcelCommand = defineCommand({
         }
       }
 
-      // 8. Proveedor
       const rawProveedor = colProveedor >= 0 ? celdas[colProveedor] : null;
       let proveedorId: string | null = null;
       if (rawProveedor !== null && rawProveedor !== undefined) {
