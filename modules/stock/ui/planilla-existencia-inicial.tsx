@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { Combobox, filtrarOpciones, type ComboboxOption } from "@/shared/ui/combobox";
 import { NumeroInput } from "@/shared/ui/numero-input";
-import { relacionExtractoIngresada } from "@/shared/format/potencia";
+import { relacionConcentracionIngresada } from "@/shared/format/potencia";
 import { DateInput } from "@/shared/ui/date-input";
 import { ToneBadge } from "@/shared/ui/status-badge";
 import { toast } from "@/shared/ui/toast";
@@ -1367,8 +1367,8 @@ function FilaPlanillaItem({
               onKeyDown={(e) => handleKeyDown(e, false)}
               className="input input-sm font-mono text-right min-w-0 truncate"
             />
-            {relacionExtractoIngresada(fila.potenciaDeclarada) !== null ? (
-              <span className="text-right text-xs text-zinc-500">Extracto {relacionExtractoIngresada(fila.potenciaDeclarada)}</span>
+            {relacionConcentracionIngresada(fila.potenciaDeclarada) !== null ? (
+              <span className="text-right text-xs text-zinc-500">Concentración {relacionConcentracionIngresada(fila.potenciaDeclarada)}</span>
             ) : null}
           </div>
         ) : (

@@ -97,7 +97,7 @@ The page `/partidas/[id]` SHALL display a "Corregir pureza" panel in the sidebar
 #### Scenario: Extract ratio echoed while typing
 - **GIVEN** an authenticated user typing in the new purity input
 - **WHEN** the user types `300` (above 100)
-- **THEN** the form echoes `Extracto 3:1` live below the input
+- **THEN** the form echoes `Concentración 3:1` live below the input
 
 #### Scenario: Usuario sin permiso
 - **GIVEN** a user without `stock.partida.potencia.corregir`

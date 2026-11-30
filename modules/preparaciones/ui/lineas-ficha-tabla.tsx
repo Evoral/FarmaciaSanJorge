@@ -11,7 +11,7 @@
 import { Fragment } from "react";
 import { Decimal } from "@/shared/decimal";
 import { cantidadesFichaTecnica, formatNumero, formatStockEntero } from "@/shared/format/cantidad";
-import { relacionExtracto, valorPotencia } from "@/shared/format/potencia";
+import { relacionConcentracion, valorPotencia } from "@/shared/format/potencia";
 import { ToneBadge } from "@/shared/ui/status-badge";
 import type { LineaDeFichaToma, PartidaParaPesar } from "../application/get-toma-receta";
 
@@ -138,7 +138,7 @@ function FilasPartidas({ linea, columnas }: { linea: LineaDeFichaToma; columnas:
                 <span className="font-mono text-zinc-700">{formatNumero(p.actividadDeclarada)} U.I./g</span>
               ) : (
                 <>
-                  {relacionExtracto(p.potenciaDeclarada) === null ? "Pureza" : "Extracto"}{" "}
+                  {relacionConcentracion(p.potenciaDeclarada) === null ? "Pureza" : "Concentración"}{" "}
                   <span className={`font-mono ${p.potenciaDeclarada !== null ? "text-zinc-700" : "text-zinc-400"}`}>{valorPotencia(p.potenciaDeclarada)}</span>
                 </>
               )}
