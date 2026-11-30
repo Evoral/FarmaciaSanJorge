@@ -1,8 +1,3 @@
-/**
- * Prisma-backed access to `fsj.repartidor` (migration 0093). Every function runs inside an ALREADY OPEN tenant
- * transaction (`tx`, handed in by `shared/usecase.ts`), so RLS already restricts every statement to the session's
- * tenant; `tenantId` is still passed on writes (it is part of the row) and used as an extra filter on reads.
- */
 import type { Prisma } from "@/generated/prisma/client";
 import type { RepartidorOpcion } from "../domain/repartidor";
 
@@ -21,14 +16,9 @@ export interface RepartidorParaAccion extends RepartidorListItem {
 const SELECT_LISTA = { id: true, nombre: true, apellido: true, telefono: true, activo: true } as const;
 const SELECT_PARA_ACCION = { ...SELECT_LISTA, creadoEn: true } as const;
 
-// ============================================================================
-// Listing (admin screen): text search + activo filter + pagination
-// ============================================================================
-
 export interface ListRepartidoresFilter {
   tenantId: string;
   search?: string;
-  /** `true` = only active, `false` = only inactive, `undefined` = both. */
   activo?: boolean;
   page: number;
   pageSize: number;
@@ -41,7 +31,6 @@ export interface ListRepartidoresResult {
   pageSize: number;
 }
 
-/** One OR over nombre / apellido / telefono for a single search term. */
 function coincideConTermino(term: string): Prisma.RepartidorWhereInput {
   return {
     OR: [
@@ -52,7 +41,6 @@ function coincideConTermino(term: string): Prisma.RepartidorWhereInput {
   };
 }
 
-/** Every whitespace-separated word of `texto` must match some of nombre / apellido / telefono ("perez juan" finds "Pérez, Juan"-style rows regardless of word order). */
 function whereTexto(texto: string | undefined): Prisma.RepartidorWhereInput[] {
   const terminos = (texto ?? "").trim().split(/\s+/).filter((t) => t.length > 0);
   return terminos.map(coincideConTermino);
@@ -75,10 +63,6 @@ export async function listRepartidores(tx: Prisma.TransactionClient, filter: Lis
   return { items, total, page: filter.page, pageSize: filter.pageSize };
 }
 
-// ============================================================================
-// Autocomplete source (entregas modal, "Exportar envíos" dialog)
-// ============================================================================
-
 export interface BuscarRepartidoresFilter {
   tenantId: string;
   texto: string;
@@ -86,7 +70,6 @@ export interface BuscarRepartidoresFilter {
   limit: number;
 }
 
-/** Active ones first, then by apellido / nombre; at most `limit` rows. */
 export async function buscarRepartidores(tx: Prisma.TransactionClient, filter: BuscarRepartidoresFilter): Promise<RepartidorOpcion[]> {
   return tx.repartidor.findMany({
     where: { tenantId: filter.tenantId, AND: whereTexto(filter.texto), ...(filter.soloActivos ? { activo: true } : {}) },
@@ -96,25 +79,17 @@ export async function buscarRepartidores(tx: Prisma.TransactionClient, filter: B
   });
 }
 
-// ============================================================================
-// Reads / locks for the action handlers
-// ============================================================================
-
 export async function getRepartidor(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<RepartidorParaAccion | null> {
   return tx.repartidor.findFirst({ where: { id, tenantId }, select: SELECT_PARA_ACCION });
 }
 
-/** Locks the row (`SELECT ... FOR UPDATE`) BEFORE the caller reads its state, so a concurrent edit / estado change can not interleave (same discipline as modules/etiqueta-tamanos). */
+/** Locks row with `SELECT ... FOR UPDATE` before reading state so concurrent edits/estado changes serialize. */
 export async function lockRepartidor(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM fsj.repartidor WHERE tenant_id = ${tenantId}::uuid AND id = ${id}::uuid FOR UPDATE
   `;
   return rows.length === 1;
 }
-
-// ============================================================================
-// Writes
-// ============================================================================
 
 export interface RepartidorDatos {
   nombre: string;

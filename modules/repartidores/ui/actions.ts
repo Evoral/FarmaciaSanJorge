@@ -1,9 +1,5 @@
 "use server";
 
-/**
- * Server Actions for `/catalogos/repartidores`. The ABM is not a PIN action (`repartidores.gestionar` is in neither
- * PERMISOS_CON_PIN_* list), so these do not run inside `conOperador`.
- */
 import { revalidatePath } from "next/cache";
 import { crearRepartidor } from "@/modules/repartidores/application/crear-repartidor";
 import { editarRepartidor } from "@/modules/repartidores/application/editar-repartidor";
@@ -42,7 +38,6 @@ export async function editarRepartidorAction(_prevState: RepartidorActionState, 
   }
 }
 
-/** `activo` travels as the string "true" / "false" in a hidden input. */
 export async function cambiarEstadoRepartidorAction(_prevState: RepartidorActionState, formData: FormData): Promise<RepartidorActionState> {
   const activo = String(formData.get("activo") ?? "") === "true";
   try {

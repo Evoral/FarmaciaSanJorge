@@ -1,12 +1,10 @@
 "use client";
 
-/** Activar / desactivar a repartidor (`/catalogos/repartidores/[id]`): one button, no motivo needed (nothing is deleted). */
 import { SimpleForm } from "@/shared/ui/simple-form";
 import { cambiarEstadoRepartidorAction } from "./actions";
 
 export interface RepartidorEstadoAccionesProps {
   id: string;
-  /** The CURRENT estado: the button flips it. */
   activo: boolean;
 }
 

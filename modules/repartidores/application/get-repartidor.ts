@@ -1,4 +1,3 @@
-/** `getRepartidor`: single-row read for `/catalogos/repartidores/[id]` (`repartidores.gestionar`). */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";

@@ -1,6 +1,5 @@
 "use client";
 
-/** Crear / editar repartidor: ONE form for the alta and the edición (the page provides the surrounding panel). */
 import { useRouter } from "next/navigation";
 import { SimpleForm } from "@/shared/ui/simple-form";
 import { APELLIDO_MAX_LENGTH, NOMBRE_MAX_LENGTH, TELEFONO_MAX_LENGTH } from "../domain/repartidor";
@@ -10,7 +9,6 @@ export interface RepartidorFormProps {
   mode: "crear" | "editar";
   repartidor?: { id: string; nombre: string; apellido: string; telefono: string };
   disabled: boolean;
-  /** Where to go after a successful create (the list, which closes the "Nuevo repartidor" panel). */
   volverA?: string;
 }
 

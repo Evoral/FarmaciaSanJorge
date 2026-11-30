@@ -1,9 +1,6 @@
 /**
- * `editarRepartidor`: changes the nombre / apellido / telefono of a repartidor (`repartidores.gestionar`). The PDF
- * "Hoja de envíos" shows the current data (openspec/specs/envios-repartidores/spec.md, "Repartidor editado": no snapshot).
- *
- * Locks the row FIRST and reads its current state with a fresh statement afterwards, like
- * modules/etiqueta-tamanos/application/editar-etiqueta-tamano.ts.
+ * Hoja de envíos shows current repartidor data, not a snapshot (openspec/specs/envios-repartidores/spec.md).
+ * Locks row before reading so concurrent edits/estado changes serialize.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
@@ -12,10 +9,8 @@ import { uuid } from "@/shared/validation";
 import { repartidorDatosShape } from "../domain/repartidor";
 import { getRepartidor, lockRepartidor, updateRepartidorDatos } from "../infrastructure/repartidor-repository";
 
-/** Exported for tests/unit/repartidores-validacion.test.ts. */
 export const editarRepartidorInput = z.object({ id: uuid, ...repartidorDatosShape }).strict();
 
-/** PRE-parse shape (raw `FormData` strings): `execute()` still runs the real zod parse. */
 export interface EditarRepartidorInput {
   id: string;
   nombre: string;

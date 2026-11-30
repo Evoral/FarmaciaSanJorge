@@ -1,6 +1,5 @@
 "use server";
 
-/** Read-only suggestions for the `/catalogos/repartidores` search: a thin wrapper over `listRepartidores` (same `repartidores.gestionar` permiso, same nombre / apellido / teléfono search). */
 import { listRepartidores } from "@/modules/repartidores/application/list-repartidores";
 import type { SugerenciaNavegable } from "@/shared/ui/buscador-navegable";
 

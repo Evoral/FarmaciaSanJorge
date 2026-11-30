@@ -1,8 +1,4 @@
-/**
- * `cambiarEstadoRepartidor`: activates or deactivates a repartidor (`repartidores.gestionar`). Deactivating is not
- * deleting (fsj_app has no DELETE): the repartidor stops being offered for NEW envios but keeps the ones it already
- * has, and its "Hoja de envíos" can still be exported (openspec/specs/envios-repartidores/spec.md, E3 and "Casos borde").
- */
+/** Soft-delete via `activo` (openspec/specs/envios-repartidores/spec.md): inactive repartidores are excluded from new envíos but remain on past ones and their hoja de envíos. */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { DomainError, NotFoundError } from "@/shared/errors";
@@ -10,7 +6,6 @@ import { uuid } from "@/shared/validation";
 import { cambiarActivoRepartidor, getRepartidor, lockRepartidor } from "../infrastructure/repartidor-repository";
 import { REPARTIDOR_NO_ENCONTRADO_MESSAGE } from "./editar-repartidor";
 
-/** Exported for tests/unit/repartidores-validacion.test.ts. */
 export const cambiarEstadoRepartidorInput = z.object({ id: uuid, activo: z.boolean() }).strict();
 
 export type CambiarEstadoRepartidorInput = z.infer<typeof cambiarEstadoRepartidorInput>;

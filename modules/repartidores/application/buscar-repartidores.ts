@@ -1,11 +1,6 @@
 /**
- * `buscarRepartidores`: the source of every repartidor autocomplete (the envío in the entregas modal, the "Exportar
- * envíos" dialog, openspec/specs/envios-repartidores/spec.md "Permisos"). Allowed with `entregas.registrar` OR
- * `repartidores.gestionar`.
- *
- * `defineQuery` takes exactly ONE permiso, so the "either" is two registered queries over the same handler (each one
- * runs its own `authorize()` in the pipeline) and `buscarRepartidores` picks the one the session can run. A session
- * holding neither is rejected by the pipeline with the usual `AuthorizationError` (and its `ACCESO_DENEGADO` audit).
+ * `defineQuery` takes one permiso, so `entregas.registrar` OR `repartidores.gestionar` (openspec/specs/envios-repartidores/spec.md)
+ * is split into two queries over the same handler.
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
@@ -15,10 +10,9 @@ import { requireSession } from "@/shared/auth/session";
 import type { RepartidorOpcion } from "../domain/repartidor";
 import { buscarRepartidores as buscarRepartidoresRepo } from "../infrastructure/repartidor-repository";
 
-/** Most rows an autocomplete asks for. */
 export const BUSCAR_REPARTIDORES_LIMIT = 20;
 
-/** Exported for tests/unit/repartidores-validacion.test.ts. `soloActivos` defaults to `true`: only a caller that must see inactive ones (a hoja de envíos of a repartidor already deactivated) opts out. */
+/** `soloActivos` defaults to `true`; callers rendering historical hojas de envíos opt out to include inactive repartidores. */
 export const buscarRepartidoresInput = z
   .object({
     texto: z.string().trim().max(100).default(""),
@@ -34,7 +28,6 @@ async function handler({ tx, session, input }: QueryHandlerArgs<Parsed>): Promis
   return buscarRepartidoresRepo(tx, { tenantId: session.tenantId, texto: input.texto, soloActivos: input.soloActivos, limit: BUSCAR_REPARTIDORES_LIMIT });
 }
 
-/** Through `entregas.registrar`: whoever registers envíos or exports the hoja. */
 export const buscarRepartidoresQuery = defineQuery({
   name: "repartidores.buscar",
   permiso: "entregas.registrar",
@@ -42,7 +35,7 @@ export const buscarRepartidoresQuery = defineQuery({
   handler,
 });
 
-/** Through `repartidores.gestionar`: the catalog administrator (ADMINISTRADOR holds no operativo permiso such as `entregas.registrar`). */
+/** ADMINISTRADOR holds `repartidores.gestionar` without `entregas.registrar`. */
 export const buscarRepartidoresGestionQuery = defineQuery({
   name: "repartidores.buscarGestion",
   permiso: "repartidores.gestionar",
@@ -52,7 +45,7 @@ export const buscarRepartidoresGestionQuery = defineQuery({
 
 export async function buscarRepartidores(input: BuscarRepartidoresInput): Promise<RepartidorOpcion[]> {
   const session = await requireSession();
-  // Neither permiso: the first query runs and its pipeline rejects the session.
+  // Neither permiso: fall back so the query pipeline audits and rejects.
   const query = !can(session, "entregas.registrar") && can(session, "repartidores.gestionar") ? buscarRepartidoresGestionQuery : buscarRepartidoresQuery;
   return query.execute(input);
 }

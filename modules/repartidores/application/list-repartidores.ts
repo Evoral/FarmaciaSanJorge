@@ -1,17 +1,11 @@
-/**
- * `listRepartidores`: the catalog screen (`/catalogos/repartidores`), paginated. Text search over nombre / apellido /
- * telefono and an `activo` filter. `repartidores.gestionar`.
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { listRepartidores as listRepartidoresRepo } from "../infrastructure/repartidor-repository";
 import type { ListRepartidoresResult } from "../infrastructure/repartidor-repository";
 
-/** Exported for tests/unit/repartidores-validacion.test.ts. */
 export const listRepartidoresInput = z
   .object({
     search: z.string().trim().max(100).optional(),
-    /** `true` = only active, `false` = only inactive, omitted = both. */
     activo: z.boolean().optional(),
     page: z.number().int().min(1).default(1),
     pageSize: z.number().int().min(1).max(100).default(20),
