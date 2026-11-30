@@ -1,11 +1,13 @@
 /**
- * `/reportes/kardex`: an incomplete/hand-edited `drogaId` in the URL shows a prompt instead of querying
+ * `/partidas/kardex`: an incomplete/hand-edited `drogaId` in the URL shows a prompt instead of querying
  * (the use case only accepts a full UUID).
  */
 import Link from "next/link";
 import { ArrowLeftRight, CircleAlert, Download, SearchX, X } from "lucide-react";
 import { kardexMovimientos } from "@/modules/stock/application/kardex-movimientos";
 import { KardexDrogaFiltro } from "@/modules/stock/ui/kardex-droga-filtro";
+import { debeMostrarTabExistenciaInicial } from "@/modules/stock/application/cerrar-relevamiento-inicial";
+import { PartidasTabs } from "../partidas-tabs";
 import { MOTIVO_AJUSTE_LABELS } from "@/modules/stock/domain/partida";
 import { getCatalogoUnidades } from "@/modules/unidades/application/catalogo-unidades";
 import { formatCantidad } from "@/shared/format/cantidad";
@@ -51,11 +53,12 @@ export default async function ReporteKardexPage({ searchParams }: ReporteKardexP
   const desde = filtroFechaIso(params.desde);
   const hasta = filtroFechaIso(params.hasta);
 
-  const [result, { catalogo }] = await Promise.all([
+  const [result, { catalogo }, mostrarExistenciaInicial] = await Promise.all([
     drogaIdIncompleto
       ? Promise.resolve({ items: [], total: 0, page, pageSize: PAGE_SIZE, zonaHoraria: "UTC" })
       : kardexMovimientos({ drogaId: drogaIdTexto || undefined, tipo, desde, hasta, page, pageSize: PAGE_SIZE }),
     getCatalogoUnidades(),
+    debeMostrarTabExistenciaInicial(),
   ]);
 
   /** The kardex URL with some params replaced ("" removes one); `page` always resets. */
@@ -64,7 +67,7 @@ export default async function ReporteKardexPage({ searchParams }: ReporteKardexP
     const qs = new URLSearchParams();
     for (const [key, value] of Object.entries({ ...actuales, ...cambios })) if (value) qs.set(key, value);
     const query = qs.toString();
-    return query ? `/reportes/kardex?${query}` : "/reportes/kardex";
+    return query ? `/partidas/kardex?${query}` : "/partidas/kardex";
   }
 
   function pageHref(targetPage: number): string {
@@ -74,7 +77,7 @@ export default async function ReporteKardexPage({ searchParams }: ReporteKardexP
     if (desde) qs.set("desde", desde);
     if (hasta) qs.set("hasta", hasta);
     qs.set("page", String(targetPage));
-    return `/reportes/kardex?${qs.toString()}`;
+    return `/partidas/kardex?${qs.toString()}`;
   }
 
   function exportHref(): string {
@@ -98,7 +101,7 @@ export default async function ReporteKardexPage({ searchParams }: ReporteKardexP
   return (
     <div className="page list-view">
       <PageHeader
-        breadcrumbs={[{ label: "Inicio", href: "/" }, { label: "Reportes", href: "/reportes" }, { label: "Kardex de movimientos" }]}
+        breadcrumbs={[{ label: "Inicio", href: "/" }, { label: "Stock", href: "/stock" }, { label: "Kardex de movimientos" }]}
         title="Kardex de movimientos"
         description="Ingresos, consumos y ajustes de stock, partida por partida."
         actions={
@@ -108,6 +111,8 @@ export default async function ReporteKardexPage({ searchParams }: ReporteKardexP
           </a>
         }
       />
+
+      <PartidasTabs mostrarExistenciaInicial={mostrarExistenciaInicial} />
 
       <section aria-label="Filtros" className="mb-4">
         <div className="filter-bar">
@@ -157,7 +162,7 @@ export default async function ReporteKardexPage({ searchParams }: ReporteKardexP
               </span>
             ))}
             {chips.length + (drogaFiltrada ? 1 : 0) > 1 ? (
-              <Link href="/reportes/kardex" scroll={false} className="btn btn-ghost btn-sm">
+              <Link href="/partidas/kardex" scroll={false} className="btn btn-ghost btn-sm">
                 Limpiar filtros
               </Link>
             ) : null}
@@ -194,7 +199,7 @@ export default async function ReporteKardexPage({ searchParams }: ReporteKardexP
                 title="Sin resultados"
                 description="Ningún movimiento coincide con los filtros aplicados."
                 action={
-                  <Link href="/reportes/kardex" scroll={false} className="btn btn-secondary">
+                  <Link href="/partidas/kardex" scroll={false} className="btn btn-secondary">
                     Limpiar filtros
                   </Link>
                 }

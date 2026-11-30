@@ -181,7 +181,7 @@ export const GRUPO_PERMISO_LABELS: Readonly<Record<string, string>> = {
   repartidores: "Repartidores",
   pacientes: "Clientes",
   precios: "Precios",
-  costos: "Costos de proveedores",
+  costos: "Costos",
   stock: "Stock",
   recetas: "Recetas",
   fichas: "Fichas técnicas",

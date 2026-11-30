@@ -114,6 +114,21 @@ const nextConfig: NextConfig = {
         destination: "/costos-proveedor/stock-valorizado",
         permanent: false,
       },
+      {
+        source: "/reportes/kardex",
+        destination: "/partidas/kardex",
+        permanent: false,
+      },
+      {
+        source: "/reportes/recetas",
+        destination: "/recetas",
+        permanent: false,
+      },
+      {
+        source: "/reportes",
+        destination: "/",
+        permanent: false,
+      },
     ];
   },
   async headers() {

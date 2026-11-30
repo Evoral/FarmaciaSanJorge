@@ -45,8 +45,8 @@ export default async function CostosSinPrecioPage({ searchParams }: SinPrecioPag
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Inicio", href: "/" }, { label: "Costos de proveedores", href: "/costos-proveedor" }, { label: "Sin precio" }]}
-        title="Costos de proveedores"
+        breadcrumbs={[{ label: "Inicio", href: "/" }, { label: "Costos", href: "/costos-proveedor" }, { label: "Sin precio" }]}
+        title="Costos"
         description="Drogas, excipientes y materiales que no tienen ningún precio de referencia vigente cargado."
         actions={
           puedeGestionar ? (

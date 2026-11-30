@@ -157,10 +157,10 @@ export const GUIA_AYUDA: GuiaAyuda = [
   },
   {
     id: "costos.consultar",
-    titulo: "Costos de proveedores",
+    titulo: "Costos",
     permisos: ["stock.valorizado.ver"],
     ruta: "/costos-proveedor",
-    pasos: "Entrá a Costos de proveedores en el menú para consultar los precios de referencia vigentes por droga.",
+    pasos: "Entrá a Costos en el menú para consultar los precios de referencia vigentes por droga.",
     detalles: [
       {
         tema: "Precios de referencia",
@@ -174,7 +174,7 @@ export const GUIA_AYUDA: GuiaAyuda = [
     titulo: "Importar lista de precios",
     permisos: ["stock.valorizado.ver", "costos.proveedor.gestionar"],
     ruta: "/costos-proveedor/importar",
-    pasos: "Entrá a Costos de proveedores en el menú, abrí la pestaña Importar lista, cargá el archivo y confirmá.",
+    pasos: "Entrá a Costos en el menú, abrí la pestaña Importar lista, cargá el archivo y confirmá.",
     detalles: [
       {
         tema: "Formato de planilla",
@@ -431,24 +431,11 @@ export const GUIA_AYUDA: GuiaAyuda = [
     spec: "envios-repartidores",
   },
   {
-    id: "reportes.consultar",
-    titulo: "Reportes",
-    permisos: ["reportes.ver"],
-    ruta: "/reportes",
-    pasos: "Entrá a Reportes en el menú para acceder a las consultas de recetas por estado, movimientos y exportaciones.",
-    detalles: [
-      {
-        tema: "Reporte de recetas",
-        texto: "Podés consultar totales por estado y descargar el listado de recetas según su fecha de ingreso.",
-      },
-    ],
-  },
-  {
-    id: "reportes.kardex",
+    id: "stock.kardex",
     titulo: "Kardex de movimientos",
     permisos: ["stock.ver"],
-    ruta: "/reportes/kardex",
-    pasos: "Entrá a Reportes en el menú y elegí Kardex de movimientos para consultar ingresos, egresos y ajustes de drogas.",
+    ruta: "/partidas/kardex",
+    pasos: "Entrá a Partidas y abrí la pestaña Kardex para consultar ingresos, egresos y ajustes de drogas.",
     detalles: [
       {
         tema: "Filtros de movimientos",
@@ -457,11 +444,11 @@ export const GUIA_AYUDA: GuiaAyuda = [
     ],
   },
   {
-    id: "reportes.valorizado",
+    id: "costos.valorizado",
     titulo: "Stock valorizado",
     permisos: ["stock.valorizado.ver"],
     ruta: "/costos-proveedor/stock-valorizado",
-    pasos: "Entrá a Costos de proveedores en el menú y elegí la pestaña Stock valorizado para ver el valor monetario del inventario por partida.",
+    pasos: "Entrá a Costos en el menú y elegí la pestaña Stock valorizado para ver el valor monetario del inventario por partida.",
     detalles: [
       {
         tema: "Excluir vencidas",

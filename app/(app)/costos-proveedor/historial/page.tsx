@@ -42,7 +42,7 @@ export default async function HistorialCostoPage({ searchParams }: HistorialCost
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Inicio", href: "/" }, { label: "Costos de proveedores", href: "/costos-proveedor" }, { label: "Historial" }]}
+        breadcrumbs={[{ label: "Inicio", href: "/" }, { label: "Costos", href: "/costos-proveedor" }, { label: "Historial" }]}
         title={droga.nombre}
         description={
           <>

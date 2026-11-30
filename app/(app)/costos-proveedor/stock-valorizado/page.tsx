@@ -111,7 +111,7 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Inicio", href: "/" }, { label: "Costos de proveedores", href: "/costos-proveedor" }, { label: "Stock valorizado" }]}
+        breadcrumbs={[{ label: "Inicio", href: "/" }, { label: "Costos", href: "/costos-proveedor" }, { label: "Stock valorizado" }]}
         title="Stock valorizado"
         description="El valor del stock de cada partida, con subtotales por droga."
         actions={

@@ -114,13 +114,6 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
 
   const entregasHref = can(session, "entregas.registrar") ? "/entregas" : null;
 
-  // "Reportes" excludes dedicated nav entries and `reportes.usuarios` (which lives under "Usuarios y accesos").
-  const puedeReportes =
-    can(session, "reportes.ver") ||
-    can(session, "stock.ver") ||
-    can(session, "cierres.reporte") ||
-    can(session, "reportes.auditoria");
-
   const librosQuebrados = await cargarAvisoIntegridad(session);
 
   // Tenant brand for navbar (openspec/specs/logo-farmacia/spec.md); fail-soft fallback to generic logo.
@@ -252,7 +245,6 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
         logoutAction,
         cierresPendientes: resumenCierres?.cantidad ?? 0,
         puedeAuditoria: can(session, "auditoria.ver"),
-        puedeReportes,
         catalogosHref,
         puedePacientes: can(session, "pacientes.gestionar"),
         puedeProveedores: can(session, "proveedores.gestionar"),

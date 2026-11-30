@@ -6,7 +6,7 @@ export type TabCostos = "vigentes" | "sin-precio" | "importar" | "listas" | "sto
 export function CostosTabs({ activa, puedeGestionar }: { activa: TabCostos; puedeGestionar: boolean }) {
   return (
     <TabNav
-      label="Secciones de costos de proveedores"
+      label="Secciones de costos"
       items={[
         { key: "vigentes", label: "Vigentes", href: "/costos-proveedor", active: activa === "vigentes" },
         { key: "sin-precio", label: "Sin precio", href: "/costos-proveedor/sin-precio", active: activa === "sin-precio" },

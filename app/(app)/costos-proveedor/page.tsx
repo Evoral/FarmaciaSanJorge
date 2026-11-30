@@ -93,8 +93,8 @@ export default async function CostosProveedorPage({ searchParams }: CostosProvee
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Inicio", href: "/" }, { label: "Costos de proveedores" }]}
-        title="Costos de proveedores"
+        breadcrumbs={[{ label: "Inicio", href: "/" }, { label: "Costos" }]}
+        title="Costos"
         description="Los precios de referencia de las listas de cada proveedor, sin IVA. Se usan solo para cotizar: el costo real de cada partida no cambia."
         actions={
           puedeGestionar ? (

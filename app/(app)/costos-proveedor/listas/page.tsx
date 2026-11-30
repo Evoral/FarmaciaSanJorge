@@ -56,7 +56,7 @@ export default async function ListasImportadasPage({ searchParams }: ListasPageP
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Inicio", href: "/" }, { label: "Costos de proveedores", href: "/costos-proveedor" }, { label: "Listas importadas" }]}
+        breadcrumbs={[{ label: "Inicio", href: "/" }, { label: "Costos", href: "/costos-proveedor" }, { label: "Listas importadas" }]}
         title="Listas importadas"
         description="Las listas de precios que se cargaron desde un archivo. Cada lista queda registrada tal como se importó y no se puede modificar."
       />

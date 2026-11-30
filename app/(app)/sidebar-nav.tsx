@@ -25,7 +25,6 @@ import {
   Archive,
   BookOpen,
   CalendarCheck,
-  ChartColumn,
   FileText,
   FlaskConical,
   House,
@@ -56,7 +55,6 @@ export interface SidebarNavProps {
   logoutAction: () => Promise<void>;
   cierresPendientes: number;
   puedeAuditoria: boolean;
-  puedeReportes: boolean;
   catalogosHref: string | null;
   puedePacientes: boolean;
   puedeProveedores: boolean;
@@ -363,8 +361,7 @@ function buildGroups(p: SidebarNavProps, pathname: string): NavGroup[] {
   if (p.catalogosHref) gestion.push({ href: p.catalogosHref, label: "Catálogos", icon: LibraryBig, active: pathname.startsWith("/catalogos") });
   if (p.puedePacientes) gestion.push({ href: "/clientes", label: "Clientes", icon: Users, active: pathname.startsWith("/clientes") });
   if (p.puedeProveedores) gestion.push({ href: "/proveedores", label: "Proveedores", icon: Truck, active: pathname.startsWith("/proveedores") });
-  if (p.puedeCostosProveedor) gestion.push({ href: "/costos-proveedor", label: "Costos de proveedores", icon: Tags, active: pathname.startsWith("/costos-proveedor") });
-  if (p.puedeReportes) gestion.push({ href: "/reportes", label: "Reportes", icon: ChartColumn, active: pathname.startsWith("/reportes") });
+  if (p.puedeCostosProveedor) gestion.push({ href: "/costos-proveedor", label: "Costos", icon: Tags, active: pathname.startsWith("/costos-proveedor") });
   if (p.puedeAuditoria) gestion.push({ href: "/auditoria", label: "Auditoría", icon: ShieldCheck, active: pathname === "/auditoria" || pathname.startsWith("/auditoria/") });
 
   const administracion: NavItem[] = [];

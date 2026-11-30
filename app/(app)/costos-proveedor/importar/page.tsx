@@ -29,7 +29,7 @@ export default async function ImportarListaPage() {
   const session = await requireSession();
   if (!can(session, "costos.proveedor.gestionar")) redirect("/costos-proveedor");
 
-  const migas = [{ label: "Inicio", href: "/" }, { label: "Costos de proveedores", href: "/costos-proveedor" }, { label: "Importar lista" }];
+  const migas = [{ label: "Inicio", href: "/" }, { label: "Costos", href: "/costos-proveedor" }, { label: "Importar lista" }];
   const cabecera = (
     <PageHeader
       breadcrumbs={migas}

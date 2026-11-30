@@ -40,7 +40,7 @@ export default async function NuevoCostoPage({ searchParams }: NuevoCostoPagePro
   const query = await searchParams;
   const drogaId = idValido(query.droga);
   const proveedorId = idValido(query.proveedor);
-  const migas = [{ label: "Inicio", href: "/" }, { label: "Costos de proveedores", href: "/costos-proveedor" }];
+  const migas = [{ label: "Inicio", href: "/" }, { label: "Costos", href: "/costos-proveedor" }];
 
   const sinAcceso = CATALOGOS_DEL_FORMULARIO.filter((catalogo) => !can(session, catalogo.permiso));
   if (sinAcceso.length > 0) {
