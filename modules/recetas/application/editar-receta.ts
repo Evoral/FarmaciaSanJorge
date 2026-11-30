@@ -1,35 +1,7 @@
 /**
- * `editarReceta` (M09, FASE 6 point 6.3). Same permiso as alta,
- * `recetas.crear`... no -- migration 0002's seed grants `recetas.editar`
- * (ATP/FAR/DT, identical role set to `recetas.crear`) for this action.
- * Only while `esEstadoEditable(estado)` (PENDIENTE_PREPARACION) AND no
- * ficha_tecnica generated from any of the receta's items has a LIVE
- * (INICIADA/CONFIRMADA) preparación (domain/receta.ts + infrastructure's
- * `existeFichaConPreparacionParaReceta` -- mirrors INV-R11, migrations
- * 0030/0072). A DESCARTADA preparación (e.g. a released reserva de stock,
- * openspec/specs/reserva-stock-preparacion/spec.md) does not block it: the receta is
- * still PENDIENTE_PREPARACION (it only moves at the first confirmation) and
- * the discarded preparación keeps pointing at its old ficha version.
- *
- * Lock BEFORE any decision read (M3 discipline, same as every other
- * module): `lockRecetaParaAccion` first, then a FRESH read. Header fields
- * (paciente/médico/fecha/válida desde/origen/diagnóstico/domicilio del paciente) use optimistic concurrency (compare-and-swap,
- * same shape as modules/pacientes/application/editar-paciente.ts).
- * Items/componentes use a SEPARATE conflict check: the client submits the
- * ids of the items it started editing from (`itemsVersion`) -- if the
- * receta's CURRENT item set (post-lock) differs, someone else added/removed
- * an item concurrently -> ConflictError, instead of silently clobbering
- * their change.
- *
- * Removing an item that already has a ficha técnica (or a cotización) is
- * refused with a ValidationError (openspec/specs/presupuesto-receta/spec.md, "Edición"):
- * fichas/cotizaciones are insert-only and reference the item, and since
- * confirming a receta generates them automatically, almost every item has
- * one. Editing an existing item's content is unaffected (a new ficha
- * version is generated afterwards).
- *
- * As in the alta, `es_principio_activo` is not an input: every componente
- * written gets the droga's current clase = DROGA (migration 0063).
+ * Editable while PENDIENTE_PREPARACION and no ficha has an INICIADA/CONFIRMADA preparación
+ * (DESCARTADA ones, e.g. released stock reserves, do not block: openspec/specs/reserva-stock-preparacion/spec.md).
+ * Removing an item with a ficha/cotización is refused because they are insert-only (openspec/specs/presupuesto-receta/spec.md).
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -73,16 +45,11 @@ import { crearRecetaInput, itemInput as itemInputAlta } from "./crear-receta";
 import { aplicarCambioPago } from "./marcar-pago-receta";
 import { validarSinonimosDeComponentes } from "./sinonimos-componentes";
 
-/** The same ítem as the alta (crear-receta.ts), plus the id of an existing one: one schema, so both screens accept the same draft. */
 const itemInput = itemInputAlta.extend({ id: uuid.optional() });
 
 /**
- * The alta's input (header + ítems), so a field added there reaches the edit too (AGENTS.md: the edit offers what
- * the alta offers) -- an omitted field is a decision here, not a silent drift. `fechaValidaDesde` is editable: when
- * the validity changes the alta's checks run again (see the handler). `version` stays hand-written on purpose: it carries the RAW stored
- * values for the compare-and-swap, without the alta's transforms. `pagada` is optional here (a payment forgotten at
- * the alta can be marked while editing): omitted = the payment is left as it is (the toma workspace embeds the form
- * without the switch); sent = the same change as the detail's `marcarPagoReceta` (openspec/specs/pago-receta/spec.md P8).
+ * `version` carries raw stored values (no transforms) for compare-and-swap.
+ * `pagada` omitted leaves payment unchanged; sent applies `aplicarCambioPago` (openspec/specs/pago-receta/spec.md).
  */
 const editarRecetaInput = crearRecetaInput.omit({ pagada: true, envioId: true }).extend({
   id: uuid,
@@ -99,7 +66,7 @@ const editarRecetaInput = crearRecetaInput.omit({ pagada: true, envioId: true })
     domicilioPaciente: z.string().nullable().default(null),
     domicilioEntrega: z.string().nullable().default(null),
   }),
-  /** ids of the items the client started editing from (existing items only) -- see module doc comment. */
+  /** Item ids the client started editing from, for concurrent add/remove detection. */
   itemsVersion: z.array(uuid),
 });
 

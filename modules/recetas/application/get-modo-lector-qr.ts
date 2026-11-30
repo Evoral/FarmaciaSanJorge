@@ -1,7 +1,6 @@
 /**
- * `getModoLectorQr` (openspec/specs/importacion-receta-qr/spec.md «Modo de la farmacia»): the farmacia's modo del
- * lector for the "Importar con QR" panel of `/recetas/nuevo`. Gated on `recetas.crear`, like the page: whoever loads
- * recetas needs the mode, not `config.ver`. The per-equipo override lives in the browser and never reaches the server.
+ * Gated on `recetas.crear` (not `config.ver`) so anyone loading recetas can read the farmacia mode
+ * (openspec/specs/importacion-receta-qr/spec.md); per-equipo overrides stay in the browser.
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";

@@ -1,8 +1,3 @@
-/**
- * Which ítem a sub-screen is about (ficha técnica, cotización): position,
- * name, forma, cantidades. Same vocabulary as the ítem cards on the receta
- * detail, so the user recognizes it. Server-safe presentational component.
- */
 import { FORMA_FARMACEUTICA_LABELS, etiquetaDe } from "@/shared/labels/enum-labels";
 
 export interface ItemContextoProps {
@@ -13,7 +8,6 @@ export interface ItemContextoProps {
     cantidadTotal: string | null;
     unidadTotalSimbolo: string | null;
   };
-  /** 1-based position in the receta. */
   posicion: number;
 }
 

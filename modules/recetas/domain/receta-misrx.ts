@@ -1,9 +1,6 @@
 /**
- * MisRx ("MRx Digital", Ministerio de Salud de Mendoza) receta import -- the pure part
- * (openspec/specs/importacion-receta-qr/spec.md, "Emisor MisRx"). Its QR encodes
- * `https://misrx.com.ar/prestacion?token=<uuid>`; the receta is read from the emisor's public JSON API with that token
- * (infrastructure/receta-misrx-api.server.ts). Its PDFs are one image with no text layer, so the PDF import decodes
- * that same QR from the image. As with RCTA, the scanned text is never a fetch target: only the token is taken from it.
+ * Pure MisRx ("MRx Digital", Mendoza) import rules (openspec/specs/importacion-receta-qr/spec.md).
+ * Scanned text is never a fetch target: only the extracted UUID token is used (PDFs are image-only, decoded via QR).
  */
 import { z } from "zod";
 import {
@@ -22,7 +19,7 @@ import {
 import type { CodigoErrorQr, ResultadoLecturaQr } from "./receta-qr";
 import { esObjetoVacio, fechaNacimientoIso, normalizarCodigoDiagnostico, sexoDesdeCodigo, soloDigitos } from "./receta-rcta-json";
 
-/** The QR import's messages for a MisRx receta (the codes are shared with RCTA; "RCTA_NO_DISPONIBLE" means "the emisor did not answer"). */
+/** Shared error codes with RCTA; `RCTA_NO_DISPONIBLE` means MisRx did not answer. */
 export const MENSAJES_LECTURA_QR_MISRX: Readonly<Record<CodigoErrorQr, string>> = {
   QR_INVALIDO: "QR no válido o receta no encontrada",
   RCTA_NO_DISPONIBLE: "No se pudo consultar MisRx. Probá de nuevo en unos minutos o cargá la receta a mano.",
@@ -35,12 +32,8 @@ export const MENSAJES_LECTURA_PDF_MISRX: Readonly<Record<CodigoErrorQr, string>>
 };
 
 const RE_ESQUEMA_URL = /^[a-z][a-z0-9+.-]*:\/\//i;
-/**
- * A UUID. A USB scanner with the wrong keyboard layout garbles punctuation, so any single non-hex character separates
- * its groups; the token is rebuilt with dashes.
- */
+/** Accepts any non-hex separator so garbled USB scanner punctuation still parses and normalizes to dashes. */
 const RE_TOKEN = /(?<![0-9a-f])([0-9a-f]{8})[^0-9a-f]([0-9a-f]{4})[^0-9a-f]([0-9a-f]{4})[^0-9a-f]([0-9a-f]{4})[^0-9a-f]([0-9a-f]{12})(?![0-9a-f])/gi;
-/** Canonical form sent to the API. */
 export const RE_TOKEN_MISRX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function esHostMisrx(hostname: string): boolean {
@@ -48,10 +41,7 @@ function esHostMisrx(hostname: string): boolean {
   return host === MISRX_HOST || host.endsWith(`.${MISRX_HOST}`);
 }
 
-/**
- * The receta token in `texto` (lowercase, dashed), or `null` when the text does not name the emisor (a bare UUID could
- * be anything), is a well-formed URL on another host, or carries no token / two different ones.
- */
+/** Extracts a unique lowercase UUID token only when the text mentions MisRx and is not a URL on another host. */
 export function extraerTokenMisrx(texto: string): string | null {
   const limpio = texto.trim();
   if (!/misrx/i.test(limpio)) return null;
@@ -68,7 +58,6 @@ export function extraerTokenMisrx(texto: string): string | null {
   return tokens.size === 1 ? [...tokens][0]! : null;
 }
 
-/** The token of the first text (a PDF link, a QR decoded from a PDF image) that yields one. */
 export function tokenMisrxDe(textos: readonly string[]): string | null {
   for (const texto of textos) {
     const token = extraerTokenMisrx(texto);
@@ -77,14 +66,9 @@ export function tokenMisrxDe(textos: readonly string[]): string | null {
   return null;
 }
 
-// ============================================================================
-// JSON -> draft
-// ============================================================================
-
 const texto = z.string().nullish();
 const textoONumero = z.union([z.string(), z.number()]).nullish();
 
-/** Only the fields read; the rest of the answer is ignored. */
 export const recetaMisrxJsonSchema = z.looseObject({
   nrorecetario: z.union([z.string().min(1), z.number()]),
   dni: textoONumero,
@@ -119,7 +103,6 @@ function textoDe(valor: string | number | null | undefined): string | null {
   return valor === null || valor === undefined ? null : colapsar(String(valor)) || null;
 }
 
-/** The JSON gives nombres and apellido apart: no split to confirm. */
 function nombreDe(nombres: string | null | undefined, apellido: string | null | undefined): NombreSeparado | null {
   const nombre = textoDe(nombres);
   const ap = textoDe(apellido);
@@ -127,26 +110,23 @@ function nombreDe(nombres: string | null | undefined, apellido: string | null | 
   return { nombreCompleto: `${nombre} ${ap}`, nombre, apellido: ap, requiereConfirmacion: false };
 }
 
-/** "MPM" (matrícula provincial de Mendoza), "MP" -> PROVINCIAL; "MN" -> NACIONAL. */
+/** "MPM" (Mendoza) / "MP" -> PROVINCIAL; "MN" -> NACIONAL. */
 function jurisdiccionMisrx(tipo: string | null | undefined): JurisdiccionMatriculaPdf | null {
   const t = tipo?.trim().toUpperCase() ?? "";
   return t.startsWith("MP") ? "PROVINCIAL" : t.startsWith("MN") ? "NACIONAL" : null;
 }
 
 const RE_DOMICILIO_NOTA = /^domicilio\b\s*:?\s*(.+)$/i;
-/** "San Martín 3407 Lujan de Cuyo. RECETA PARA PREPARADO": the address ends where a sentence in capitals starts. */
+/** Address ends where a capitalized sentence starts (e.g. "RECETA PARA PREPARADO"). */
 const RE_FIN_DOMICILIO = /\.\s+(?=[A-ZÁÉÍÓÚÑ]{2,}(?:\s|$))/;
-/** "(1 caja)" after the presentación: how many boxes to dispense, meaningless for a preparado. */
+/** "(1 caja)" after presentación: box count is meaningless for a preparado. */
 const RE_SOLO_ENVASES = /^\d+\s+(?:cajas?|envases?|frascos?)$/i;
 
 function informativo(advertencias: AdvertenciaParser[], linea: string): void {
   advertencias.push({ codigo: "RENGLON_INFORMATIVO", mensaje: `Nota de la receta (informativa, no se guarda): «${linea}»`, texto: linea });
 }
 
-/**
- * The doctor's free-text notes ("observaciones"): a "Domicilio ..." line is the patient's domicilio; a dosing line
- * ("Clomipramina 2xdia.") joins the item when the receta has only one; anything else is shown, not stored.
- */
+/** "Domicilio ..." sets patient domicilio; dosing lines join single-item recetas; other notes are informational only. */
 function leerObservaciones(
   observaciones: string | null | undefined,
   cantidadItems: number,
@@ -187,7 +167,7 @@ function mapearItems(json: RecetaMisrxJson, lineasExtra: readonly string[], adve
   });
 }
 
-/** `json` is the API's parsed body; `token` is the validated token it was fetched with (the verification URL is rebuilt from it). */
+/** `urlVerificacion` is rebuilt from the validated `token`, never taken from `json`. */
 export function mapearRecetaMisrx(json: unknown, token: string): ResultadoLecturaQr {
   if (json === null || json === undefined || esObjetoVacio(json)) return fallo("QR_INVALIDO");
   const parseado = recetaMisrxJsonSchema.safeParse(json);
@@ -235,7 +215,7 @@ export function mapearRecetaMisrx(json: unknown, token: string): ResultadoLectur
         cuil: soloDigitos(textoDe(datos.cuil)),
         sexo: sexoDesdeCodigo(datos.sexo ?? null),
         fechaNacimiento: fechaNacimientoIso(datos.fecha_nacimiento ?? null),
-        // MisRx's "nroafiliado" is its own afiliado number (the same for OSDE and "Particular"), not the coverage's credencial.
+        // MisRx's "nroafiliado" is its own affiliate id, not the coverage credential.
         nroCredencial: null,
       },
       medico: {
@@ -245,7 +225,6 @@ export function mapearRecetaMisrx(json: unknown, token: string): ResultadoLectur
         matriculaJurisdiccion,
         direccionRegistrada: textoDe(datos.medico_direccion),
         telefono: textoDe(datos.telefono_receta),
-        // MisRx's JSON carries no médico email.
         email: null,
       },
       items,

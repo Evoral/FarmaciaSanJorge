@@ -1,24 +1,7 @@
 /**
- * `reporteRecetasPorEstado`/`listRecetasReporte` -- FASE 13 point 13.4
- * (M16). Gated on `reportes.ver` (DIRECTOR_TECNICO/FARMACEUTICO/SOLO_CONSULTA)
- * -- deliberately NOT `recetas.crear` (this is the reports surface, not
- * the operational recetas workflow; SOLO_CONSULTA has no `recetas.crear`
- * but does have `reportes.ver`, matching the task's decision 4).
- *
- * Data exposure: this report shows the SAME paciente/médico columns
- * `/recetas` already shows (`RecetaListItem`) -- no NEW patient field is
- * exposed. Filters are `estado` and a `fecha_ingreso` range only (never
- * free-text patient/médico search), so they are safe as GET query params
- * (never patient text in a URL, per the task's hard rule).
- *
- * Export (XLSX) follows the SAME "separate audited defineCommand" D6 shape
- * as `modules/libro/application/exportar-libro.ts` -- `TipoAccion.EXPORTAR`,
- * entidad "receta_reporte". The audit payload carries ONLY the filter
- * summary + row count + truncated flag -- never paciente/médico text.
- *
- * The XLSX export is shared by this report and the `/recetas` listado's
- * "Exportar Excel" button, so it also accepts the listado's filters
- * (Nº interno, fecha_prescripcion range) and reads through `listRecetas`.
+ * Gated on `reportes.ver` (not `recetas.crear`, so SOLO_CONSULTA can access).
+ * Report filters avoid free-text paciente/médico params so GET URLs never carry patient text;
+ * XLSX export audits only filter metadata and row counts, never paciente/médico text.
  */
 import { z } from "zod";
 import { defineQuery, defineCommand, TipoAccion } from "@/shared/usecase";
@@ -30,7 +13,6 @@ import type { RecetaListItem } from "../infrastructure/receta-repository";
 
 export type { RecetaListItem };
 
-/** Hard ceiling on exported rows -- same discipline/value as `modules/libro/application/exportar-libro.ts#MAX_EXPORT_ROWS`. */
 export const MAX_EXPORT_ROWS = 5000;
 
 export interface ConteoPorEstado {
@@ -92,13 +74,10 @@ export async function listRecetasReporte(input: ListRecetasReporteInput): Promis
 
 const exportarRecetasInput = listRecetasReporteInput.omit({ page: true, pageSize: true }).extend({
   numeroInterno: z.string().trim().optional(),
-  /** The `/recetas` listado's paciente and médico searches (free text). */
   paciente: z.string().trim().max(100).optional(),
   medico: z.string().trim().max(100).optional(),
-  /** fecha_prescripcion range (the `/recetas` listado's `desde`/`hasta`). */
   desde: fechaIso.optional(),
   hasta: fechaIso.optional(),
-  /** The `/recetas` listado's "Pago" filter (migration 0071). */
   pago: z.enum(FILTROS_PAGO_RECETA).optional(),
 });
 type ExportarRecetasFiltro = z.infer<typeof exportarRecetasInput>;
@@ -154,7 +133,6 @@ const registrarExportacionRecetasInput = z.object({
   truncated: z.boolean(),
 });
 
-/** Metadata-only audit write -- filter summary + row count + truncated flag, NEVER paciente/médico text (D6 discipline). */
 const registrarExportacionRecetasCommand = defineCommand({
   name: "reportes.recetas.exportar.auditar",
   permiso: "reportes.ver",

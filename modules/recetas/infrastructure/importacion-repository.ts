@@ -1,16 +1,9 @@
-/**
- * Prisma-backed lookups/writes for the receta PDF import
- * (openspec/specs/importacion-receta-pdf/spec.md, "Pieza 4" and "Confirmación").
- * Every function runs inside an ALREADY OPEN tenant transaction. Own
- * minimal copies of the paciente/médico/droga/unidad reads, same
- * convention as receta-repository.ts -- the pure decisions (what matches,
- * which fields to complete) live in ../domain/importacion-receta.ts.
- */
+/** Prisma-backed lookups/writes for receta import (openspec/specs/importacion-receta-pdf/spec.md). */
 import type { Prisma } from "@/generated/prisma/client";
 import type { JurisdiccionMatricula } from "@/modules/medicos/domain/medico";
 import type { AliasDroga, CampoMedicoImportable, CampoPacienteImportable, DrogaCandidata, UnidadCandidata } from "../domain/importacion-receta";
 
-/** Numero interno of a non-ANULADA receta already imported with this emisor number (mirrors migration 0049's uq_receta_emisor_nro_vigente), or `null`. */
+/** Mirrors `uq_receta_emisor_nro_vigente` (non-ANULADA receta already imported for this emisor/number). */
 export async function buscarRecetaImportada(tx: Prisma.TransactionClient, tenantId: string, emisor: string, nroRecetaEmisor: string): Promise<string | null> {
   const row = await tx.receta.findFirst({
     where: { tenantId, emisor, nroRecetaEmisor, estado: { not: "ANULADA" } },
@@ -19,16 +12,12 @@ export async function buscarRecetaImportada(tx: Prisma.TransactionClient, tenant
   return row ? row.numeroInterno.toString() : null;
 }
 
-// ============================================================================
-// Paciente
-// ============================================================================
-
 export interface PacienteParaImportacion extends Record<CampoPacienteImportable, string | null> {
   id: string;
   nombre: string;
   apellido: string;
   fechaBaja: Date | null;
-  /** Migration 0099 (openspec/specs/domicilios/spec.md): read to update the domicilio and to prefill the receta's domicilio de entrega. */
+  /** Used to update cliente domicilio and prefill receta `domicilioEntrega` (openspec/specs/domicilios/spec.md). */
   domicilio: string | null;
   domicilioEntrega: string | null;
 }
@@ -63,7 +52,7 @@ function toPaciente(row: {
   return { ...row, fechaNacimiento: row.fechaNacimiento ? row.fechaNacimiento.toISOString().slice(0, 10) : null };
 }
 
-/** Spec: by CUIL, else by DNI -- dados de baja INCLUDED (the caller warns; a baja is never reactivated here). With several DNI matches, a vigente one wins. */
+/** Spec: by CUIL, else by DNI (bajas included; vigente wins among DNI matches). */
 export async function buscarPacientePorIdentificacion(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -85,12 +74,7 @@ export async function buscarPacientePorIdentificacion(
   return null;
 }
 
-/**
- * Completes the given fields of an existing paciente, but ONLY those still
- * empty right now: the row is locked first and re-read, so a value written
- * concurrently is never overwritten. Returns what was actually written
- * (empty when nothing was).
- */
+/** Locks and re-reads paciente so only still-empty fields are filled (never overwrites concurrent writes). */
 export async function completarPaciente(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -119,11 +103,7 @@ export async function completarPaciente(
   return escritos;
 }
 
-/**
- * openspec/specs/domicilios/spec.md: an imported receta that brings a domicilio updates the cliente's own (unlike the fields
- * above, it is overwritten, not only completed). The row is locked and re-read first. Returns the previous value, or
- * `undefined` when nothing changed.
- */
+/** Locks and updates cliente `domicilio` (overwrites, unlike completion fields; openspec/specs/domicilios/spec.md). */
 export async function actualizarDomicilioPaciente(tx: Prisma.TransactionClient, tenantId: string, id: string, domicilio: string): Promise<{ anterior: string | null } | undefined> {
   await tx.$queryRaw`SELECT id FROM fsj.paciente WHERE id = ${id}::uuid AND tenant_id = ${tenantId}::uuid FOR UPDATE`;
   const actual = await tx.paciente.findUnique({ where: { id, tenantId }, select: { domicilio: true } });
@@ -131,10 +111,6 @@ export async function actualizarDomicilioPaciente(tx: Prisma.TransactionClient, 
   await tx.paciente.update({ where: { id, tenantId }, data: { domicilio } });
   return { anterior: actual.domicilio };
 }
-
-// ============================================================================
-// Médico
-// ============================================================================
 
 export interface MedicoParaImportacion extends Record<CampoMedicoImportable, string | null> {
   id: string;
@@ -145,7 +121,7 @@ export interface MedicoParaImportacion extends Record<CampoMedicoImportable, str
 
 const SELECT_MEDICO = { id: true, nombre: true, apellido: true, matricula: true, especialidad: true, telefono: true, direccionRegistrada: true, email: true } as const;
 
-/** Spec: (jurisdicción, matrícula) among vigentes -- `matricula` already normalized (modules/medicos/domain/medico.ts). */
+/** `matricula` must already be normalized (`modules/medicos/domain/medico.ts`). */
 export async function buscarMedicoVigentePorMatricula(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -155,7 +131,7 @@ export async function buscarMedicoVigentePorMatricula(
   return tx.medico.findFirst({ where: { tenantId, matriculaJurisdiccion, matricula, fechaBaja: null }, select: SELECT_MEDICO });
 }
 
-/** Same discipline as `completarPaciente`. */
+/** Locks and re-reads médico so only still-empty fields are filled. */
 export async function completarMedico(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -174,16 +150,11 @@ export async function completarMedico(
   return escritos;
 }
 
-// ============================================================================
-// Drogas / alias / unidades
-// ============================================================================
-
-/** Every vigente, prescribable droga of the tenant (id + nombre; MATERIAL rows are never prescribed) -- the catalog is small; normalized comparison happens in the domain. */
+/** Excludes MATERIAL (never prescribed); catalog is small so normalized comparison runs in domain. */
 export async function listDrogasVigentesParaMatch(tx: Prisma.TransactionClient, tenantId: string): Promise<DrogaCandidata[]> {
   return tx.droga.findMany({ where: { tenantId, fechaBaja: null, clase: { not: "MATERIAL" } }, select: { id: true, nombre: true, seDosificaEnUi: true } });
 }
 
-/** Vigente synonyms among `aliasesNormalizados` whose droga is still vigente and prescribable (not MATERIAL). */
 export async function listAliasesVigentes(tx: Prisma.TransactionClient, tenantId: string, aliasesNormalizados: string[]): Promise<AliasDroga[]> {
   if (aliasesNormalizados.length === 0) return [];
   return tx.drogaAlias.findMany({
@@ -193,12 +164,8 @@ export async function listAliasesVigentes(tx: Prisma.TransactionClient, tenantId
 }
 
 /**
- * What `aliasNormalizado` already resolves to, for "recordar esta
- * equivalencia" (openspec/specs/sinonimos-droga/spec.md): a VIGENTE synonym of a
- * VIGENTE droga (`id` = the synonym's), or else -- `esNombre: true`, `id` =
- * the droga's -- the normalized name of a vigente droga (a synonym can never
- * repeat a droga's name, INV-DRG-002). Removed synonyms and synonyms of
- * drogas dadas de baja never block a text. `null` = free.
+ * Checks vigente synonyms and vigente droga names (INV-DRG-002: synonyms cannot repeat a droga name;
+ * openspec/specs/sinonimos-droga/spec.md).
  */
 export async function getDrogaAlias(
   tx: Prisma.TransactionClient,
@@ -223,7 +190,6 @@ export async function getDrogaAlias(
   return row ? { id: row.id, drogaId: row.droga_id, esNombre: row.es_nombre } : null;
 }
 
-/** `texto` = the synonym as written on the document (display); `aliasNormalizado` = its normalized form (match key). */
 export async function insertDrogaAlias(
   tx: Prisma.TransactionClient,
   input: { tenantId: string; drogaId: string; aliasNormalizado: string; texto: string; creadoPorId: string },
@@ -231,7 +197,6 @@ export async function insertDrogaAlias(
   return tx.drogaAlias.create({ data: input, select: { id: true } });
 }
 
-/** The GLOBAL unidad_medida catalog, vigentes only. */
 export async function listUnidadesVigentesParaMatch(tx: Prisma.TransactionClient): Promise<UnidadCandidata[]> {
   return tx.unidadMedida.findMany({ where: { fechaBaja: null }, select: { id: true, codigo: true, simbolo: true } });
 }

@@ -1,8 +1,4 @@
-/**
- * `listUnidadesParaReceta` (M09, FASE 6 point 6.1): the unidad_medida picker
- * for the item/componente form. Gated on `recetas.crear` (same reasoning as
- * list-drogas-para-receta.ts).
- */
+/** Gated on `recetas.crear` so ATENCION_PUBLICO can load the unidad picker. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { listUnidadesParaReceta as listRepo } from "../infrastructure/receta-repository";

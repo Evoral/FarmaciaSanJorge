@@ -1,25 +1,6 @@
 /**
- * `presupuestarReceta` (openspec/specs/presupuesto-receta/spec.md): the price of a
- * receta WHILE it is being loaded -- same draft the form serializes as
- * `itemsJson`, no receta id, nothing saved. Permiso `cotizaciones.calcular`
- * (the same people who may cotizar a saved item).
- *
- * Per item, entirely in memory: the ficha's lines with the SAME code path
- * `fichas.generar` uses (`calcularLineasFicha`: base units, weighing
- * parameters, pure calculator). Then all items' costs CUMULATIVELY in
- * item order, each item priced on its own cost with the open regla's
- * precio mínimo + tramos (`cotizarItemsAcumulado`, same
- * reparto rules as `cotizaciones.calcular`): each item sees only the stock
- * the previous ones left, so two items needing the same droga cannot both
- * look covered, and a droga the whole receta needs more of than exists is
- * reported (`faltantesReceta`). An item that cannot be
- * priced (V1-V9, a droga dada de baja...) gets a message instead of a
- * price; the others are still priced. No regla configured -> one message
- * for the whole presupuesto.
- *
- * INV-R02: only plain reads -- no ficha, no cotización, no lock, no
- * reservation is written or taken. A query, so nothing is audited (fichas
- * and cotizaciones are excluded from the audit trail anyway, plan §14).
+ * In-memory price preview for a receta draft (openspec/specs/presupuesto-receta/spec.md).
+ * Items are costed cumulatively in order so shared stock is not double-counted; read-only (no ficha, lock, or reservation).
  */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -53,7 +34,7 @@ const presupuestarRecetaInput = z.object({
 export type PresupuestarRecetaWireInput = z.input<typeof presupuestarRecetaInput>;
 type ItemBorrador = z.infer<typeof itemInput>;
 
-/** The message shown instead of an item's price, or `null` for an unexpected error (rethrown, not hidden). Shared with `preparaciones.toma.previsualizarFichas`. */
+/** Returns a user-facing message for expected item errors, or `null` so unexpected errors are rethrown. */
 export function mensajeNoFatal(error: unknown): string | null {
   if (error instanceof DomainError || error instanceof ValidationError) return error.message;
   // decimal.js rejects a malformed quantity with a plain Error.
@@ -61,7 +42,6 @@ export function mensajeNoFatal(error: unknown): string | null {
   return null;
 }
 
-/** The item's ficha lines, in memory, ready to be costed. */
 async function lineasDelItem(tx: Prisma.TransactionClient, tenantId: string, item: ItemBorrador): Promise<LineaACostear[]> {
   const formula = await resolverFormulaBorrador(tx, tenantId, {
     formaFarmaceutica: item.formaFarmaceutica,
@@ -92,7 +72,6 @@ export async function presupuestar(
   const regla = await cargarReglaPrecioVigente(tx, tenantId);
   if (!regla && !opciones.incluirCosto) return { ok: false, mensaje: MENSAJE_SIN_REGLA_PRECIO };
 
-  // 1. Each item's ficha lines; an item that cannot be computed gets its message.
   const porItem: ({ ok: true; lineas: LineaACostear[] } | { ok: false; mensaje: string })[] = [];
   for (const item of items) {
     try {
@@ -104,7 +83,6 @@ export async function presupuestar(
     }
   }
 
-  // 2. The computable items costed together, in order, against the same stock.
   const lineasPorItem = porItem.flatMap((p) => (p.ok ? [p.lineas] : []));
   const sinReglaPrecio = regla === null;
   const cotizaciones = regla ? await cotizarItemsAcumulado(tx, tenantId, lineasPorItem, regla) : await costearItemsAcumulado(tx, tenantId, lineasPorItem);

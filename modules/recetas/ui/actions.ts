@@ -1,18 +1,6 @@
 "use server";
 
-/**
- * Server Actions for `/recetas` (FASE 6, points 6.1/6.3/6.5). Paciente
- * and médico search/quick-create REUSE modules/pacientes' and
- * modules/medicos' own application-layer use cases directly (`listPacientes`/
- * `crearPacienteDesdeReceta`, `listMedicos`/`crearMedicoDesdeReceta` -- the
- * quick-creates are gated on `recetas.crear`, openspec/specs/importacion-receta-pdf/spec.md
- * "Permisos") -- not their `ui/actions.ts`
- * (which don't return the created id, needed here to auto-select the new
- * paciente/médico in the receta form) and not their `infrastructure/`
- * (forbidden by eslint's appBoundaryPatterns even for modules/**\/*.ts, and
- * architecturally wrong -- every module's application layer is the only
- * legitimate cross-module entry point).
- */
+/** Server Actions for `/recetas`; paciente/médico quick-creates are gated on `recetas.crear` (openspec/specs/importacion-receta-pdf/spec.md). */
 import { revalidatePath } from "next/cache";
 import { crearReceta, RecetaYaRegistradaError } from "@/modules/recetas/application/crear-receta";
 import { leerRecetaPdf } from "@/modules/recetas/application/leer-receta-pdf";
@@ -40,13 +28,7 @@ function fromError(error: unknown, fallback: string): RecetaActionState {
   return actionError(error, fallback);
 }
 
-// ============================================================================
-// 6.1 / 6.3: alta y edición. Once the receta COMMITTED, its fichas técnicas
-// and cotizaciones are generated as separate use cases
-// (application/generar-fichas-y-cotizaciones.ts, never throws): a failure
-// there leaves the receta saved and becomes a notice on its detail page.
-// ============================================================================
-
+// Post-commit ficha/cotización generation runs outside the receta tx so failures become notices without rolling back.
 export async function crearRecetaAction(_prevState: RecetaActionState, formData: FormData): Promise<RecetaActionState> {
   return conOperador(formData, async (): Promise<RecetaActionState> => {
     let nueva: { id: string; numeroInterno: string };
@@ -68,7 +50,7 @@ export async function crearRecetaAction(_prevState: RecetaActionState, formData:
       });
       revalidatePath("/recetas");
     } catch (error) {
-      // A resubmit after a lost response: show the receta the first submit created (its fichas are completed if missing).
+      // Idempotent resubmit after a lost response: surface the existing receta.
       if (error instanceof RecetaYaRegistradaError) {
         nueva = error.receta;
         const avisos = await generarFichasYCotizaciones(nueva.id, { soloSiDesactualizadas: true });
@@ -84,7 +66,7 @@ export async function crearRecetaAction(_prevState: RecetaActionState, formData:
 export async function editarRecetaAction(_prevState: RecetaActionState, formData: FormData): Promise<RecetaActionState> {
   return conOperador(formData, async (): Promise<RecetaActionState> => {
     const id = String(formData.get("id") ?? "");
-    // Set when the form is embedded in another screen (the /preparaciones toma workspace); anything else is ignored.
+    // Validated internal return path when embedded (e.g. toma workspace); invalid values are ignored.
     const volverA = retornoDeEdicion(formData.get("volverA"));
     try {
       const items = JSON.parse(String(formData.get("itemsJson") ?? "[]"));
@@ -100,7 +82,7 @@ export async function editarRecetaAction(_prevState: RecetaActionState, formData
         diagnosticoDescripcion: String(formData.get("diagnosticoDescripcion") ?? ""),
         domicilioPaciente: String(formData.get("domicilioPaciente") ?? ""),
         domicilioEntrega: String(formData.get("domicilioEntrega") ?? ""),
-        // Absent when the form has no payment switch (the toma workspace): the payment is left untouched.
+        // Omitted when embedded without the payment switch (toma workspace): leaves payment unchanged.
         pagada: formData.has("pagada") ? formData.get("pagada") === "true" : undefined,
         items,
         itemsVersion,
@@ -121,17 +103,13 @@ export async function editarRecetaAction(_prevState: RecetaActionState, formData
     } catch (error) {
       return fromError(error, "No se pudieron guardar los cambios.");
     }
-    // Only items whose formula changed get a new ficha version (and cotización).
     const avisos = await generarFichasYCotizaciones(id, { soloSiDesactualizadas: true });
     if (volverA) revalidatePath(volverA);
     return { status: "success", message: "Receta actualizada.", id, redirigirA: urlTrasEditar(id, avisos, volverA) };
   });
 }
 
-/**
- * Live presupuesto of the receta being loaded (openspec/specs/presupuesto-receta/spec.md):
- * called from the form (debounced), not a `<form action>`. Writes nothing.
- */
+/** Debounced live presupuesto (openspec/specs/presupuesto-receta/spec.md); read-only. */
 export async function presupuestarRecetaAction(itemsJson: string): Promise<PresupuestoState> {
   try {
     const presupuesto = await presupuestarReceta({ items: JSON.parse(itemsJson) });
@@ -140,12 +118,6 @@ export async function presupuestarRecetaAction(itemsJson: string): Promise<Presu
     return { status: "error", message: actionErrorMessage(error, "No se pudo calcular el precio.") };
   }
 }
-
-// ============================================================================
-// Importación desde PDF (openspec/specs/importacion-receta-pdf/spec.md): read (a
-// query -- nothing is saved) and confirm (`recetas.importar`). The file
-// travels only in this POST's multipart body and lives in memory.
-// ============================================================================
 
 export async function leerRecetaPdfAction(_prevState: LeerRecetaState, formData: FormData): Promise<LeerRecetaState> {
   try {
@@ -156,11 +128,7 @@ export async function leerRecetaPdfAction(_prevState: LeerRecetaState, formData:
   }
 }
 
-/**
- * Same read for a QR or link typed or scanned (a USB scanner types the text
- * and presses Enter). The text lives only in this POST's body -- never in a
- * URL of this app -- and the use case validates it before any network call.
- */
+/** Search/QR text stays in POST body (never in a URL); validated before any network call. */
 export async function leerRecetaQrAction(_prevState: LeerRecetaState, formData: FormData): Promise<LeerRecetaState> {
   try {
     const vistaPrevia = await leerRecetaQr(formData.get("codigo"));
@@ -185,10 +153,6 @@ export async function importarRecetaAction(_prevState: RecetaActionState, formDa
   });
 }
 
-// ============================================================================
-// 6.5: anulación
-// ============================================================================
-
 export async function anularRecetaAction(_prevState: RecetaActionState, formData: FormData): Promise<RecetaActionState> {
   return conOperador(formData, async (): Promise<RecetaActionState> => {
     try {
@@ -202,10 +166,6 @@ export async function anularRecetaAction(_prevState: RecetaActionState, formData
     }
   });
 }
-
-// ============================================================================
-// Pago (migration 0071): mark / unmark a receta as paid from its detail
-// ============================================================================
 
 export async function marcarPagoRecetaAction(_prevState: RecetaActionState, formData: FormData): Promise<RecetaActionState> {
   return conOperador(formData, async (): Promise<RecetaActionState> => {
@@ -222,12 +182,7 @@ export async function marcarPagoRecetaAction(_prevState: RecetaActionState, form
   });
 }
 
-// ============================================================================
-// Paciente picker (search reuses modules/pacientes/application/list-pacientes,
-// same DP-24 discipline: the search term travels only as POST'd FormData,
-// never a URL/query string -- see modules/pacientes/ui/buscar-pacientes-action.ts).
-// ============================================================================
-
+// Search term travels only as POST FormData, never in a URL.
 export async function buscarPacientesParaRecetaAction(prevState: BuscarPersonaState, formData: FormData): Promise<BuscarPersonaState> {
   const q = String(formData.get("q") ?? "").trim();
   try {
@@ -239,11 +194,7 @@ export async function buscarPacientesParaRecetaAction(prevState: BuscarPersonaSt
   }
 }
 
-/**
- * The picked cliente's domicilios, to prefill the receta (openspec/specs/domicilios/spec.md). Same use case and permiso as the
- * cliente's ficha (`getPaciente`, `pacientes.gestionar`, like the search above); POST only, never a URL (DP-24).
- * `null` when it cannot be read: the receta form then just keeps what was typed.
- */
+/** Returns `null` on read failure so the form keeps what was typed (openspec/specs/domicilios/spec.md). */
 export async function domiciliosPacienteParaRecetaAction(id: string): Promise<{ domicilio: string | null; domicilioEntrega: string | null } | null> {
   try {
     const paciente = await getPaciente(id);
@@ -266,10 +217,6 @@ export async function crearPacienteRapidoAction(_prevState: CrearPersonaRapidaSt
     return actionError(error, "No se pudo crear el paciente.");
   }
 }
-
-// ============================================================================
-// Médico picker
-// ============================================================================
 
 export async function buscarMedicosParaRecetaAction(prevState: BuscarPersonaState, formData: FormData): Promise<BuscarPersonaState> {
   const q = String(formData.get("q") ?? "").trim();
@@ -294,10 +241,6 @@ export async function crearMedicoRapidoAction(_prevState: CrearPersonaRapidaStat
     return actionError(error, "No se pudo crear el médico.");
   }
 }
-
-// ============================================================================
-// Droga picker (item/componente rows)
-// ============================================================================
 
 export interface BuscarDrogasState {
   status: "idle" | "success" | "error";

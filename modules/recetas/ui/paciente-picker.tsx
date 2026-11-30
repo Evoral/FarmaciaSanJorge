@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * Paciente search-or-quick-create for the receta form (6.1: "paciente
- * (search or quick-create reusing modules/pacientes)"). The search is an
- * autocomplete over `buscarPacientesParaRecetaAction` (POST: the term never
- * reaches a URL, DP-24). Quick create is a minimal inline form
- * (nombre/apellido/DNI/teléfono) that calls modules/pacientes' own `crearPaciente`
- * use case (via `crearPacienteRapidoAction`) and auto-selects the result.
- */
 import { useActionState, useCallback, useEffect, useId, useRef } from "react";
 import { errorFieldsOf } from "@/shared/ui/form-parts";
 import { useFieldErrors } from "@/shared/ui/field-errors";
@@ -60,11 +52,10 @@ export function PacientePicker({ selectedId, selectedLabel, onSelect, disabled }
 
 function CrearPaciente({ prefill, onCreado, onCancel }: { prefill: string; onCreado: (id: string, label: string) => void; onCancel: () => void }) {
   const [crearState, crearAction, crearPending] = useActionState(crearPacienteRapidoAction, IDLE_CREAR_PERSONA_STATE);
-  // Not reset on success: a successful quick create selects the new paciente and this form closes.
   const { onSubmit } = useFormSubmit(crearAction);
   const crearFormRef = useRef<HTMLFormElement>(null);
   useFieldErrors(crearFormRef, errorFieldsOf(crearState));
-  // The receta form wraps this picker: the sub-form is a DetachedForm (a <form> cannot contain another <form>).
+  // Uses DetachedForm because a <form> cannot be nested inside the parent receta <form>.
   const formId = useId();
   const { apellido, numero } = separarPrefill(prefill);
 
@@ -77,7 +68,6 @@ function CrearPaciente({ prefill, onCreado, onCancel }: { prefill: string; onCre
     <>
       <DetachedForm id={formId} ref={crearFormRef} action={crearAction} onSubmit={onSubmit} aria-label="Crear paciente" />
       <p className="mb-3 text-sm font-medium text-zinc-900">Nuevo paciente</p>
-      {/* Container query: the picker lives in narrow columns, so viewport breakpoints over-split it. */}
       <div className="@container">
         <div className="grid gap-3 @sm:grid-cols-2">
           <div className="field">

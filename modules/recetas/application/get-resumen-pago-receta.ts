@@ -1,12 +1,5 @@
 /**
- * `getResumenPagoReceta`: economic summary for the "Pago" card in `/recetas/[id]`.
- *
- * - With `cotizaciones.costo.ver`: total cost WITH IVA (what the regla de precio prices on) across the receta's items; any item without a saved
- *   cotización is costed on the fly with `costearItemsAcumulado`. If a droga lacks a cost, returns a notice with no figure.
- * - With `cotizaciones.calcular` or `cotizaciones.ver`: total precioFinal across each item's latest saved cotización
- *   (`max(calculadaEn)`), listing unquoted items as "sin cotizar".
- * - Security: omits `costo` when the session lacks `cotizaciones.costo.ver`, and omits `precio` when it lacks
- *   both `cotizaciones.calcular` and `cotizaciones.ver`.
+ * Security: omits `costo` without `cotizaciones.costo.ver` and `precio` without `cotizaciones.calcular`/`cotizaciones.ver`.
  */
 import { z } from "zod";
 import { Decimal, dec } from "@/shared/decimal";
@@ -21,15 +14,12 @@ import { getItemsParaResumenPago, type ItemParaResumenPago } from "../infrastruc
 import { mensajeNoFatal } from "./presupuestar-receta";
 
 export interface ResumenPagoReceta {
-  /** Omitted when the session lacks `cotizaciones.costo.ver`. */
   costo?: {
     /** `null` when some item could not be costed (e.g. missing droga cost): show `avisos` without a figure. */
     total: string | null;
     avisos: string[];
   };
-  /** Omitted when the session lacks both `cotizaciones.calcular` and `cotizaciones.ver`. */
   precio?: {
-    /** `null` when no item has a saved cotización yet. */
     total: string | null;
     itemsSinCotizar: number[];
   };

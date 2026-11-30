@@ -1,19 +1,11 @@
-/**
- * Banner for a receta just saved: an optional success line plus the
- * notices of the automatic ficha/cotización generation
- * (domain/avisos-generacion.ts -- rebuilt from codes, never free text).
- * Used by /recetas after creating a receta and by /recetas/[id] after
- * editing one. Server Component (no interactivity).
- */
+/** Post-save banner rebuilding notices from closed codes (`domain/avisos-generacion.ts`). */
 import type { ReactNode } from "react";
 import { mensajeAviso } from "../domain/avisos-generacion";
 import type { AvisoGeneracion } from "../domain/avisos-generacion";
 
 export interface AvisosGeneracionProps {
-  /** "Receta Nº X registrada." -- omitted when only the notices matter. */
   exito?: ReactNode;
   avisos: readonly AvisoGeneracion[];
-  /** Shown after the notices, e.g. a link to the receta to generate the ficha by hand. */
   accion?: ReactNode;
 }
 

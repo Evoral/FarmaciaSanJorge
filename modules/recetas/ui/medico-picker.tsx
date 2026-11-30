@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Médico search-or-quick-create for the receta form -- same shape as
- * paciente-picker.tsx (matrícula instead of DNI, no DP-24 restriction for
- * médicos). Autocomplete over `buscarMedicosParaRecetaAction`; quick create
- * through `crearMedicoRapidoAction`, which auto-selects the result.
- */
 import { useActionState, useCallback, useEffect, useId, useRef } from "react";
 import { errorFieldsOf } from "@/shared/ui/form-parts";
 import { useFieldErrors } from "@/shared/ui/field-errors";
@@ -59,11 +53,10 @@ export function MedicoPicker({ selectedId, selectedLabel, onSelect, disabled }: 
 
 function CrearMedico({ prefill, onCreado, onCancel }: { prefill: string; onCreado: (id: string, label: string) => void; onCancel: () => void }) {
   const [crearState, crearAction, crearPending] = useActionState(crearMedicoRapidoAction, IDLE_CREAR_PERSONA_STATE);
-  // Not reset on success: a successful quick create selects the new médico and this form closes.
   const { onSubmit } = useFormSubmit(crearAction);
   const crearFormRef = useRef<HTMLFormElement>(null);
   useFieldErrors(crearFormRef, errorFieldsOf(crearState));
-  // The receta form wraps this picker: the sub-form is a DetachedForm (a <form> cannot contain another <form>).
+  // Uses DetachedForm because a <form> cannot be nested inside the parent receta <form>.
   const formId = useId();
   const { apellido, numero } = separarPrefill(prefill);
 
@@ -76,7 +69,6 @@ function CrearMedico({ prefill, onCreado, onCancel }: { prefill: string; onCread
     <>
       <DetachedForm id={formId} ref={crearFormRef} action={crearAction} onSubmit={onSubmit} aria-label="Crear médico" />
       <p className="mb-3 text-sm font-medium text-zinc-900">Nuevo médico</p>
-      {/* Container query: the picker lives in narrow columns, so viewport breakpoints over-split it. */}
       <div className="@container">
         <div className="grid gap-3 @sm:grid-cols-2">
           <div className="field">

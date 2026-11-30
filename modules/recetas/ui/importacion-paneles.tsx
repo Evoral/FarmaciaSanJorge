@@ -1,14 +1,6 @@
 "use client";
 
-/**
- * Presentational pieces of the receta form's `importar` mode
- * (openspec/specs/importacion-receta-pdf/spec.md): the receta's digital provenance,
- * the warnings list, and one panel per person (paciente/médico) showing
- * whether it will be created ("Nuevo") or already exists ("Existente",
- * with the empty fields the PDF will complete). The editable inputs a panel
- * needs (nombre/apellido to confirm, a missing matrícula) are passed in as
- * `children` by the form, which owns their state.
- */
+/** Presentational panels for import preview (openspec/specs/importacion-receta-pdf/spec.md); form owns editable child state. */
 import type { ReactNode } from "react";
 import { ETIQUETAS_CAMPOS_IMPORTABLES, separarPorSeveridad } from "../domain/importacion-receta";
 import type { AdvertenciaImportacion, CampoMedicoImportable, CampoPacienteImportable, VistaPreviaImportacion } from "../domain/importacion-receta";
@@ -33,7 +25,6 @@ export function ResumenImportacion({ vistaPrevia }: { vistaPrevia: VistaPreviaIm
   );
 }
 
-/** Warnings to review (amber box) and, apart, plain information about the receta (neutral box: nothing to fix, nothing is stored). */
 export function AdvertenciasImportacion({ advertencias }: { advertencias: readonly AdvertenciaImportacion[] }) {
   const { advertencias: avisos, informativas } = separarPorSeveridad(advertencias);
   if (avisos.length === 0 && informativas.length === 0) return null;
@@ -79,11 +70,9 @@ function Badge({ children, tono }: { children: ReactNode; tono: "nuevo" | "exist
 
 export interface PanelPersonaProps {
   titulo: "Paciente" | "Médico";
-  /** Existing row's display name, or `null` when it will be created. */
   existente: string | null;
   dadoDeBaja?: boolean;
   completar: readonly (CampoPacienteImportable | CampoMedicoImportable)[];
-  /** Read-only data from the PDF, shown for a new person. */
   datos: ReadonlyArray<{ etiqueta: string; valor: string | null }>;
   children?: ReactNode;
 }
@@ -114,7 +103,6 @@ export function PanelPersona({ titulo, existente, dadoDeBaja, completar, datos, 
             .join(" · ")}
         </p>
       )}
-      {/* Container for the children's @sm: grids: this panel sits in the split-layout main column (~290px wide at 1024px). */}
       <div className="@container">{children}</div>
     </fieldset>
   );

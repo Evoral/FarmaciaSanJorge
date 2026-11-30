@@ -1,8 +1,4 @@
-/**
- * PDF of the cotización ticket (domain/ticket-cotizacion.ts) for the 80 mm thermal printer, laid out like the ficha
- * técnica (same geometry, `shared/pdf/ticket.ts`): the farmacia's name on top, the fecha, the paciente and the médico
- * when loaded, then each ítem with its price or, with several ítems, the total.
- */
+/** 80 mm thermal PDF for cotización tickets (layout matches ficha técnica in `shared/pdf/ticket.ts`). */
 import { formatNumero } from "@/shared/format/cantidad";
 import { ANCHO_CONTENIDO, MARGEN, MARGEN_IZQUIERDO, mm, renderTicketPdf, separador } from "@/shared/pdf/ticket";
 import type { TicketCotizacion } from "../domain/ticket-cotizacion";
@@ -15,7 +11,6 @@ function precio(valor: string): string {
   return `$ ${formatNumero(valor, 2)}`;
 }
 
-/** A text on the left and, when given, a bold amount on the right; returns the y under the taller of both. */
 function renglon(doc: PDFKit.PDFDocument, y: number, texto: string, importe: string | null, tamano: number): number {
   doc.font("Helvetica").fontSize(tamano);
   const altoTexto = doc.heightOfString(texto, { width: ANCHO_TEXTO });

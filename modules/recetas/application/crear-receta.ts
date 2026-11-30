@@ -1,20 +1,3 @@
-/**
- * `crearReceta` (M09, FASE 6 point 6.1). ATP/FAR/DT share ONE permiso,
- * `recetas.crear` (migration 0002's seed, plan §7 "recetas.*"). Alta:
- * paciente + médico (already existing rows -- quick-create is a SEPARATE
- * use case, modules/pacientes'/modules/medicos' own `crearPaciente`/
- * `crearMedico`, reused directly by modules/recetas/ui/actions.ts) +
- * fecha de prescripción (not future) + origen (PRESENCIAL: a digital
- * receta only enters through the PDF import, see domain/receta.ts's
- * `validarOrigenCargaManual`) + optional diagnóstico (CIE-10) + optional domicilio del paciente (migration 0070) + optional "pagada" (migration 0071) + one or more
- * ítems, each with >= 1 componente (optional posología/duración). Everything in ONE transaction (insertRecetaConItems).
- *
- * V1-V9 (minus V5, see domain/receta.ts's doc comment) are enforced here
- * BEFORE the DB, with clear Spanish messages; the DB's CHECKs/deferred
- * constraint triggers (migration 0011) remain the real backstop. Whether a
- * componente is a principio activo is not an input: it is the droga's
- * clase = DROGA (migration 0063), read with the drogas' validity check.
- */
 import { z } from "zod";
 import { interpretarNumero } from "@/shared/decimal/numero-ingresado";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -54,7 +37,6 @@ import {
 } from "../infrastructure/receta-repository";
 import { validarSinonimosDeComponentes } from "./sinonimos-componentes";
 
-/** Shared with importar-receta.ts. */
 export const textoOpcional = z
   .string()
   .trim()
@@ -62,7 +44,6 @@ export const textoOpcional = z
   .nullable()
   .transform((v) => (v && v.length > 0 ? v : null));
 
-/** An optional quantity as typed (`interpretarNumero`: comma decimals, an ambiguous "1.500" refused), canonical for the rest of the flow. */
 const decimalOpcional = z
   .string()
   .trim()
@@ -84,9 +65,8 @@ const componenteInput = z
     cantidad: decimalOpcional,
     unidadMedidaId: uuid,
     modoExpresion: z.enum(MODOS_EXPRESION),
-    /** CONCENTRACION only (migration 0112): the denominator unit of "5 mg/mL"; null = %. */
+    /** CONCENTRACION only: denominator unit (e.g. mL in "5 mg/mL"); null means %. */
     unidadReferenciaId: uuid.nullable().optional(),
-    /** The synonym of the droga it was picked by (migration 0069), validated by `validarSinonimosDeComponentes`. */
     drogaAliasId: uuid.nullable().optional(),
   })
   .superRefine((c, ctx) => {
@@ -98,7 +78,6 @@ const componenteInput = z
     }
   });
 
-/** One ítem of the receta (with its componentes) -- shared with importar-receta.ts. */
 export const itemInput = z.object({
   descripcion: textoOpcional,
   formaFarmaceutica: z.enum(FORMAS_FARMACEUTICAS),
@@ -112,7 +91,6 @@ export const itemInput = z.object({
   componentes: z.array(componenteInput).min(1, "Cada ítem debe tener al menos un componente."),
 });
 
-/** Shared with editar-receta.ts, which derives its own input from it (one header + ítem shape for both screens). */
 export const crearRecetaInput = z.object({
   pacienteId: uuid,
   medicoId: uuid,
@@ -122,16 +100,16 @@ export const crearRecetaInput = z.object({
   diagnosticoCodigo: diagnosticoCodigoOpcional,
   diagnosticoDescripcion: textoOpcional,
   domicilioPaciente: domicilioPacienteOpcional,
-  /** Migration 0099 (openspec/specs/domicilios/spec.md): where the envío goes; `null` = the domicilio above. */
+  /** Delivery address; null falls back to `domicilioPaciente` (openspec/specs/domicilios/spec.md). */
   domicilioEntrega: domicilioPacienteOpcional,
-  /** Migration 0071: the receta is created already paid. The server sets who and when (`pagadaEn`/`pagadaPorId`), never the client. */
+  /** Server sets `pagadaEn`/`pagadaPorId`, never the client. */
   pagada: z.boolean().default(false),
   items: z.array(itemInput).min(1, "La receta debe tener al menos un ítem."),
-  /** Migration 0102 (openspec/specs/alta-receta-idempotente/spec.md): generated once per form instance; a resubmit finds the receta it already created. */
+  /** Client-generated per form instance for idempotent resubmit (openspec/specs/alta-receta-idempotente/spec.md). */
   envioId: uuid.optional(),
 });
 
-/** A resubmit of an alta that already committed (lost response): nothing is written, the action shows the existing receta. */
+/** Thrown on idempotent resubmit when `envioId` already committed. */
 export class RecetaYaRegistradaError extends DomainError {
   constructor(readonly receta: { id: string; numeroInterno: string }) {
     super(`La receta ya fue registrada (N° ${receta.numeroInterno}).`);
@@ -139,7 +117,6 @@ export class RecetaYaRegistradaError extends DomainError {
 }
 
 export type CrearRecetaInput = z.infer<typeof crearRecetaInput>;
-/** Pre-transform wire shape (what modules/recetas/ui/actions.ts hands in after JSON.parse-ing the form's serialized items). */
 export type CrearRecetaWireInput = z.input<typeof crearRecetaInput>;
 
 function toItemsInput(items: CrearRecetaInput["items"]): ItemInput[] {

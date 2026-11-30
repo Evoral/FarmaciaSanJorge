@@ -1,9 +1,4 @@
-/**
- * Text of the QR panel's persistent live region (`role="status"`): kept in a
- * pure module so it is testable without a DOM. The region is always rendered
- * and only its text changes, which is what makes screen readers announce it.
- * An error is announced by its own `role="alert"`, so the status stays empty then.
- */
+/** Persistent `role="status"` text: region stays mounted so screen readers announce text changes; errors use `role="alert"`. */
 export const MENSAJE_ANUNCIO_LEYENDO = "Leyendo…";
 export const MENSAJE_ANUNCIO_LEIDA = "Receta leída. Revisá la vista previa.";
 

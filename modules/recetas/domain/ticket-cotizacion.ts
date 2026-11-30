@@ -1,11 +1,4 @@
-/**
- * Content of the cotización ticket handed to a client who only asks for the price (openspec/specs/presupuesto-receta,
- * "Ticket de cotización"). Pure: the price comes from the same presupuesto the panel shows, already computed.
- *
- * Each ítem reads as its "Nombre del preparado" or, without one, its forma ("Crema"). One ítem carries the price on
- * its own line; with more there is no per-ítem price to show yet, so they are listed and only the total is printed.
- * Paciente and médico appear only when loaded.
- */
+/** Quote ticket model (openspec/specs/presupuesto-receta/spec.md): per-item price for 1 item, total-only for multiple items. */
 import { DomainError } from "@/shared/errors";
 import type { Presupuesto } from "./presupuesto";
 
@@ -15,7 +8,6 @@ export interface TicketCotizacion {
   paciente: string | null;
   medico: string | null;
   renglones: { texto: string; precio: string | null }[];
-  /** Only with more than one ítem: one ítem's price is on its renglón. */
   total: string | null;
 }
 
@@ -24,7 +16,6 @@ export interface DatosTicketCotizacion {
   fecha: string;
   paciente: string | null;
   medico: string | null;
-  /** Each ítem's text, in order: its name or its forma. */
   items: string[];
   presupuesto: Presupuesto;
 }
@@ -34,7 +25,7 @@ export const MENSAJE_COTIZACION_INCOMPLETA = "No se puede imprimir la cotizació
 export function armarTicketCotizacion(datos: DatosTicketCotizacion): TicketCotizacion {
   const { presupuesto } = datos;
   if (!presupuesto.ok) throw new DomainError(presupuesto.mensaje);
-  // A total that leaves an ítem out would be a wrong price in the client's hand.
+  // Never print a partial total that omits an item.
   if (!presupuesto.totalCompleto || presupuesto.total === undefined) throw new DomainError(MENSAJE_COTIZACION_INCOMPLETA);
   const total = presupuesto.total;
   const unico = datos.items.length === 1;

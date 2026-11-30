@@ -1,10 +1,4 @@
-/**
- * `listDrogasParaReceta` (M09, FASE 6 point 6.1): the droga picker for the
- * item/componente form. Gated on `recetas.crear` (task binding decision --
- * "declared under recetas.crear so ATENCION_PUBLICO can use it"), NOT
- * modules/drogas's own `listDrogas` (gated on `drogas.editar`, which ATP
- * lacks). Excludes drogas given de baja (own repository function).
- */
+/** Gated on `recetas.crear` (not `drogas.editar`) so ATENCION_PUBLICO can load the picker. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { listDrogasParaReceta as listRepo } from "../infrastructure/receta-repository";

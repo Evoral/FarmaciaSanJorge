@@ -1,28 +1,7 @@
 /**
- * Pure domain rules for M09 (recetas), FASE 6 points 6.1/6.3/6.5. No I/O, no
- * Prisma (eslint's domainBoundaryPatterns enforce this structurally).
- *
- * Source of truth for the state machine: openspec/specs/libro-recetario-y-contralor/spec.md
- * section 1, already implemented as a DB trigger
- * (fsj.receta_validar_transicion_estado, migration 0011) -- the helpers
- * below MIRROR that trigger for fast, clear-message app-level pre-checks;
- * the DB remains the real backstop (docs/architecture.md's use-case
- * pattern).
- *
- * Source of truth for V1-V9: openspec/specs/ficha-tecnica/spec.md, already
- * implemented as DB CHECKs/deferred constraint triggers (migration 0011)
- * PLUS a full pure calculator (modules/elaboracion/domain/calcular-ficha-tecnica.ts,
- * FASE 1 point 1.10). V1/V2/V6/V7/V8/V9 are re-implemented here (cheap,
- * no DB lookups) so a receta form gets a clear Spanish message before ever
- * reaching the DB. V4 is [APP]-only everywhere (migration 0011 header: "not
- * DB-enforceable"). **V5 is deliberately NOT checked here** -- it requires
- * resolving each componente's unidad_medida to its magnitude's base unit
- * (fsj.unidad_medida.factor_a_base), which is exactly what the ficha
- * calculator needs its `unidadesBase` argument for (FASE 7/M10, out of
- * scope for FASE 6). A receta whose CSP would net <= 0 is accepted at alta
- * time here and will be caught later when a ficha_tecnica is generated
- * (calcularFichaTecnica throws FichaTecnicaValidationError("V5", ...)) --
- * documented as a deliberate scope boundary, not an oversight.
+ * Pure receta domain rules. State machine mirrors DB trigger `fsj.receta_validar_transicion_estado`
+ * (openspec/specs/libro-recetario-y-contralor/spec.md §1); V1-V12 pre-checks come from openspec/specs/ficha-tecnica/spec.md.
+ * V5 (net CSP > 0) is deliberately deferred to `calcularFichaTecnica` because it needs base-unit resolution.
  */
 import { z } from "zod";
 import { Decimal, dec } from "@/shared/decimal";
@@ -52,7 +31,6 @@ export const FORMAS_FARMACEUTICAS = [
 
 export const MODOS_EXPRESION = ["TOTAL", "POR_DOSIS", "CS", "CSP", "CONCENTRACION"] as const satisfies readonly ModoExpresion[];
 
-// Labels: shared/labels/enum-labels.ts (one map per enum, re-exported here for this module's callers).
 export { FORMA_FARMACEUTICA_LABELS, ORIGEN_RECETA_LABELS } from "@/shared/labels/enum-labels";
 
 const FORMAS_CAPSULARES: ReadonlySet<FormaFarmaceutica> = new Set(["CAPSULA", "COMPRIMIDO"]);
@@ -65,14 +43,7 @@ export function esFormaCapsular(forma: FormaFarmaceutica): boolean {
 export type OrigenReceta = "PRESENCIAL" | "DIGITAL_PDF" | "DIGITAL_FOTO";
 export const ORIGENES_RECETA = ["PRESENCIAL", "DIGITAL_PDF", "DIGITAL_FOTO"] as const satisfies readonly OrigenReceta[];
 
-/**
- * DP-29 (openspec/specs/importacion-receta-pdf/spec.md): DIGITAL_PDF is enabled --
- * the PDF is read to prefill the receta and discarded, never stored, so
- * the receta carries the emisor's own number (`nroRecetaEmisor`) instead
- * of an attachment (migration 0049's `receta_adjunto_digital_check`).
- * DIGITAL_FOTO stays out of scope (no text layer, no OCR) and is rejected
- * with a clear message.
- */
+/** DIGITAL_PDF is enabled (discarded after reading, carrying `nroRecetaEmisor` per `receta_adjunto_digital_check`); DIGITAL_FOTO is out of scope. */
 export const ORIGENES_HABILITADOS: readonly OrigenReceta[] = ["PRESENCIAL", "DIGITAL_PDF"];
 
 export const MENSAJE_ORIGEN_PENDIENTE =
@@ -93,14 +64,7 @@ export function esOrigenDigital(origen: OrigenReceta): boolean {
   return origen === "DIGITAL_PDF" || origen === "DIGITAL_FOTO";
 }
 
-/**
- * Manual alta/edición (crearReceta/editarReceta). A digital receta only
- * comes from the PDF import, which is what sets `emisor`/`nroRecetaEmisor`
- * (without them the DB's `receta_adjunto_digital_check` would reject the
- * row). So by hand: alta is always PRESENCIAL, and an edit keeps whatever
- * origen the receta already has -- a digital receta never becomes
- * PRESENCIAL nor the other way around. `origenActual` is `null` for alta.
- */
+/** Manual alta is always PRESENCIAL; edits keep the existing origen (digital recetas only enter via import, enforced by `receta_adjunto_digital_check`). */
 export function validarOrigenCargaManual(origen: OrigenReceta, origenActual: OrigenReceta | null): void {
   validarOrigenHabilitado(origen);
   if (origen === origenActual) return;
@@ -112,10 +76,9 @@ export function validarOrigenCargaManual(origen: OrigenReceta, origenActual: Ori
   }
 }
 
-/** CIE-10 code, same pattern as migration 0049's `receta_diagnostico_codigo_check` (e.g. "E66.0"). */
+/** CIE-10 code matching DB constraint `receta_diagnostico_codigo_check` (e.g. "E66.0"). */
 export const DIAGNOSTICO_CODIGO_REGEX = /^[A-Z][0-9]{2}(\.[0-9A-Z]{1,4})?$/;
 
-/** Uppercases and trims a CIE-10 code as typed ("e66.0 " -> "E66.0"); validity is checked separately against `DIAGNOSTICO_CODIGO_REGEX`. */
 export function normalizarDiagnosticoCodigo(codigo: string): string {
   return codigo.trim().toUpperCase();
 }
@@ -124,7 +87,6 @@ export function esDiagnosticoCodigoValido(codigo: string): boolean {
   return DIAGNOSTICO_CODIGO_REGEX.test(codigo);
 }
 
-/** Optional CIE-10 code for crear/editar receta: empty -> `null`, otherwise normalized and format-checked. */
 export const diagnosticoCodigoOpcional = z
   .string()
   .optional()
@@ -139,13 +101,10 @@ export const diagnosticoCodigoOpcional = z
     return codigo;
   });
 
-/** Longest domicilio del paciente accepted (migration 0070 has no DB limit; the PDF import truncates to it). */
+/** App-level cap (no DB limit; PDF import truncates to this). */
 export const MAX_DOMICILIO_PACIENTE = 300;
 
-/**
- * Optional patient home address as written on the receta (migration 0070): kept per receta, not on the
- * paciente. Trimmed; empty -> `null`.
- */
+/** Kept per receta, not on the paciente. */
 export const domicilioPacienteOpcional = z
   .string()
   .trim()
@@ -154,7 +113,6 @@ export const domicilioPacienteOpcional = z
   .nullable()
   .transform((v) => (v && v.length > 0 ? v : null));
 
-/** Optional treatment length in days: absent/`null` -> `null`; otherwise an integer > 0 (migration 0049's CHECK). */
 export const duracionTratamientoDiasOpcional = z
   .number()
   .int("La duración del tratamiento debe ser un número entero de días.")
@@ -184,103 +142,64 @@ export const ESTADOS_RECETA = [
 
 export const ESTADOS_TERMINALES: ReadonlySet<EstadoReceta> = new Set(["ENTREGADA", "ANULADA"]);
 
-/**
- * INV-R08. Mirrors fsj.receta_validar_transicion_estado (migration 0011, last redefined by 0095). RETIRO_VENCIDO is NOT
- * terminal: it can be reactivated back to PREPARADA or annulled (openspec/specs/retiro-vencido/spec.md).
- */
+/** Mirrors `fsj.receta_validar_transicion_estado`. RETIRO_VENCIDO is not terminal (can reactivate or annul: openspec/specs/retiro-vencido/spec.md). */
 export function esEstadoTerminal(estado: EstadoReceta): boolean {
   return ESTADOS_TERMINALES.has(estado);
 }
 
-/** Estados that are history for counters and queues: the terminal ones plus RETIRO_VENCIDO (nobody picked it up). */
 const ESTADOS_FUERA_DE_CURSO: ReadonlySet<EstadoReceta> = new Set(["ENTREGADA", "ANULADA", "RETIRO_VENCIDO"]);
 
-/**
- * "En curso" / "activa": the receta still has work ahead, so it is not ENTREGADA, ANULADA nor RETIRO_VENCIDO. Different
- * from `esEstadoTerminal` on purpose: a RETIRO_VENCIDO receta can still be reactivated or annulled, but it no longer
- * counts as work in progress (inicio, trayectoria del paciente, /recetas summary).
- */
+/** Excludes RETIRO_VENCIDO (unlike `esEstadoTerminal`): it can still be reactivated/annulled, but is no longer active work. */
 export function esRecetaEnCurso(estado: EstadoReceta): boolean {
   return !ESTADOS_FUERA_DE_CURSO.has(estado);
 }
 
-/** INV-R08: ANULADA is reachable from any non-terminal state -- this is the only app-driven transition FASE 6 needs (6.5). */
 export function puedeAnular(estado: EstadoReceta): boolean {
   return !esEstadoTerminal(estado);
 }
 
 /**
- * FASE 6 point 6.3 binding decision: editable (including add/remove of
- * items/componentes, backed by migration 0030's INV-R11 DELETE guard) only
- * while PENDIENTE_PREPARACION. The "no ficha with a LIVE (INICIADA/
- * CONFIRMADA) preparación" half of the rule needs a DB read
- * (modules/recetas/infrastructure/receta-repository.ts's
- * `existeFichaConPreparacionParaReceta`; a DESCARTADA one does not count,
- * migration 0072) so it is NOT part of this pure function -- callers must
- * check both. A receta with stock reserved for an ítem is still
- * PENDIENTE_PREPARACION (openspec/specs/reserva-stock-preparacion/spec.md) but not
- * editable until the reserva is released.
+ * Callers must also check `existeFichaConPreparacionParaReceta` (a stock-reserved receta is still
+ * PENDIENTE_PREPARACION but not editable until released; openspec/specs/reserva-stock-preparacion/spec.md).
  */
 export function esEstadoEditable(estado: EstadoReceta): boolean {
   return estado === "PENDIENTE_PREPARACION";
 }
 
-/**
- * `fechaPrescripcion` must not be in the future, relative to the tenant's
- * jornada (server-derived, `fsj.jornada_actual(tenantId)` -- same
- * convention as modules/stock/domain/partida.ts's `esFechaVencimientoFutura`).
- * ISO `YYYY-MM-DD` strings compare correctly lexicographically.
- */
+/** `fechaPrescripcion` must not be future relative to the tenant's `fsj.jornada_actual` (ISO `YYYY-MM-DD`). */
 export function esFechaPrescripcionValida(fechaPrescripcion: string, jornadaActual: string): boolean {
   return fechaPrescripcion <= jornadaActual;
 }
 
-/**
- * Earliest `fechaPrescripcion` still accepted on `jornadaActual`: a receta
- * lasts one calendar month, so it is the same day one month back. When that
- * day does not exist in the previous month, the month's last day is used
- * (e.g. on 03-31 the limit is 02-28/29, so a receta from 02-28 or later is
- * accepted; on 03-01 the limit is 02-01).
- */
+/** One calendar month back from `jornadaActual`, clamped to the previous month's last day (e.g. 03-31 -> 02-28/29). */
 export function fechaPrescripcionMinima(jornadaActual: string): string {
   const [year, month, day] = jornadaActual.split("-").map(Number);
   const ultimoDiaMesAnterior = new Date(Date.UTC(year, month - 1, 0)).getUTCDate();
   return new Date(Date.UTC(year, month - 2, Math.min(day, ultimoDiaMesAnterior))).toISOString().slice(0, 10);
 }
 
-/** A receta prescribed more than one month before `jornadaActual` has expired. */
 export function esFechaPrescripcionVigente(fechaPrescripcion: string, jornadaActual: string): boolean {
   return fechaPrescripcion >= fechaPrescripcionMinima(jornadaActual);
 }
 
-/**
- * A receta with its own `fechaValidaDesde` may carry an old prescription: it
- * lasts one calendar month from that date (same limit as `fechaPrescripcionMinima`),
- * and a later date is accepted only within the calendar month of `jornadaActual`.
- */
+/** Own `fechaValidaDesde` lasts one month back and cannot be in a future calendar month. */
 export function esFechaValidaDesdeVigente(fechaValidaDesde: string, jornadaActual: string): boolean {
   return fechaValidaDesde >= fechaPrescripcionMinima(jornadaActual) && fechaValidaDesde <= ultimoDiaDelMes(jornadaActual);
 }
 
-/** Last day (`YYYY-MM-DD`) of the calendar month of `jornadaActual`. */
 export function ultimoDiaDelMes(jornadaActual: string): string {
   const [year, month] = jornadaActual.split("-").map(Number);
   return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
 }
 
-// ============================================================================
-// V1-V9 (app-level pre-check, minus V5 -- see module doc comment)
-// ============================================================================
-
 export interface ComponenteInput {
   drogaId: string;
-  /** Decimal string, or `null` for CS/CSP (V7). For CONCENTRACION, the prescribed value (5 in "5 %"). */
+  /** Decimal string, or `null` for CS/CSP (V7); for CONCENTRACION, the prescribed value (5 in "5 %"). */
   cantidad: string | null;
   unidadMedidaId: string;
   modoExpresion: ModoExpresion;
-  /** CONCENTRACION only (migration 0112): the denominator of "5 mg/mL" (mL); null/omitted = %. */
+  /** CONCENTRACION only: denominator unit (e.g. mL in "5 mg/mL"); null/omitted means %. */
   unidadReferenciaId?: string | null;
-  /** The synonym of the droga it was picked by (migration 0069, display only); omitted/null = canonical name. */
   drogaAliasId?: string | null;
 }
 
@@ -288,23 +207,17 @@ export interface ItemInput {
   descripcion?: string | null;
   formaFarmaceutica: FormaFarmaceutica;
   cantidadUnidades: number;
-  /** Decimal string, default "1" -- V8: must be in (0, 1]. */
   fraccionDosisPorUnidad: string;
   cantidadTotal: string | null;
   unidadTotalId: string | null;
   observaciones?: string | null;
-  /** Free-text dosage instruction (migration 0049). Informational only. */
+  /** Informational only. */
   posologia?: string | null;
-  /** Treatment length in days (migration 0049). When present, an integer > 0 (V-dur below). */
   duracionTratamientoDias?: number | null;
   componentes: ComponenteInput[];
 }
 
-/**
- * A V1-V9 rule violation (openspec/specs/ficha-tecnica/spec.md; V3 was removed with
- * the componentes' order, migration 0065). `regla` keeps the spec code for
- * tests and diagnostics; the user-facing message never includes it.
- */
+/** V1-V12 rule code (openspec/specs/ficha-tecnica/spec.md); kept for tests/diagnostics, never shown in user messages. */
 export type ReglaReceta = "V1" | "V2" | "V4" | "V6" | "V7" | "V8" | "V9" | "V10" | "V11" | "V12";
 
 export class ReglaRecetaError extends ValidationError {
@@ -329,16 +242,8 @@ function parseDecimalOrFail(value: string, regla: ReglaReceta, message: string):
   return parsed;
 }
 
-/**
- * Validates a receta's full items/componentes tree BEFORE it reaches the
- * DB, mirroring migration 0011's CHECKs/deferred constraint triggers with
- * clear Spanish messages. Throws `ValidationError` on the FIRST violation
- * found (same "fail fast" posture as the DB's own non-deferred CHECKs).
- * The componentes of an item have no order (migration 0065), so none of
- * these rules depends on their position.
- */
+/** Pre-checks V1-V10 before hitting DB constraints (componentes have no order). */
 export function validarItemsReceta(items: ItemInput[]): void {
-  // INV-R01 (app-level pre-check; the DB's deferred constraint trigger is the real backstop).
   if (items.length === 0) {
     throw new ValidationError("La receta debe tener al menos un ítem.");
   }
@@ -346,12 +251,10 @@ export function validarItemsReceta(items: ItemInput[]): void {
   items.forEach((item, itemIdx) => {
     const n = itemIdx + 1;
 
-    // V9
     if (!Number.isInteger(item.cantidadUnidades) || item.cantidadUnidades <= 0) {
       throw new ReglaRecetaError("V9", `En el ítem ${n}, la cantidad de unidades debe ser un número entero mayor que 0.`);
     }
 
-    // V8
     const fraccion = parseDecimalOrFail(
       item.fraccionDosisPorUnidad,
       "V8",
@@ -361,20 +264,16 @@ export function validarItemsReceta(items: ItemInput[]): void {
       throw new ReglaRecetaError("V8", `En el ítem ${n}, la fracción de dosis por unidad debe ser mayor que 0 y menor o igual a 1.`);
     }
 
-    // Duración del tratamiento (migration 0049's item_receta_duracion_tratamiento_check). Not a
-    // V1-V9 rule, so a plain ValidationError.
     if (item.duracionTratamientoDias !== undefined && item.duracionTratamientoDias !== null) {
       if (!Number.isInteger(item.duracionTratamientoDias) || item.duracionTratamientoDias <= 0) {
         throw new ValidationError(`En el ítem ${n}, la duración del tratamiento debe ser un número entero de días mayor que 0.`);
       }
     }
 
-    // V1
     if (item.componentes.length === 0) {
       throw new ReglaRecetaError("V1", `El ítem ${n} debe tener al menos un componente.`);
     }
 
-    // V6 / V7, per componente.
     item.componentes.forEach((c, compIdx) => {
       const m = compIdx + 1;
       const requiereCantidad = c.modoExpresion === "TOTAL" || c.modoExpresion === "POR_DOSIS" || c.modoExpresion === "CONCENTRACION";
@@ -394,7 +293,6 @@ export function validarItemsReceta(items: ItemInput[]): void {
       }
     });
 
-    // V10 (the part that needs no unit catalog; validarConcentracionesReceta checks the magnitudes).
     const conConcentracion = item.componentes.some((c) => c.modoExpresion === "CONCENTRACION");
     if (conConcentracion && (esFormaCapsular(item.formaFarmaceutica) || item.cantidadTotal === null || item.unidadTotalId === null)) {
       throw new ReglaRecetaError(
@@ -403,13 +301,12 @@ export function validarItemsReceta(items: ItemInput[]): void {
       );
     }
 
-    // V2
     const csp = item.componentes.filter((c) => c.modoExpresion === "CSP");
     if (csp.length > 1) {
       throw new ReglaRecetaError("V2", `El ítem ${n} tiene más de un componente csp (solo se permite uno).`);
     }
 
-    // V4 -- solo aplica a formas no capsulares (openspec/specs/ficha-tecnica/spec.md, aclaración de T3).
+    // V4 applies only to non-capsular formas (openspec/specs/ficha-tecnica/spec.md).
     const esCapsular = esFormaCapsular(item.formaFarmaceutica);
     if (csp.length === 1 && !esCapsular && (item.cantidadTotal === null || item.unidadTotalId === null)) {
       throw new ReglaRecetaError(
@@ -420,10 +317,7 @@ export function validarItemsReceta(items: ItemInput[]): void {
   });
 }
 
-/**
- * The unit a componente is stored with. A % concentration has no unit of its own: it is the droga's unidad base
- * (its magnitude says whether the active is weighed or measured -- p/p, p/v, v/v, v/p), whatever the client sent.
- */
+/** `%` concentrations have no unit of their own; stored in the droga's base unit (magnitude sets p/p, p/v, v/v, v/p). */
 export function unidadDeComponente(
   c: Pick<ComponenteInput, "drogaId" | "unidadMedidaId" | "modoExpresion" | "unidadReferenciaId">,
   unidadesBase: ReadonlyMap<string, string>,
@@ -432,17 +326,11 @@ export function unidadDeComponente(
   return unidadesBase.get(c.drogaId) ?? c.unidadMedidaId;
 }
 
-/** `items` with every % concentration in its droga's unidad base (`unidadDeComponente`). */
 export function conUnidadBaseEnPorcentajes(items: readonly ItemInput[], unidadesBase: ReadonlyMap<string, string>): ItemInput[] {
   return items.map((item) => ({ ...item, componentes: item.componentes.map((c) => ({ ...c, unidadMedidaId: unidadDeComponente(c, unidadesBase) })) }));
 }
 
-/**
- * V10 / V11 with the unit catalog (migration 0112): a concentration needs the item's total in masa or volumen, a %
- * a componente in masa or volumen, and a "per unit" reference of the same magnitude as the total. `magnitudes`
- * maps every unidad id of the items to its tipo_magnitud (unknown ids are left to the "unidad inválida" check).
- * Run after `validarItemsReceta`, which already refused a concentration without a total or on a capsular forma.
- */
+/** V10/V11 magnitude checks; run after `validarItemsReceta`. */
 export function validarConcentracionesReceta(items: readonly ItemInput[], magnitudes: ReadonlyMap<string, string>): void {
   items.forEach((item, itemIdx) => {
     const n = itemIdx + 1;
@@ -479,11 +367,7 @@ export interface DrogaParaValidarUi {
   seDosificaEnUi: boolean;
 }
 
-/**
- * UI3 (openspec/specs/unidad-internacional/spec.md): a componente in U.I. (`ACTIVIDAD`) is allowed only for a droga with
- * `seDosificaEnUi`, and only in TOTAL, POR_DOSIS, or CONCENTRACION with a referencia (never as %, never in CS/CSP).
- * Marks the offending componente's unit field so the form keeps every other value.
- */
+/** UI3 (openspec/specs/unidad-internacional/spec.md): U.I. (`ACTIVIDAD`) is only allowed for `seDosificaEnUi` drogas, never as % or CS/CSP. */
 export function validarComponentesUi(
   items: readonly ItemInput[],
   magnitudes: ReadonlyMap<string, string>,
@@ -520,20 +404,13 @@ export function validarComponentesUi(
   });
 }
 
-/** The fields of a `fsj.unidad_medida` row the V12 sanity check needs. */
 export interface UnidadParaCordura {
   tipoMagnitud: string;
   factorABase: string;
   simbolo: string;
 }
 
-/**
- * V12 (sanity, user decision 2026-11-02): a concentration SHALL NOT yield more than the whole preparado -- "2,3 mL
- * por mg" in a crema of 30 g asks 69.000 mL. Compared in each magnitude's base unit (g, mL), so a volume against a
- * mass is read at 1 g/mL: a rough bound, enough to catch a wrong value or a wrong «por». Run after
- * `validarConcentracionesReceta` (the magnitudes are already valid); unknown ids are left to the "unidad inválida" check.
- * `ACTIVIDAD` (U.I.) has no fixed conversion to mass/volume (D2), so it is skipped here.
- */
+/** V12 sanity check: concentration cannot exceed total preparado (1 g/mL approximation across mass/volume); skips `ACTIVIDAD` (no fixed conversion). */
 export function validarCorduraConcentraciones(items: readonly ItemInput[], unidades: ReadonlyMap<string, UnidadParaCordura>): void {
   items.forEach((item, itemIdx) => {
     const total = item.unidadTotalId ? unidades.get(item.unidadTotalId) : undefined;
@@ -558,18 +435,10 @@ export function validarCorduraConcentraciones(items: readonly ItemInput[], unida
   });
 }
 
-// ============================================================================
-// Readable item summary for the audit trail (M01): written next to the raw
-// `items` payload so /auditoria can show "Cápsulas ×30: Ibuprofeno 200 mg
-// por dosis + Lactosa c.s.p." instead of nested droga/unidad ids.
-// ============================================================================
-
+// Readable item summary for /auditoria so it does not show raw droga/unidad ids.
 export interface NombresParaResumen {
-  /** droga id -> nombre */
   drogas: ReadonlyMap<string, string>;
-  /** unidad id -> símbolo */
   unidades: ReadonlyMap<string, string>;
-  /** droga_alias id -> texto, for componentes picked by a synonym: "Acetaminofén (Paracetamol) 500 mg". */
   sinonimos?: ReadonlyMap<string, string>;
 }
 
@@ -588,7 +457,6 @@ function resumirComponente(c: ComponenteInput, nombres: NombresParaResumen): str
   return `${droga} ${cantidad}${c.modoExpresion === "POR_DOSIS" ? " por dosis" : ""}`;
 }
 
-/** One line per item: "Descripción (Forma) ×N: componente + componente". */
 export function resumirItemsReceta(items: readonly ItemInput[], nombres: NombresParaResumen): string[] {
   return items.map((item) => {
     const forma = FORMA_FARMACEUTICA_LABELS[item.formaFarmaceutica] ?? item.formaFarmaceutica;

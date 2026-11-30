@@ -1,13 +1,6 @@
 "use client";
 
-/**
- * "Importar desde PDF" (openspec/specs/importacion-receta-pdf/spec.md, read through RCTA like the QR): uploads the
- * digital receta's PDF to `leerRecetaPdfAction` (POST only; the file is read
- * in memory and discarded, nothing is saved) and hands the resulting
- * preview to the parent, which prefills the receta form with it. The
- * size is pre-checked here only for a clearer message -- the server's
- * trust boundary (domain/archivo-receta-pdf.ts) is the real check.
- */
+/** PDF upload panel (openspec/specs/importacion-receta-pdf/spec.md); size check here is UX-only (server enforces trust boundary). */
 import { useActionState, useEffect, useId, useState, type ChangeEvent } from "react";
 import { AlertCircle, FileText, Upload, X } from "lucide-react";
 import { leerRecetaPdfAction } from "./actions";
@@ -42,7 +35,7 @@ export function ImportarRecetaPdf({ onLeida, onDescartar, importando }: Importar
       return;
     }
     setClientError(null);
-    // Read as soon as a file is picked: no separate "Leer PDF" step to miss.
+    // Auto-submit on file pick so there is no separate "Leer PDF" step.
     e.target.form?.requestSubmit();
   }
 

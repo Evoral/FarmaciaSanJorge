@@ -1,16 +1,14 @@
 /**
- * QR codes printed as images inside a receta PDF (openspec/specs/importacion-receta-pdf/spec.md, "Lectura por MisRx"):
- * a MisRx PDF is one page-sized image with no text layer, so its QR is the only way in. Each embedded image is decoded
- * with jsQR. Never throws: an unreadable document or image just yields no codes, and the caller reports "no link".
- * The bytes and the decoded texts are never logged.
+ * Decodes QR codes from embedded images in MisRx PDFs (openspec/specs/importacion-receta-pdf/spec.md).
+ * Never throws or logs bytes/decoded text.
  */
 import "server-only";
 import jsQR from "jsqr";
 
-/** Images above this many pixels are skipped: a page-sized render is far below it, and jsQR's cost grows with the area. */
+/** Skip images larger than 16 MP because jsQR cost scales with pixel area. */
 const MAX_PIXELES_IMAGEN = 16_000_000;
 
-/** pdf.js gives 1 (gray), 3 (RGB) or 4 (RGBA) channels; jsQR wants RGBA. */
+/** pdf.js yields 1 (gray), 3 (RGB), or 4 (RGBA) channels; jsQR requires RGBA. */
 function aRgba(datos: Uint8ClampedArray, pixeles: number, canales: number): Uint8ClampedArray {
   if (canales === 4) return datos;
   const rgba = new Uint8ClampedArray(pixeles * 4);

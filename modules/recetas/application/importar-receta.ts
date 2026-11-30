@@ -1,47 +1,7 @@
 /**
- * `importarReceta` -- confirmation of a receta PDF import
- * (openspec/specs/importacion-receta-pdf/spec.md, "Confirmación -- comando
- * `recetas.importar`"). Permiso `recetas.crear`. ONE transaction:
- *
- *   1. paciente and médico: alta if new, otherwise complete ONLY their
- *      empty fields with the PDF's data (never overwrite);
- *   2. receta with origen DIGITAL_PDF + emisor/nro/url/diagnóstico/domicilio
- *      del paciente + optional "pagada" (migration 0071) + items,
- *      under the same V1-V9 validation as the manual alta (and, like it,
- *      each componente's principio activo flag from the droga's clase);
- *   3. the droga aliases the user chose to remember -- written BEFORE the
- *      receta, so the componentes they came from are loaded with them
- *      (`drogaAliasId`, migration 0069; see below);
- *   4. one audit row per alta/modificación (INV-A01).
- *
- * Synonyms of the componentes (openspec/specs/sinonimos-droga/spec.md, "Nombre
- * elegido al cargar"): a componente the preview matched through a synonym
- * arrives with that `drogaAliasId` (validated like the manual alta). For
- * "recordar esta equivalencia", the client also says which componentes
- * showed that text (`equivalencias[].componentes`, positions in `items`):
- * once the synonym exists (new, or already a synonym of the same droga), each
- * of those componentes still without a synonym and with that droga is loaded
- * with it. A text that is the droga's own name is never a synonym, so those
- * componentes keep the canonical name.
- *
- * The client only sends back what the preview showed plus the user's
- * choices; everything is re-derived here: the paciente/médico are matched
- * AGAIN by CUIL/DNI and (jurisdicción, matrícula) -- if that no longer
- * gives what the preview showed (`existenteId`), the data changed since
- * the reading and the user must read the PDF again; the receta is checked
- * again for a previous import; drogas/unidades are checked vigentes.
- *
- * `fuente` ("PDF" | "QR", default "PDF") says where the receta was read
- * from; it is audit-only and rides in every audit row's `contexto`. It is
- * asserted by the client (echoed from the preview) and carries NO
- * authorization meaning: nothing branches on it, and the same checks run
- * whatever it says.
- *
- * Audit: `defineCommand`'s built-in `audit` writes exactly ONE row, and
- * this command writes one per affected entity -- so, like
- * modules/usuarios/application/crear-usuario.ts, it declares
- * `audit: { skip: true, reason }` and records every row itself with
- * `audit.record`, inside the same transaction (a rollback takes them all).
+ * Confirms a receta import (openspec/specs/importacion-receta-pdf/spec.md). Re-matches paciente/médico to detect
+ * concurrent changes; `fuente` is client-asserted and audit-only (never branches or authorizes).
+ * Uses `audit: { skip: true }` to write one audit row per affected entity via `auditRecord` in the same tx.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -93,7 +53,6 @@ const urlVerificacionOpcional = z
 export const importarRecetaInput = z
   .object({
     emisor: z.enum(CODIGOS_EMISOR),
-    /** Where the receta was read from (audit only); PDF for clients that do not say. */
     fuente: z.enum(FUENTES_IMPORTACION).default("PDF"),
     nroRecetaEmisor: z.string().trim().regex(/^\d{10,}$/, "Debe ser el número de receta del emisor (solo dígitos, al menos 10)."),
     urlVerificacion: urlVerificacionOpcional,
@@ -101,25 +60,17 @@ export const importarRecetaInput = z
     fechaValidaDesde: fechaIso.optional().nullable().transform((v) => v ?? null),
     diagnosticoCodigo: diagnosticoCodigoOpcional,
     diagnosticoDescripcion: textoOpcional,
-    /** The patient's domicilio as printed on the receta (migration 0070) -- stored on the receta, never on the paciente. */
     domicilioPaciente: domicilioPacienteOpcional,
-    /** Migration 0099: where the envío goes (NULL = the domicilio above). Prefilled from the cliente, never written to it. */
+    /** Delivery address (null = `domicilioPaciente`); prefilled from cliente, never written back to it. */
     domicilioEntrega: domicilioPacienteOpcional,
-    /**
-     * `true` when `domicilioPaciente` is the one the document brought, unchanged (openspec/specs/domicilios/spec.md): only then it
-     * becomes the cliente's. One typed or corrected by hand stays on the receta. Omitted = `false`.
-     */
+    /** True only when `domicilioPaciente` came unchanged from the document; only then does it update the cliente (openspec/specs/domicilios/spec.md). */
     domicilioDelDocumento: z.boolean().default(false),
-    /** Migration 0071: the receta is imported already paid. The server sets who and when, never the client. */
+    /** Server sets `pagadaEn`/`pagadaPorId`, never the client. */
     pagada: z.boolean().default(false),
-    /** `existenteId`: what the preview matched (`null` = alta). `datos`: the PDF's data, as confirmed by the user. */
     paciente: z.object({ existenteId: uuid.nullable(), datos: crearPacienteInput }),
     medico: z.object({ existenteId: uuid.nullable(), datos: crearMedicoInput }),
     items: z.array(itemInput).min(1, "La receta debe tener al menos un ítem."),
-    /**
-     * "Recordar esta equivalencia": the drug name as printed -> the droga the user chose. `componentes`: where that
-     * text was printed (positions in `items`), loaded with the remembered synonym (module doc comment).
-     */
+    /** "Recordar esta equivalencia": drug text -> droga; `componentes` lists `(item, componente)` positions to tag with the alias. */
     equivalencias: z
       .array(
         z.object({
@@ -170,7 +121,6 @@ function toItemsInput(items: ImportarRecetaInput["items"]): ItemInput[] {
 interface Contexto {
   tx: Prisma.TransactionClient;
   session: AuthenticatedSession;
-  /** Recorded as `contexto.fuente` on every audit row of the import. Client-asserted, audit-only. */
   fuente: FuenteImportacion;
 }
 
@@ -185,22 +135,19 @@ async function auditar(
 }
 
 /**
- * Alta or completion of the paciente; returns its id and a readable name for the receta's audit row. The receta's
- * domicilio, when it brings one, becomes the cliente's (openspec/specs/domicilios/spec.md): set at the alta, overwritten on an
- * existing cliente. Its domicilio de entrega is never touched (ficha only).
+ * Updates cliente `domicilio` when `domicilio` is passed (openspec/specs/domicilios/spec.md) without touching `domicilioEntrega`.
  */
 async function resolverPaciente(ctx: Contexto, input: ImportarRecetaInput["paciente"], domicilio: string | null): Promise<{ id: string; nombre: string }> {
   const { tx, session } = ctx;
   const datos = input.datos;
   const existente = await buscarPacientePorIdentificacion(tx, session.tenantId, datos.cuil, datos.dni);
-  // A DNI typed for the alta (the document brought none) that belongs to another paciente: say so on the field.
   if (input.existenteId === null && existente && datos.dni && existente.dni === datos.dni) {
     throw new ValidationError("Ya existe un paciente con ese DNI: volvé a leer la receta para usarlo.", { fields: ["pacienteDni"] });
   }
   if ((existente?.id ?? null) !== input.existenteId) throw new ConflictError(MENSAJE_CAMBIOS_DESDE_LECTURA);
 
   if (!existente) {
-    // The import never stops for a missing DNI, but a new paciente is never created without one (openspec/specs/dni-obligatorio/spec.md).
+    // Reading never stops for a missing DNI, but a new paciente is never created without one (openspec/specs/dni-obligatorio/spec.md).
     if (!datos.dni) throw new ValidationError("Ingresá el DNI del paciente.", { fields: ["pacienteDni"] });
     const alta = await crearPacienteHandler({ tx, session, input: { ...datos, domicilio } });
     await auditar(ctx, "paciente", alta.output.id, TipoAccion.CREAR, { valorNuevo: alta.audit!.valorNuevo! });
@@ -273,7 +220,6 @@ export const importarRecetaCommand = defineCommand({
     if (!esFechaPrescripcionValida(input.fechaPrescripcion, jornadaActual)) {
       throw new ValidationError("La fecha de prescripción no puede ser futura.");
     }
-    // Same rule as the alta and the edit (crear-receta.ts, editar-receta.ts): the validity never starts before the prescription.
     if (input.fechaValidaDesde !== null && input.fechaValidaDesde < input.fechaPrescripcion) {
       throw new ValidationError("La fecha de validez no puede ser anterior a la fecha de prescripción.");
     }
@@ -313,12 +259,8 @@ export const importarRecetaCommand = defineCommand({
     const medico = await resolverMedico(ctx, input.medico);
     const nombresBase = await getNombresParaResumen(tx, session.tenantId, drogaIds, unidadIds);
 
-    // "Recordar esta equivalencia" = add the text as a synonym of the chosen droga (openspec/specs/sinonimos-droga/spec.md):
-    // idempotent for the same droga, a conflict when a vigente synonym points to another one. A text that already IS
-    // a vigente droga's name is never remembered (a synonym cannot repeat a droga's name): it resolves by name.
-    // Their audit rows are written after the receta's, as before.
+    // A synonym cannot repeat a vigente droga's name (openspec/specs/sinonimos-droga/spec.md), so `esNombre` resolves by name without creating an alias.
     const aliasesNuevos: { id: string; valorNuevo: Prisma.InputJsonValue }[] = [];
-    // normalized text -> the synonym it resolved to (`null`: it is a droga's own name, nothing to remember).
     const resueltos = new Map<string, { id: string; drogaId: string } | null>();
     for (const equivalencia of input.equivalencias) {
       const aliasNormalizado = normalizarTextoDroga(equivalencia.aliasTexto);
@@ -344,7 +286,6 @@ export const importarRecetaCommand = defineCommand({
       }
       const sinonimo = resueltos.get(aliasNormalizado);
       if (!sinonimo) continue;
-      // The componentes that showed this text are loaded with the synonym (unless the user already picked one by another name).
       for (const posicion of equivalencia.componentes) {
         const componente = itemsDominio[posicion.item]?.componentes[posicion.componente];
         if (componente && componente.drogaId === sinonimo.drogaId && !componente.drogaAliasId) componente.drogaAliasId = sinonimo.id;

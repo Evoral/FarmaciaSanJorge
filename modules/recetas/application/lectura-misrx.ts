@@ -1,8 +1,6 @@
 /**
- * The MisRx read shared by the QR and the PDF import (openspec/specs/importacion-receta-qr/spec.md, "Emisor MisRx"):
- * token -> MisRx API -> the shared draft. Same contract as ./lectura-rcta.ts: it runs inside the callers' `prepare`
- * step, OUTSIDE any transaction, each caller passes its own messages, and every failure is mapped here to the
- * user-facing error. Neither the token nor any body is ever put in an error.
+ * Shared MisRx read for QR/PDF imports (openspec/specs/importacion-receta-qr/spec.md).
+ * Runs in `prepare` outside any transaction; never exposes token or response body in errors.
  */
 import type { CodigoErrorQr } from "../domain/receta-qr";
 import type { AdvertenciaParser, BorradorReceta } from "../domain/receta-pdf-parser";

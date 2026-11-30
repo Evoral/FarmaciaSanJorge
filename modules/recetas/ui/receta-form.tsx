@@ -1,42 +1,8 @@
 "use client";
 
 /**
- * Crear/editar receta (FASE 6 points 6.1/6.3). A sectioned form that holds
- * one or more ítems, each with one or more componentes -- dynamic rows are
- * plain array state (add/remove buttons). The componentes of an item have
- * no order (migration 0065), and whether one is a principio activo is not
- * asked: the server derives it from the droga's clase (migration 0063).
- * Every row control has a `<label>` and every add/remove control is a real
- * `<button>` (native keyboard operation: Enter/Space activate, Tab moves
- * focus -- no custom mouse-only affordances).
- *
- * V1-V9 (minus V5) are re-validated client-side before submit for instant
- * feedback, mirroring domain/receta.ts EXACTLY -- but the submit still goes
- * through the real command (crearReceta/editarReceta), which re-validates
- * server-side and is the actual source of truth.
- *
- * Submits go through `shared/ui/use-form-submit.ts` (after the client-side
- * checks pass), so a server error keeps every field and row as entered
- * (React 19 would otherwise reset the `<form action>`); the error's
- * `fields` are marked invalid (`shared/ui/field-errors.ts`). A successful
- * submit navigates to the receta, so there is nothing to reset.
- *
- * `importar` mode (openspec/specs/importacion-receta-pdf/spec.md): the same form,
- * prefilled from a read PDF's preview (./nueva-receta.tsx). The paciente/
- * médico pickers are replaced by "Nuevo"/"Existente" panels (with
- * nombre/apellido to confirm when the name split was a guess), drogas the
- * catalog did not match are picked per componente with an optional
- * "recordar esta equivalencia", and the submit goes to `recetas.importar`,
- * which re-derives and re-validates everything server-side.
- *
- * `editar` mode keeps the saved ítems (`inicial`) to tell what is unsaved
- * (the draft as `itemsJson` serializes it vs. the same serialization of the
- * saved ítems, overall and per saved ítem id) and offers "Deshacer cambios"
- * while there is something to undo. Embedded in the /preparaciones toma
- * workspace, `encabezadoFijo` hides paciente/médico and the receta's data
- * (the workspace shows them read-only; they are still submitted unchanged
- * as hidden inputs) and `onBorradorChange` publishes the draft, so the
- * page can preview each changed ítem's ficha técnica before it is saved.
+ * Crear/editar/importar receta form (openspec/specs/importacion-receta-pdf/spec.md).
+ * Client-side checks mirror domain/receta.ts for instant feedback; the server command remains authoritative.
  */
 import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -72,23 +38,17 @@ import { interpretarNumero } from "@/shared/decimal/numero-ingresado";
 interface ComponenteState {
   id?: string;
   drogaId: string;
-  /** Canonical name. */
   drogaNombre: string;
-  /** The synonym the droga was picked by (stored, migration 0069): the picker shows it, with `drogaNombre` as a hint. */
   drogaAliasId?: string | null;
   sinonimo?: string | null;
   cantidad: string;
   unidadMedidaId: string;
   modoExpresion: ModoExpresion;
-  /** CONCENTRACION only (migration 0112): the "por" unit of "5 mg/mL"; "" or omitted = %. */
+  /** CONCENTRACION only: denominator unit (e.g. mL in "5 mg/mL"); "" = %. */
   unidadReferenciaId?: string;
-  /** The picked droga's unidad base: a % is always in it (its magnitude says whether it is weighed or measured). */
   unidadBaseId?: string;
-  /** Migration 0133: true when the picked droga accepts U.I. in recetas. */
   seDosificaEnUi?: boolean;
-  /** `importar` mode: the drug name as printed on the receta. */
   drogaTexto?: string;
-  /** `importar` mode: the catalog had no match -- the user picks it and may remember the equivalence. */
   sinMatch?: boolean;
   recordar?: boolean;
 }
@@ -105,11 +65,10 @@ interface ItemState {
   posologia: string;
   duracionTratamientoDias: string;
   componentes: ComponenteState[];
-  /** UI only: the user typed the cantidad de unidades, so the duración no longer fills it (`crear` mode). */
+  /** UI only: prevents duration auto-fill from overwriting user-entered cantidad. */
   cantidadUnidadesEditada?: boolean;
 }
 
-/** The unit noun the "Cantidad de ..." label reads for each countable forma; any other keeps "unidades". */
 const UNIDAD_POR_FORMA: Partial<Record<FormaFarmaceutica, string>> = {
   CAPSULA: "cápsulas",
   COMPRIMIDO: "comprimidos",
@@ -136,8 +95,6 @@ function nuevoItem(defaultUnidadMedidaId = ""): ItemState {
   };
 }
 
-/** `sinGuardar`: a warning icon next to the label -- the edits on screen are not confirmed yet. */
-/** `sinCambios`: nothing to save yet -- the button stays disabled (grey) until the draft differs from what is stored. */
 function SubmitButton({ label, pending, sinGuardar = false, compacto = false, sinCambios = false }: { label: string; pending: boolean; sinGuardar?: boolean; compacto?: boolean; sinCambios?: boolean }) {
   return (
     <button type="submit" disabled={pending || sinCambios} title={sinCambios ? "No hay cambios para guardar." : undefined} className={compacto ? "btn btn-primary" : "btn btn-primary w-full"}>
@@ -153,8 +110,6 @@ function SubmitButton({ label, pending, sinGuardar = false, compacto = false, si
   );
 }
 
-/** A titled block of the form. */
-/** How one dose is split across capsules/tablets; the value is `fraccionDosisPorUnidad`. */
 const FRACCIONES_DOSIS = [
   { valor: "1", etiqueta: "Dosis entera" },
   { valor: "0.5", etiqueta: "Media dosis (1/2)" },
@@ -162,30 +117,25 @@ const FRACCIONES_DOSIS = [
   { valor: "0.25", etiqueta: "Un cuarto de dosis (1/4)" },
 ] as const;
 
-/** Maps a stored fraction ("0.50", "1.0000") to its option value, so an edited receta preselects the right one. */
+/** Matches stored fraction strings (e.g. "0.50") to option values. */
 function opcionFraccion(valor: string): string {
   return FRACCIONES_DOSIS.find((f) => Number(f.valor) === Number(valor))?.valor ?? valor;
 }
 
-/** Semisolid and powder formas are prepared by mass; every other non-capsular forma by volume. */
+/** Semisolid and powder formas are prepared by mass; other non-capsular formas by volume. */
 const FORMAS_EN_GRAMOS: ReadonlySet<FormaFarmaceutica> = new Set(["CREMA", "GEL", "UNGUENTO", "POLVO"]);
 
-/** Ids of the units a non-capsular forma preselects for its c.s.p. total ("" when the catalog lacks them). */
 interface UnidadesTotalPorDefecto {
   gramoId: string;
   mililitroId: string;
 }
 
-/** The usual unit of the total to prepare: g or mL by forma, none for capsular formas. */
 function unidadTotalPorDefecto(forma: FormaFarmaceutica, defaults: UnidadesTotalPorDefecto): string {
   if (esFormaCapsular(forma)) return "";
   return FORMAS_EN_GRAMOS.has(forma) ? defaults.gramoId : defaults.mililitroId;
 }
 
-/**
- * Switching forma drops the fields it does not use: the fraction outside capsular forms, the c.s.p. total inside them.
- * The total's unit follows the new forma's default unless the user picked a different one.
- */
+/** Clears forma-specific fields when switching; preserves user-chosen total unit. */
 function cambioDeForma(item: ItemState, formaFarmaceutica: FormaFarmaceutica, defaults: UnidadesTotalPorDefecto): Partial<ItemState> {
   if (esFormaCapsular(formaFarmaceutica)) return { formaFarmaceutica, cantidadTotal: "", unidadTotalId: "" };
   const elegidaPorUsuario = item.unidadTotalId !== "" && item.unidadTotalId !== unidadTotalPorDefecto(item.formaFarmaceutica, defaults);
@@ -208,7 +158,6 @@ function FormSection({ title, description, children, id }: { title: string; desc
   );
 }
 
-/** One ítem as the form submits it (`itemsJson`): trimmed strings, `null` for what was left empty. */
 function itemParaEnvio(it: ItemState) {
   return {
     id: it.id,
@@ -232,14 +181,9 @@ function itemParaEnvio(it: ItemState) {
   };
 }
 
-/** An ítem of the draft as it would be submitted (`id` only for an ítem already saved). */
 export type ItemRecetaBorrador = ReturnType<typeof itemParaEnvio>;
 
-/**
- * The ítems with their typed quantities read as the server reads them (`interpretarNumero`): "1,5" -> "1.5". The
- * client pre-check (`validarItemsReceta`) parses with `new Decimal`, which rejects the es-AR comma; an unreadable or
- * ambiguous number ("1.500") throws with `interpretarNumero`'s own message.
- */
+/** Normalizes es-AR decimals before client `validarItemsReceta` (which uses `new Decimal` and rejects commas). */
 function itemsConNumerosCanonicos(items: ItemRecetaBorrador[]): ItemRecetaBorrador[] {
   const leer = (texto: string | null, donde: string): string | null => {
     if (texto === null) return null;
@@ -254,16 +198,12 @@ function itemsConNumerosCanonicos(items: ItemRecetaBorrador[]): ItemRecetaBorrad
   }));
 }
 
-/** `editar` mode: the draft's ítems against the saved ones (`onBorradorChange`). */
 export interface BorradorReceta {
   items: ItemRecetaBorrador[];
-  /** The ítems differ from the saved ones (any change, including added, removed or reordered ítems). */
   sinGuardar: boolean;
-  /** Ids of the saved ítems whose draft differs from what is saved, removed ones included. */
   itemsModificados: string[];
 }
 
-/** Compares the draft with the saved ítems, both serialized as `itemsJson` is. */
 function compararBorrador(itemsJson: string, guardadosJson: string): BorradorReceta {
   const items = JSON.parse(itemsJson) as ItemRecetaBorrador[];
   const guardados = JSON.parse(guardadosJson) as ItemRecetaBorrador[];
@@ -275,7 +215,6 @@ function compararBorrador(itemsJson: string, guardadosJson: string): BorradorRec
   };
 }
 
-/** `2026-09-01` -> `01/09/2026` for the summary (empty stays empty). */
 function fechaVisible(iso: string): string {
   const [y, m, d] = iso.split("-");
   return y && m && d ? `${d}/${m}/${y}` : "";
@@ -287,34 +226,26 @@ export interface RecetaFormInicial {
   medicoId: string;
   medicoLabel: string;
   fechaPrescripcion: string;
-  /** "" when the receta's validity counts from its prescription date. */
   fechaValidaDesde: string;
   origen: OrigenReceta;
   diagnosticoCodigo: string;
   diagnosticoDescripcion: string;
   domicilioPaciente: string;
-  /** Migration 0099: "" = the envío goes to `domicilioPaciente`. */
   domicilioEntrega: string;
   pagada: boolean;
   items: ItemState[];
 }
 
-/** Unit options in server order: masa, volumen, unidades, each smallest unit first. */
-/** The magnitude of a unidad id of the catalog (`undefined` when not chosen / unknown). */
 function magnitudDe(unidadId: string, unidades: readonly UnidadOpcion[]): string | undefined {
   return unidades.find((u) => u.id === unidadId)?.tipoMagnitud;
 }
 
-/**
- * The "por" unit a concentration starts with: the item's total unit when it is masa or volumen (a crema in g ->
- * "mg por g", gotas in mL -> "mg por mL"), else mL. A "por" of another magnitude than the total cannot be computed (V11).
- */
+/** Defaults concentration "por" unit to the total's unit (V11 requires same magnitude), else mL. */
 function referenciaPorDefecto(unidadTotalId: string, unidades: readonly UnidadOpcion[], mililitroId: string): string {
   const magnitud = magnitudDe(unidadTotalId, unidades);
   return magnitud === "MASA" || magnitud === "VOLUMEN" ? unidadTotalId : mililitroId;
 }
 
-/** The item's componentes once its total is in `unidadTotalId`: a "por" unit of another magnitude follows the total. */
 function referenciasSegunTotal(componentes: ComponenteState[], unidadTotalId: string, unidades: readonly UnidadOpcion[]): ComponenteState[] {
   const magnitud = magnitudDe(unidadTotalId, unidades);
   if (magnitud !== "MASA" && magnitud !== "VOLUMEN") return componentes;
@@ -323,15 +254,14 @@ function referenciasSegunTotal(componentes: ComponenteState[], unidadTotalId: st
   );
 }
 
-/** The unit selector's "% del total" option (Concentración only): not a unidad id, never submitted. */
+/** UI sentinel for "% del total" (not a unit id, never submitted). */
 const PORCENTAJE = "%";
 
-/** A % concentration (CONCENTRACION without a "por" unit): its unit is the droga's unidad base, not chosen by the user. */
+/** `%` concentrations use the droga's base unit, not a user-chosen unit. */
 function esPorcentaje(c: Pick<ComponenteState, "modoExpresion" | "unidadReferenciaId">): boolean {
   return c.modoExpresion === "CONCENTRACION" && !c.unidadReferenciaId;
 }
 
-/** The unit patch a % needs (the droga's unidad base, when known); nothing otherwise. The server applies the same rule. */
 function unidadDePorcentaje(c: ComponenteState): Partial<ComponenteState> {
   return esPorcentaje(c) && c.unidadBaseId ? { unidadMedidaId: c.unidadBaseId } : {};
 }
@@ -350,21 +280,14 @@ export interface RecetaFormProps {
   disabled: boolean;
   recetaId?: string;
   inicial?: RecetaFormInicial;
-  /** `importar` mode only. */
   vistaPrevia?: VistaPreviaImportacion;
-  /** `cotizaciones.calcular`: show the live price in every mode (openspec/specs/presupuesto-receta/spec.md). */
   puedePresupuestar?: boolean;
-  /** `cotizaciones.costo.ver`: show the live costo de insumos in every mode. */
   puedeVerCosto?: boolean;
-  /** `editar` mode only: where to come back after saving when the form is embedded in another screen (an internal /preparaciones path, re-validated by the action -- domain/avisos-generacion.ts#retornoDeEdicion). */
   volverA?: string;
-  /** `editar` mode only: paciente, médico and the receta's data are shown read-only by the embedding screen -- not rendered here, submitted unchanged. */
   encabezadoFijo?: boolean;
-  /** `editar` mode only: called with the draft whenever its ítems change (and once on mount). */
   onBorradorChange?: (borrador: BorradorReceta) => void;
 }
 
-/** The receta form's starting state for an imported PDF: the draft's data plus the catalog matches. */
 function itemsDesdeVistaPrevia(vista: VistaPreviaImportacion, defaults: UnidadesTotalPorDefecto): ItemState[] {
   return vista.borrador.items.map((item, itemIdx) => ({
     descripcion: "",
@@ -395,12 +318,12 @@ function itemsDesdeVistaPrevia(vista: VistaPreviaImportacion, defaults: Unidades
   }));
 }
 
-/** `undefined` instead of `null`: the paciente/médico schemas take optional strings, and JSON drops `undefined`. */
+/** Maps `null` to `undefined` because JSON.stringify drops `undefined` for optional schema fields. */
 function opcional(valor: string | null | undefined): string | undefined {
   return valor ?? undefined;
 }
 
-/** The permisos each mode's action exercises: saving a receta also (re)generates its fichas técnicas (application/generar-fichas-y-cotizaciones.ts). Drives the cuenta de sector's "who is acting" prompt (shared/ui/use-form-submit.ts). */
+/** Permissions exercised on submit (includes `fichas.generar` for post-commit auto-generation), used by `conOperador`. */
 const ACCIONES_POR_MODO = {
   crear: ["recetas.crear", "fichas.generar"],
   importar: ["recetas.crear", "fichas.generar"],
@@ -415,8 +338,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
   const formRef = useRef<HTMLFormElement>(null);
   const router = useRouter();
 
-  // Idempotency key of this alta (openspec/specs/alta-receta-idempotente/spec.md): kept across retries, renewed after a success.
-  // Adjusted during render when a new result arrives (React's "store information from previous renders" pattern).
+  // Idempotency key (openspec/specs/alta-receta-idempotente/spec.md): kept across retries, renewed on success.
   const [envio, setEnvio] = useState(() => ({ id: crypto.randomUUID(), estado: state }));
   if (envio.estado !== state) {
     setEnvio({ id: state.status === "success" ? crypto.randomUUID() : envio.id, estado: state });
@@ -428,23 +350,16 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
   const [medicoLabel, setMedicoLabel] = useState(inicial?.medicoLabel ?? "");
   const borrador = importacion?.borrador ?? null;
   const [fechaPrescripcion, setFechaPrescripcion] = useState(borrador?.fechaPrescripcion ?? inicial?.fechaPrescripcion ?? "");
-  // `crear` / `editar` modes: a receta whose "válida desde" differs from its prescription date (its month of validity
-  // counts from it). Switched off, the field is not submitted: the validity goes back to the prescription date.
+  // When switched off, `fechaValidaDesde` is omitted so validity falls back to `fechaPrescripcion`.
   const [conValidaDesde, setConValidaDesde] = useState(!!inicial?.fechaValidaDesde);
   const [fechaValidaDesde, setFechaValidaDesde] = useState(inicial?.fechaValidaDesde ?? "");
   const fechaValidaDesdeId = useId();
   const [diagnosticoCodigo, setDiagnosticoCodigo] = useState(borrador?.diagnosticoCodigo ?? inicial?.diagnosticoCodigo ?? "");
   const [diagnosticoDescripcion, setDiagnosticoDescripcion] = useState(borrador?.diagnosticoDescripcion ?? inicial?.diagnosticoDescripcion ?? "");
-  // Stored on the receta, not on the paciente (migration 0070); the PDF import prefills it.
   const [domicilioPaciente, setDomicilioPaciente] = useState(borrador?.domicilioPaciente ?? importacion?.paciente.existente?.domicilio ?? inicial?.domicilioPaciente ?? "");
-  // Migration 0099 (openspec/specs/domicilios/spec.md): where the envío goes, "" = the domicilio above. Prefilled from the
-  // cliente: the imported one matched by the preview, or the one picked in the manual alta (`elegirPaciente`).
   const [domicilioEntrega, setDomicilioEntrega] = useState(importacion?.paciente.existente?.domicilioEntrega ?? inicial?.domicilioEntrega ?? "");
   const pacienteElegidoRef = useRef<string | null>(null);
-  // Migration 0071: `crear` / `importar` create the receta already paid; `editar` can mark a payment forgotten at the alta.
   const [pagada, setPagada] = useState(inicial?.pagada ?? false);
-  // Manual alta is always PRESENCIAL; an edit keeps the receta's own origen (domain/receta.ts's validarOrigenCargaManual);
-  // an import is DIGITAL_PDF.
   const origen: OrigenReceta = importacion ? "DIGITAL_PDF" : (inicial?.origen ?? "PRESENCIAL");
   const unidadMgId = unidades.find((u) => u.simbolo.toLowerCase() === "mg")?.id ?? "";
   const unidadesTotal: UnidadesTotalPorDefecto = {
@@ -452,14 +367,12 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
     mililitroId: unidades.find((u) => u.simbolo.toLowerCase() === "ml")?.id ?? "",
   };
   const [items, setItems] = useState<ItemState[]>(() => (importacion ? itemsDesdeVistaPrevia(importacion, unidadesTotal) : (inicial?.items ?? [nuevoItem(unidadMgId)])));
-  // `importar` mode: the people to create (only used when the preview found no existing one).
   const [pacienteNuevo, setPacienteNuevo] = useState(() => ({
     nombre: borrador?.paciente.nombre?.nombre ?? "",
     apellido: borrador?.paciente.nombre?.apellido ?? "",
     confirmado: !(borrador?.paciente.nombre?.requiereConfirmacion ?? false),
-    // Never in the imported file: typed by the user, optional.
     telefono: "",
-    // Typed by the user only when the document brings none: a new paciente cannot be created without a DNI.
+    // Document brings no DNI: reading proceeds, but a new paciente requires one (openspec/specs/dni-obligatorio/spec.md).
     dni: "",
   }));
   const [medicoNuevo, setMedicoNuevo] = useState(() => ({
@@ -470,7 +383,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
     matriculaJurisdiccion: (borrador?.medico.matriculaJurisdiccion ?? "PROVINCIAL") as JurisdiccionMatricula,
   }));
   const [clientError, setClientError] = useState<string | null>(null);
-  // "Deshacer cambios" also hides the server error it answered (a new submit brings its own state).
+  // "Deshacer cambios" also dismisses the last server error.
   const [errorDescartado, setErrorDescartado] = useState<RecetaActionState | null>(null);
   const encabezadoOculto = mode === "editar" && encabezadoFijo;
 
@@ -483,7 +396,6 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
 
   useEffect(() => {
     if (state.status === "success" && state.id) {
-      // Created -> the list with its success banner; edited -> the receta. Notices are codes only (domain/avisos-generacion.ts).
       router.push(state.redirigirA ?? `/recetas/${state.id}`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -491,7 +403,6 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
 
   useFieldErrors(formRef, errorFieldsOf(state));
 
-  // `editar` mode: what is unsaved. The ítems as they would be submitted vs. the saved ones, same serialization.
   const itemsJson = JSON.stringify(items.map(itemParaEnvio));
   const guardadosJson = useMemo(() => (mode === "editar" && inicial ? JSON.stringify(inicial.items.map(itemParaEnvio)) : null), [mode, inicial]);
   const itemsSinGuardar = guardadosJson !== null && itemsJson !== guardadosJson;
@@ -500,7 +411,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
     !!inicial &&
     (pacienteId !== inicial.pacienteId || medicoId !== inicial.medicoId || fechaPrescripcion !== inicial.fechaPrescripcion || diagnosticoCodigo !== inicial.diagnosticoCodigo || diagnosticoDescripcion !== inicial.diagnosticoDescripcion || domicilioPaciente !== inicial.domicilioPaciente || domicilioEntrega !== inicial.domicilioEntrega || pagada !== inicial.pagada || (conValidaDesde ? fechaValidaDesde : "") !== inicial.fechaValidaDesde);
 
-  // The embedding screen's callback may change identity on every render: only the draft's changes publish it.
+  // Read callback via ref so parent re-renders do not re-trigger the effect.
   const onBorradorChangeRef = useRef(onBorradorChange);
   useEffect(() => {
     onBorradorChangeRef.current = onBorradorChange;
@@ -537,7 +448,6 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
     return items.map(itemParaEnvio);
   }
 
-  /** `editar` mode: back to the saved receta (the form's own state; nothing is submitted). */
   function restablecer() {
     if (!inicial) return;
     setItems(inicial.items);
@@ -557,7 +467,6 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
     setErrorDescartado(state);
   }
 
-  /** `recetas.importar`'s input (application/importar-receta.ts) -- the server re-matches and re-validates all of it. */
   function payloadImportacion(): ImportarRecetaWireInput | null {
     if (!importacion) return null;
     const { paciente, medico } = importacion;
@@ -573,7 +482,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
       diagnosticoDescripcion,
       domicilioPaciente,
       domicilioEntrega,
-      // Only the document's own domicilio, unchanged, updates the cliente (openspec/specs/domicilios/spec.md).
+      // Only an unchanged document domicilio updates the cliente (openspec/specs/domicilios/spec.md).
       domicilioDelDocumento: !!b.domicilioPaciente && domicilioPaciente.trim() === b.domicilioPaciente.trim(),
       pagada,
       paciente: {
@@ -603,7 +512,6 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
         },
       },
       items: itemsParaEnvio(),
-      // `componentes`: where the text was printed -- the server loads them with the remembered synonym.
       equivalencias: items.flatMap((it, itemIdx) =>
         it.componentes.flatMap((c, compIdx) =>
           c.sinMatch && c.recordar && c.drogaId && c.drogaTexto ? [{ aliasTexto: c.drogaTexto, drogaId: c.drogaId, componentes: [{ item: itemIdx, componente: compIdx }] }] : [],
@@ -612,7 +520,6 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
     };
   }
 
-  /** `importar` mode's own pre-checks (the pickers' "elegí paciente/médico" does not apply). */
   function errorImportacion(): string | null {
     if (!importacion) return null;
     if (importacion.paciente.existente?.dadoDeBaja) return "El paciente está dado de baja: reactivalo antes de importar la receta.";
@@ -653,7 +560,6 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
     onSubmit(e);
   }
 
-  // Summary (aside): what will be saved, readable at a glance before submitting.
   const pacienteResumen = importacion
     ? importacion.paciente.existente
       ? `${importacion.paciente.existente.nombre} ${importacion.paciente.existente.apellido}`
@@ -666,16 +572,13 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
     : medicoLabel;
   const totalComponentes = items.reduce((sum, it) => sum + it.componentes.length, 0);
   const cancelarHref = mode !== "editar" ? "/recetas" : !volverA && recetaId ? `/recetas/${recetaId}` : null;
-  // `crear` reads "pagada" from the form; `importar` sends it inside `importacionJson`; `editar` sends a hidden "true"/"false" (an unchecked box would read as "leave it").
+  // `editar` sends explicit "true"/"false" because an unchecked checkbox would omit the field (meaning "unchanged").
   const pagoPanel = { pagada, onChange: setPagada, disabled, name: mode === "crear" ? "pagada" : undefined };
-  // With the presupuesto panel, the paid switch lives inside it (it needs the total); otherwise it stays in the resumen.
+  // PagoSwitch lives inside PresupuestoPanel when pricing is visible so it can show the total.
   const mostrarPrecio = puedePresupuestar || puedeVerCosto;
   const errorVisible = clientError ?? (state.status === "error" && state !== errorDescartado ? state.message : null);
 
-  /**
-   * A cliente picked in the alta/edit shows its own domicilios (openspec/specs/domicilios/spec.md); one it does not have keeps
-   * what was typed. The last pick wins if two lookups overlap. Typing a domicilio here never changes the cliente.
-   */
+  /** Prefills domicilios from picked cliente (latest pick wins on overlapping requests); typing here never mutates cliente. */
   function elegirPaciente(id: string, label: string) {
     const cambio = id !== pacienteId;
     setPacienteId(id);
@@ -689,7 +592,6 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
     });
   }
 
-  // Next to the paciente: the picker (crear/editar) or the imported paciente's panel (importar).
   const campoDomicilioPaciente = (
     <div className="field">
       <label htmlFor={domicilioPacienteId} className="field-label">
@@ -732,7 +634,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
       {mode === "editar" && recetaId ? <input type="hidden" name="id" value={recetaId} /> : null}
       {mode === "crear" ? <input type="hidden" name="envioId" value={envioId} /> : null}
       {mode === "editar" && volverA ? <input type="hidden" name="volverA" value={volverA} /> : null}
-      {/* The toma workspace (encabezadoOculto) has no payment switch: no field, so the edit leaves the payment as it is. */}
+      {/* Omitted when `encabezadoOculto` (toma workspace) so the edit leaves payment unchanged. */}
       {mode === "editar" && !encabezadoOculto ? <input type="hidden" name="pagada" value={String(pagada)} /> : null}
       <input type="hidden" name="pacienteId" value={pacienteId} />
       <input type="hidden" name="medicoId" value={medicoId} />
@@ -754,7 +656,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
         </>
       ) : null}
       {encabezadoOculto ? (
-        // Not shown here, submitted unchanged (the `version*` fields above still guard against a concurrent edit).
+        // Submitted unchanged when hidden; `version*` fields still guard against concurrent edits.
         <>
           <input type="hidden" name="fechaPrescripcion" value={fechaPrescripcion} />
           {conValidaDesde ? <input type="hidden" name="fechaValidaDesde" value={fechaValidaDesde} /> : null}
@@ -795,7 +697,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
                   />
                   <div className="mt-3 grid gap-3 @sm:grid-cols-2">
                     {importacion.borrador.paciente.dni ? null : (
-                      // The document brings no DNI: the import goes on, but the new paciente needs one (openspec/specs/dni-obligatorio/spec.md).
+                      // Document brings no DNI: new paciente requires one (openspec/specs/dni-obligatorio/spec.md).
                       <div className="field">
                         <label htmlFor={`${personaIdBase}-paciente-dni`} className="field-label">
                           DNI
@@ -892,7 +794,6 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
           </>
         ) : encabezadoOculto ? null : (
           <FormSection id={`${personaIdBase}-personas`} title="Paciente y médico" description="Escribí para buscar. Si no existe, lo creás desde la misma lista.">
-            {/* Container query for the same reason as "Datos de la receta": side by side only when the column itself is wide. */}
             <div className="@container">
             <div className="grid gap-5 @3xl:grid-cols-2">
               <PacientePicker
@@ -910,7 +811,6 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
                 }}
                 disabled={disabled}
               />
-              {/* Only once a paciente is chosen (searched or just created): the domicilios belong to that cliente. */}
               {pacienteId ? (
                 <>
                   {campoDomicilioPaciente}
@@ -924,12 +824,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
 
         {encabezadoOculto ? null : (
           <FormSection id={`${personaIdBase}-datos`} title="Datos de la receta">
-            {/*
-              Container query, not viewport: this column shares the screen with the app nav and the 22rem resumen aside,
-              so at xl viewports it is only ~600px wide. The `auto` track takes the fecha group's max-content (date +
-              validez toggle, ~27rem) and the fr tracks collapse to zero, overlapping Origen/CIE-10/Diagnóstico.
-              Four columns need ~57rem of the column itself.
-            */}
+            {/* `@container` prevents the `auto` fecha track from collapsing the `fr` tracks in narrow split columns. */}
             <div className="@container">
             <div className="grid gap-4 @lg:grid-cols-2 @5xl:grid-cols-[auto_minmax(0,1fr)_8rem_minmax(0,2fr)]">
               <div className="flex flex-wrap items-end gap-4">
@@ -960,8 +855,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
                       disabled={disabled}
                       value={fechaValidaDesde}
                       onValueChange={setFechaValidaDesde}
-                      // An edit that keeps the saved date is not re-checked (editar-receta.ts): only the prescription bounds it.
-                      // Otherwise it must fall from one month back to the end of the current month (the prescription itself may be older).
+                      // Unchanged `fechaValidaDesde` on edit is not re-checked (bounded only by prescription); changed dates must be within 1 month back to end of current month.
                       min={mode === "editar" && fechaValidaDesde === inicial?.fechaValidaDesde ? fechaPrescripcion : [fechaPrescripcion, fechaPrescripcionMinima(jornadaDe(new Date()))].sort().at(-1)}
                       max={mode === "editar" && fechaValidaDesde === inicial?.fechaValidaDesde ? undefined : ultimoDiaDelMes(jornadaDe(new Date()))}
                     />
@@ -1079,7 +973,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
                       value={item.duracionTratamientoDias}
                       onValueChange={(valor) => {
                         const duracionTratamientoDias = valor;
-                        // Manual alta: one cápsula/comprimido a day is the common case, so the duración fills the cantidad until the user types one.
+                        // Manual alta: assume 1/day for capsular formas until user edits cantidadUnidades.
                         const autocompletar = mode === "crear" && esFormaCapsular(item.formaFarmaceutica) && !item.cantidadUnidadesEditada && duracionTratamientoDias.trim().length > 0;
                         actualizarItem(itemIdx, autocompletar ? { duracionTratamientoDias, cantidadUnidades: duracionTratamientoDias } : { duracionTratamientoDias });
                       }}
@@ -1157,7 +1051,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
 
                   <ol>
                     {item.componentes.map((c, compIdx) => (
-                      // pb-20: room below the row for the "Por" selector, which hangs under Unidad.
+                      // pb-20 reserves space for the "Por" selector positioned below Unidad.
                       <li key={compIdx} data-fila={`receta-componente-${itemIdx}`} className={c.modoExpresion === "CONCENTRACION" && !esPorcentaje(c) ? "repeat-row pb-20" : "repeat-row"}>
                         {importacion && c.drogaTexto ? (
                           <p className="flex w-full flex-wrap items-center gap-2 text-xs text-zinc-600">
@@ -1178,7 +1072,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
                             selectedSinonimo={c.sinonimo}
                             selectedSinonimoId={c.drogaAliasId}
                             onSelect={(droga) => {
-                              // A new pick (or a clear) always replaces the synonym: it belongs to the droga it was picked with.
+                              // A new pick (or clear) replaces the synonym because it belongs to the previous droga.
                               const esUiActual = magnitudDe(c.unidadMedidaId, unidades) === "ACTIVIDAD";
                               const unidadMedidaId = droga
                                 ? esPorcentaje(c) || (esUiActual && !droga.seDosificaEnUi)
@@ -1208,7 +1102,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
                             onChange={(e) => {
                               const modoExpresion = e.target.value as ModoExpresion;
                               const cantidad = modoExpresion === "CS" || modoExpresion === "CSP" ? "" : c.cantidad;
-                              // Concentración starts as the usual "mg por mL"; leaving it drops the "por" unit.
+                              // Concentration defaults to "mg por mL"; leaving concentration clears the "por" unit.
                               const esUiActual = magnitudDe(c.unidadMedidaId, unidades) === "ACTIVIDAD";
                               const patchUnidades =
                                 modoExpresion === "CONCENTRACION" && c.modoExpresion !== "CONCENTRACION"
@@ -1229,7 +1123,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
                             aria-label={`Componente ${compIdx + 1}: modo de expresión`}
                             className="input input-sm"
                           >
-                            {/* No concentration on cápsulas/comprimidos (V10); one already chosen stays visible so its value is not silently re-read as another mode. */}
+                            {/* V10 forbids concentration on capsular formas; keep if already present so it is not silently re-interpreted. */}
                             {MODOS_EXPRESION.filter((m) => m !== "CONCENTRACION" || !esFormaCapsular(item.formaFarmaceutica) || c.modoExpresion === "CONCENTRACION").map((m) => (
                               <option key={m} value={m}>
                                 {MODO_EXPRESION_LABELS[m]}
@@ -1253,7 +1147,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
                           </div>
                         ) : null}
 
-                        {/* Unidad stays in line with Droga / Modo / Valor; "Por" hangs right under it (the row is bottom-aligned). */}
+                        {/* "Por" hangs below Unidad so the main row stays bottom-aligned. */}
                         <div className="relative w-36">
                           <div className="field">
                             <label htmlFor={`item-${itemIdx}-comp-${compIdx}-unidad`} className="field-label">
@@ -1302,7 +1196,7 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
                                 aria-label={`Componente ${compIdx + 1}: concentración por`}
                                 className="input input-sm"
                               >
-                                {/* Only units of the total's magnitude: a crema in g offers "por g", never "por mL" (V11). */}
+                                {/* V11: "por" unit must match total's magnitude. */}
                                 {unidades
                                   .filter((u) => (u.tipoMagnitud === "MASA" || u.tipoMagnitud === "VOLUMEN") && (u.tipoMagnitud === (magnitudDe(item.unidadTotalId, unidades) ?? u.tipoMagnitud) || u.id === c.unidadReferenciaId))
                                   .map((u) => (
@@ -1353,10 +1247,8 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
         </section>
       </div>
 
-      {/* In the toma workspace the resumen sits right below the ítems (and above the fichas técnicas) at every width, never as a sticky side column. */}
+      {/* Toma workspace: compact bar below items (above fichas), shown only when there are unsaved changes or an error. */}
       {encabezadoOculto ? (
-        // Toma workspace: one compact bar right below the ítems (and above the fichas técnicas) at every width -- only once
-        // there is something to save (or a save error to show): with nothing edited it was just noise above the fichas.
         itemsSinGuardar || errorVisible ? (
         <section aria-labelledby={`${personaIdBase}-resumen`} className="panel bg-zinc-50">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
@@ -1484,12 +1376,7 @@ interface NombreAConfirmarProps {
   onChange: (patch: Partial<{ nombre: string; apellido: string; confirmado: boolean }>) => void;
 }
 
-/**
- * Nombre/apellido of a person the import will create. With 3+ words the
- * split is a guess (spec "Separación de nombres"), so the user must confirm
- * it -- editing either field also counts as reviewing it, but the explicit
- * checkbox is what unlocks the submit.
- */
+/** For 3+ word names the split is a guess (spec "Separación de nombres"); explicit checkbox unlocks submit. */
 function NombreAConfirmar({ idBase, quien, nombreCompleto, requiereConfirmacion, valor, onChange }: NombreAConfirmarProps) {
   return (
     <div className="flex flex-col gap-3">

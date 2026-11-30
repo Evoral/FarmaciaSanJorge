@@ -1,15 +1,7 @@
 /**
- * HTTP adapter to the MisRx receta API (openspec/specs/importacion-receta-qr/spec.md, "Emisor MisRx"): GETs ONE
- * constant endpoint with the receta's token as the only variable part, and hands back the parsed JSON for the pure
- * mapper (domain/receta-misrx.ts). Same rules as the RCTA adapter (./receta-rcta-api.server.ts): failures are return
- * values, nothing is logged, bodies are capped, no redirects.
- *
- * Classification: the API answers an unknown token with HTTP 404 and `{"detail":"Número de Órden inexistente o no
- * valido"}` (checked 2026-10-27), so only a 404 carrying that JSON means "no such receta"; a bare 404 means the
- * endpoint moved.
- *   - 2xx: not JSON / over the cap / unparseable -> FORMATO_INESPERADO; an empty body -> QR_INVALIDO
- *   - 404 whose JSON body says "inexistente", and 400 / 422 -> QR_INVALIDO
- *   - anything else, network error, timeout, redirect -> RCTA_NO_DISPONIBLE ("the emisor could not be reached")
+ * HTTP adapter for MisRx API (openspec/specs/importacion-receta-qr/spec.md).
+ * Never logs or throws (failures are return values). Only a 404 with JSON matching `"inexistente"` means
+ * `QR_INVALIDO`; a bare 404 means the endpoint moved (`RCTA_NO_DISPONIBLE`).
  */
 import "server-only";
 import type { CodigoErrorQr } from "../domain/receta-qr";
@@ -45,7 +37,7 @@ async function clasificar(respuesta: Response): Promise<ResultadoConsultaRcta> {
   return fallo(status === 400 || status === 422 ? "QR_INVALIDO" : "RCTA_NO_DISPONIBLE");
 }
 
-/** `token` must already be the canonical lowercase dashed UUID from `extraerTokenMisrx` (re-checked, sent exactly as given). */
+/** `token` must already be the canonical lowercase UUID from `extraerTokenMisrx`. */
 export async function consultarRecetaMisrx(token: string): Promise<ResultadoConsultaRcta> {
   if (!RE_TOKEN_MISRX.test(token)) return fallo("QR_INVALIDO");
   try {

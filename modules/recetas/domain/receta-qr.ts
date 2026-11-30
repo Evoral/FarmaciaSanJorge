@@ -1,15 +1,10 @@
 /**
- * Pure rules of the receta QR import (importacion-receta-qr spec, R1).
- * The text a USB scanner types (or a camera decodes) is NEVER used as a
- * fetch target: the only thing taken from it is the receta's hash -- a
- * maximal run of exactly 64 hex characters -- which the HTTP adapter then
- * appends to a CONSTANT endpoint. Everything else (scheme, host, path) is
- * ignored, except that a URL on a foreign host is rejected outright so a
- * link pointing elsewhere never reaches the network layer.
+ * Pure QR/link rules for RCTA receta import (openspec/specs/importacion-receta-qr/spec.md).
+ * Scanned text is never a fetch target: only the 64-hex hash is extracted against a constant endpoint,
+ * and URLs on foreign hosts are rejected outright.
  */
 import type { AdvertenciaParser, BorradorReceta } from "./receta-pdf-parser";
 
-/** Why a QR read failed. The adapter and the mapper report these; the use case turns them into errors. */
 export type CodigoErrorQr = "QR_INVALIDO" | "RCTA_NO_DISPONIBLE" | "FORMATO_INESPERADO";
 
 export const MENSAJES_LECTURA_QR: Readonly<Record<CodigoErrorQr, string>> = {
@@ -18,10 +13,6 @@ export const MENSAJES_LECTURA_QR: Readonly<Record<CodigoErrorQr, string>> = {
   FORMATO_INESPERADO: "RCTA devolvió la receta en un formato inesperado. Importá el PDF.",
 };
 
-/**
- * The PDF import reads the receta through RCTA too (openspec/specs/importacion-receta-pdf/spec.md, "Lectura por RCTA"), so the
- * same failures need messages that do not send the user back to the PDF. `SIN_LINK`: the PDF has no RCTA link.
- */
 export const MENSAJES_LECTURA_PDF: Readonly<Record<CodigoErrorQr | "SIN_LINK", string>> = {
   SIN_LINK: "El PDF no trae el link de verificación de RCTA (\"Ver Link\") ni un QR de MisRx legible: no se puede importar. Cargá la receta a mano.",
   QR_INVALIDO: "RCTA no encontró la receta de este PDF. Cargala a mano.",
@@ -29,38 +20,23 @@ export const MENSAJES_LECTURA_PDF: Readonly<Record<CodigoErrorQr | "SIN_LINK", s
   FORMATO_INESPERADO: "RCTA devolvió la receta en un formato inesperado. Cargala a mano.",
 };
 
-/** Same draft + notices the PDF parser produces, or a coded failure with its user-facing message. */
 export type ResultadoLecturaQr =
   | { ok: true; borrador: BorradorReceta; advertencias: AdvertenciaParser[] }
   | { ok: false; codigo: CodigoErrorQr; mensaje: string };
 
 const HOST_EMISOR = "verumrp.com.ar";
-/** A hex run that is neither preceded nor followed by another hex character. */
 const RE_HASH = /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/gi;
-/**
- * A real URL prefix ("https://"); anything else is treated as scanner noise, not as a link.
- * Deliberate narrowing of spec P17: "https:evil.com/<hash>" or "https:/evil.com/<hash>"
- * (no "//") is NOT host-checked and yields the hash. Harmless: the text is never a fetch
- * target; only the hash is used, always against the constant endpoint.
- */
+/** Requires `://` so garbled scanner punctuation falls back to hash scan (harmless: only hash is fetched). */
 const RE_ESQUEMA_URL = /^[a-z][a-z0-9+.-]*:\/\//i;
 
 function esHostDelEmisor(hostname: string): boolean {
-  // An absolute host ("verumrp.com.ar.") is the same host.
   const host = hostname.toLowerCase().replace(/\.$/, "");
   return host === HOST_EMISOR || host.endsWith(`.${HOST_EMISOR}`);
 }
 
 /**
- * The receta hash found in `texto` in its canonical UPPERCASE form (RCTA's
- * decrypter is CASE-SENSITIVE: it answers "Recipe does not exists" to the same
- * hash lowercased, and the QR link prints it uppercase), or `null` when there is none,
- * the candidates disagree (two DIFFERENT 64-hex runs), or the text is a
- * well-formed URL (scheme + "//") on a host other than the emisor's. Lenient
- * on purpose about everything else -- case and the punctuation a scanner with
- * the wrong keyboard layout garbles ("https;--verumrp.com.ar-prescripcion-<hash>",
- * "https:--verumrp.com.ar-..."): without a real "scheme://" prefix the text is
- * not host-checked and only the 64-hex scan applies.
+ * Returns uppercase 64-hex hash (RCTA decrypter is case-sensitive and rejects lowercase),
+ * or `null` on missing/ambiguous hash or a well-formed URL on a foreign host.
  */
 export function extraerHashRcta(texto: string): string | null {
   const limpio = texto.trim();
@@ -81,10 +57,7 @@ export function extraerHashRcta(texto: string): string | null {
   return [...hashes][0]!;
 }
 
-/**
- * The receta hash of a PDF: its RCTA verification link ("Ver Link") carries the same hash as the QR printed next to
- * it, so the PDF import reads RCTA like the QR import instead of decoding the QR image. `null` when no link yields one.
- */
+/** Extracts RCTA hash from PDF "Ver Link" annotations instead of decoding the QR image. */
 export function hashDeLinksPdf(links: readonly { uri: string }[]): string | null {
   for (const link of links) {
     const hash = extraerHashRcta(link.uri);

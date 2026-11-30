@@ -1,15 +1,8 @@
 "use client";
 
 /**
- * `/recetas/nuevo`: the manual receta form plus the two imports, "Importar
- * desde PDF" and "Importar con QR". Whichever reads a receta swaps the manual
- * form for the SAME RecetaForm in `importar` mode, prefilled with the preview;
- * discarding it goes back to the manual form. Only one import is active at a
- * time: reading another one replaces the previous. Each new reading remounts
- * the form (`key`), so no state from a previous receta survives. A successful
- * reading also remounts the OTHER panel (its `key` carries the other source's
- * reading count), which drops that panel's stale error; the active panel is
- * never remounted by its own reading.
+ * `key={totalLecturas}` remounts `RecetaForm` on each reading so stale state never leaks;
+ * cross-keyed import panels clear the other panel's stale error without remounting the active one.
  */
 import { useState } from "react";
 import { ImportarRecetaPdf } from "./importar-receta-pdf";
@@ -23,7 +16,6 @@ export interface NuevaRecetaProps {
   unidades: UnidadOpcion[];
   puedePresupuestar: boolean;
   puedeVerCosto?: boolean;
-  /** The farmacia's modo del lector for the QR panel. */
   modoLectorFarmacia: ModoLectorQr;
   tenantId: string;
 }
@@ -46,7 +38,6 @@ export function NuevaReceta({ unidades, puedePresupuestar, puedeVerCosto = false
           <h2>Importar una receta digital</h2>
           <p>Precarga el formulario. No se guarda nada hasta que confirmes.</p>
         </div>
-        {/* Container: the PDF/QR rows go side by side only when the panel itself fits the 26rem form plus readable text. */}
         <div className="@container divide-y divide-zinc-100">
           <ImportarRecetaPdf key={`pdf-${lecturas.QR}`} importando={vistaPrevia?.fuente === "PDF"} onLeida={onLeida} onDescartar={onDescartar} />
           <ImportarRecetaQr key={`qr-${lecturas.PDF}`} importando={vistaPrevia?.fuente === "QR"} onLeida={onLeida} onDescartar={onDescartar} autoEnfocar={totalLecturas === 0}

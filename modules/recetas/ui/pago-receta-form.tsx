@@ -1,11 +1,6 @@
 "use client";
 
-/**
- * Mark / unmark a receta as paid from its detail (migration 0071, openspec/specs/pago-receta/spec.md). The same "Pagada" switch
- * as the alta (./pago-switch.tsx), saved as soon as it is toggled: it flips optimistically and falls
- * back to the server's value if the action fails. `pagadaEn` / `pagadaPorId` are set by the server, the switch only
- * says which state it asks for.
- */
+/** Detail-page payment toggle (openspec/specs/pago-receta/spec.md): optimistic update; server sets `pagadaEn`/`pagadaPorId`. */
 import { useOptimistic, useState, useTransition } from "react";
 import { FormMessage } from "@/shared/ui/form-parts";
 import { marcarPagoRecetaAction } from "./actions";
@@ -14,9 +9,8 @@ import { PagoSwitch } from "./pago-switch";
 
 export interface PagoRecetaFormProps {
   recetaId: string;
-  /** The receta's current payment. */
   pagada: boolean;
-  /** `false` for an ENTREGADA receta (domain/pago.ts#puedeDesmarcarPago): once paid, the switch is locked on. */
+  /** `false` for ENTREGADA recetas: once paid, cannot be unmarked. */
   puedeDesmarcar: boolean;
 }
 

@@ -1,17 +1,5 @@
 "use client";
 
-/**
- * Presentation of `/recetas`' current page of results. Purely visual: the
- * server already filtered, paginated and decided what each row allows
- * (`editable`, `anulable`); this component only renders it.
- *
- * - Desktop: table with row selection, client-side sort of THIS page
- *   (stated in the toolbar, never implied to be global), whole-row click
- *   to open, a quiet inline "Editar" and a "..." menu for the rest
- *   (destructive last).
- * - Phones: the same rows as a stacked record list.
- * - Selection drives a floating bar (copy the Nº of the selected recetas).
- */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ArrowUpDown, Ban, Camera, Copy, Eye, FileText, Pencil, Stethoscope, Store, X, type LucideIcon } from "lucide-react";
@@ -34,9 +22,7 @@ export interface RecetaRow {
   ingreso: string;
   ingresoKey: string;
   estado: string;
-  /** Position of `estado` in the workflow, to sort by estado in flow order. */
   estadoOrden: number;
-  /** Migration 0071: the receta was paid. */
   pagada: boolean;
   editable: boolean;
   anulable: boolean;
@@ -44,11 +30,8 @@ export interface RecetaRow {
 
 export interface RecetasTableProps {
   rows: readonly RecetaRow[];
-  /** Total matches across all pages (server count). */
   total: number;
-  /** Rendered instead of the table when `rows` is empty. */
   empty: ReactNode;
-  /** Rendered under the rows (pagination). */
   footer?: ReactNode;
 }
 
@@ -94,7 +77,7 @@ export function RecetasTable({ rows, total, empty, footer }: RecetasTableProps) 
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const selectAllRef = useRef<HTMLInputElement>(null);
 
-  // A new page of results (navigation) drops a selection that no longer applies.
+  // Reset selection and sort when navigating to a new page of results.
   const rowsSignature = rows.map((row) => row.id).join(",");
   const [seenSignature, setSeenSignature] = useState(rowsSignature);
   if (rowsSignature !== seenSignature) {
@@ -148,7 +131,7 @@ export function RecetasTable({ rows, total, empty, footer }: RecetasTableProps) 
   }
 
   function openRow(event: MouseEvent<HTMLTableRowElement>, id: string) {
-    // Controls inside the row keep their own behavior; text selection is not a click.
+    // Keep inner controls interactive and ignore text-selection drags.
     if ((event.target as HTMLElement).closest("a, button, input, label")) return;
     if (window.getSelection()?.toString()) return;
     router.push(`/recetas/${id}`);
@@ -186,7 +169,6 @@ export function RecetasTable({ rows, total, empty, footer }: RecetasTableProps) 
         ) : null}
       </div>
 
-      {/* Desktop / tablet: table. */}
       <div className="table-wrap hidden md:block">
         <table className="data-table">
           <caption className="sr-only">Recetas. Ordenar una columna reordena solo esta página.</caption>
@@ -273,7 +255,6 @@ export function RecetasTable({ rows, total, empty, footer }: RecetasTableProps) 
         </table>
       </div>
 
-      {/* Phones: stacked records. */}
       <ul className="md:hidden">
         {sorted.map((row) => (
           <li key={row.id} className="record">

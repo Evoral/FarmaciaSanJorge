@@ -1,12 +1,7 @@
 /**
- * The synonym each receta componente was picked by (`drogaAliasId`, migration 0069 -- openspec/specs/sinonimos-droga/spec.md,
- * "Nombre elegido al cargar"), checked the same way by `crearReceta`, `editarReceta` and `importarReceta` before
- * anything is written. Display only: the droga stays the componente's identity.
- *
- *   - it must be a synonym of THAT droga (the DB's composite FK is the backstop);
- *   - it must be vigente when written -- unless the same droga + synonym pair is already stored on the receta being
- *     edited (`guardados`, read only when some synonym is no longer vigente): a synonym removed later never forces
- *     the user to re-pick a droga they did not touch.
+ * Validates display-only component synonyms (`drogaAliasId`, openspec/specs/sinonimos-droga/spec.md).
+ * Must belong to the component's droga (DB composite FK backstop) and be vigente, unless already
+ * saved on the edited receta (`guardados`) so deactivated synonyms never break untouched items.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { ValidationError } from "@/shared/errors";
@@ -18,7 +13,6 @@ export function mensajeSinonimoDadoDeBaja(texto: string): string {
   return `«${texto}» ya no es un nombre vigente de esa droga. Volvé a elegir la droga.`;
 }
 
-/** Validates every componente's synonym; returns synonym id -> texto for the audit's readable summary. */
 export async function validarSinonimosDeComponentes(
   tx: Prisma.TransactionClient,
   tenantId: string,

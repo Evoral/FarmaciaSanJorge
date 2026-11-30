@@ -1,10 +1,6 @@
 "use client";
 
-/**
- * Picks the time window of `/recetas`' per-estado summary (`?periodo=`).
- * Only the counts change, so every other param (filters, page) is kept;
- * the default window is left out of the URL.
- */
+/** Summary time-window selector (`?periodo=`); preserves other list params and omits default from URL. */
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 import { PERIODOS_RESUMEN, PERIODO_RESUMEN_DEFAULT, PERIODO_RESUMEN_LABELS, type PeriodoResumen } from "../domain/periodo-resumen";
@@ -17,7 +13,7 @@ export function PeriodoResumenSelect({ value }: { value: PeriodoResumen }) {
 
   function onChange(next: string) {
     const qs = new URLSearchParams(searchParams.toString());
-    // One-shot "receta registrada" notice params, dropped like any other navigation from the list does.
+    // Drop one-shot "receta registrada" notice params on navigation.
     qs.delete("registrada");
     qs.delete("aviso");
     if (next === PERIODO_RESUMEN_DEFAULT) qs.delete("periodo");

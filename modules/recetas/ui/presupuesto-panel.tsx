@@ -1,17 +1,6 @@
 "use client";
 
-/**
- * "Precio" of the receta being loaded (openspec/specs/presupuesto-receta/spec.md):
- * the price the client sees at the counter before anything is saved.
- * Recalculates by itself ~600 ms after the items stop changing -- but only
- * once they are complete enough to price (domain/presupuesto.ts's
- * `itemsListosParaPresupuesto`) -- and on demand ("Recalcular"). A response
- * that arrives after a newer request was sent is ignored. Never blocks the
- * submit: it is information, not a gate.
- *
- * "Imprimir cotización" prints the 80 mm ticket for a client who only asks for the price ("Ticket de cotización"):
- * only once the price shown is complete and up to date. The server recomputes it from the same draft.
- */
+/** Live debounced price preview and 80 mm quote ticket print (openspec/specs/presupuesto-receta/spec.md); never blocks submit. */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
 import { presupuestarRecetaAction } from "./actions";
@@ -35,10 +24,6 @@ function Badge({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * The proveedor name when `drogaNombre` is costed from a costo de proveedor, directly or through its fórmula (R38;
- * `""` when there is no single name), `undefined` otherwise.
- */
 function proveedorDe(fuentes: FuenteCostoLinea[] | undefined, drogaNombre: string): string | undefined {
   const fuente = fuentes?.find((f) => f.drogaNombre === drogaNombre && (f.fuente === "PROVEEDOR" || f.fuente === "FORMULA"));
   return fuente ? (fuente.proveedorNombre ?? "") : undefined;
@@ -50,16 +35,12 @@ function textoFuente(f: FuenteCostoLinea): string {
   return "costo de partidas";
 }
 
-/** The names the form shows, printed on the ticket ("" when not loaded). */
 export interface DatosCotizacion {
   paciente: string;
   medico: string;
 }
 
-/**
- * Posts the draft to the ticket's route in a new tab (the browser shows the PDF to print). A form of its own, outside
- * the receta's `<form>` (forms can not nest), submitted within the click so no popup blocker stops the tab.
- */
+/** Posts draft in a temporary form outside receta `<form>` (forms cannot nest) within the click to avoid popup blockers. */
 function imprimirCotizacion(itemsJson: string, datos: DatosCotizacion) {
   const form = document.createElement("form");
   form.method = "post";
@@ -92,7 +73,7 @@ export function PresupuestoPanel({
 }) {
   const itemsJson = JSON.stringify(items);
   const listos = itemsListosParaPresupuesto(items);
-  // The last answer, with the draft it was computed for: shown (marked as updating) until the next one arrives.
+  // Keeps last computed answer visible (marked updating) until the next arrives.
   const [ultimo, setUltimo] = useState<{ json: string; respuesta: PresupuestoState } | null>(null);
   const [calculando, setCalculando] = useState(false);
   const ultimaSolicitud = useRef(0);
@@ -107,7 +88,7 @@ export function PresupuestoPanel({
     } catch {
       respuesta = { status: "error", message: "No se pudo calcular el presupuesto." };
     }
-    // A newer request was sent meanwhile: this answer is stale.
+    // Discard stale response if a newer request was sent.
     if (solicitud !== ultimaSolicitud.current) return;
     setUltimo({ json, respuesta });
     setCalculando(false);
@@ -115,7 +96,7 @@ export function PresupuestoPanel({
 
   useEffect(() => {
     if (!listos) {
-      // Invalidate any request still in flight: its items are no longer the form's.
+      // Invalidate in-flight requests when draft becomes incomplete.
       ultimaSolicitud.current++;
       return;
     }
@@ -124,7 +105,7 @@ export function PresupuestoPanel({
   }, [itemsJson, listos, calcular]);
 
   const totalVisible = listos && resultado?.status === "success" && resultado.presupuesto.ok && resultado.presupuesto.total !== undefined ? resultado.presupuesto.total : null;
-  // Only a complete price for exactly what the form holds now: a stale or partial one would mislead the client.
+  // Only allow printing a complete, up-to-date price matching the current draft.
   const puedeImprimir = totalVisible !== null && ultimo?.json === itemsJson && resultado?.status === "success" && resultado.presupuesto.ok && resultado.presupuesto.totalCompleto;
   const titulo = puedeVerCosto && puedeVerPrecio ? "Costo y precio" : puedeVerCosto ? "Costo con IVA" : "Precio";
 
@@ -162,7 +143,6 @@ export function PresupuestoPanel({
             </p>
           ) : null}
           {resultado.presupuesto.faltantesReceta.length > 0 ? (
-            // Stock shared by the receta's items: the most important warning here, never a block.
             <div role="alert" className="mb-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
               <ul className="list-disc pl-5">
                 {resultado.presupuesto.faltantesReceta.map((f) => (
@@ -207,7 +187,7 @@ export function PresupuestoPanel({
                     {item.esParcial ? <Badge>Parcial: {item.enraseManual.join(", ")} se completa al preparar</Badge> : null}
                     {item.faltantes.map((f) =>
                       proveedorDe(item.fuentes, f.drogaNombre) !== undefined ? (
-                        // Costed from a proveedor: the cost is complete, the shortage is only information.
+                        // Costed from a proveedor: cost is complete, shortage is informational only.
                         <span key={f.drogaNombre} className="text-xs text-zinc-600 dark:text-zinc-400">
                           Sin stock suficiente para prepararla: {f.drogaNombre} (faltan {formatNumero(f.cantidad, 3)} {f.unidadSimbolo})
                         </span>

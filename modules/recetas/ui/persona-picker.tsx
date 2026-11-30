@@ -1,21 +1,12 @@
 "use client";
 
-/**
- * Shared shell of the receta form's paciente/médico pickers: an
- * autocomplete over the entity's search Server Action, plus an inline quick
- * create (each picker brings its own form) opened from the autocomplete's
- * "Crear ..." row or the link under it. What was typed prefills the create
- * form, so a miss never means typing the name twice.
- */
 import { UserPlus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Combobox, type ComboboxOption } from "@/shared/ui/combobox";
 
 export interface PersonaPickerProps {
   id: string;
-  /** "Paciente", "Médico". */
   label: string;
-  /** Lowercase entity name for the create texts: "paciente", "médico". */
   entidad: string;
   placeholder: string;
   search: (query: string) => Promise<readonly ComboboxOption[]>;
@@ -23,12 +14,11 @@ export interface PersonaPickerProps {
   selectedLabel: string;
   onSelect: (id: string, label: string) => void;
   disabled?: boolean;
-  /** The quick-create form; `prefill` is what was typed in the search. */
   renderCrear: (args: { prefill: string; cerrar: () => void }) => ReactNode;
 }
 
 export function PersonaPicker({ id, label, entidad, placeholder, search, selectedId, selectedLabel, onSelect, disabled, renderCrear }: PersonaPickerProps) {
-  // `n` remounts the create form, so a new "Crear ..." always starts from its own prefill.
+  // `n` remounts the create form so each "Crear ..." starts with its own prefill.
   const [crear, setCrear] = useState<{ prefill: string; n: number } | null>(null);
   const abrirCrear = (prefill: string) => setCrear((actual) => ({ prefill, n: (actual?.n ?? 0) + 1 }));
 
@@ -62,7 +52,6 @@ export function PersonaPicker({ id, label, entidad, placeholder, search, selecte
   );
 }
 
-/** Splits what was typed in the search for the create form: digits are a document/matrícula, anything else an apellido. */
 export function separarPrefill(prefill: string): { apellido: string; numero: string } {
   const limpio = prefill.trim();
   return /^\d[\d.\s-]*$/.test(limpio) ? { apellido: "", numero: limpio.replace(/\D/g, "") } : { apellido: limpio, numero: "" };

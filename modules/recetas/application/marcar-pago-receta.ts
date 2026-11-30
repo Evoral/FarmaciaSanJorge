@@ -1,18 +1,6 @@
 /**
- * `marcarPagoReceta` (migration 0071, openspec/specs/pago-receta/spec.md): marks a receta paid or unpaid from its detail --
- * to record a payment made between the alta and the entrega, or to fix a mistake. Permiso `recetas.editar`
- * (ATP/FAR/DT, the receta-mutation permiso that is not `recetas.anular`); it is NOT tied to `esEstadoEditable`,
- * because payment after delivery is valid. Alta and entrega mark the payment through their own commands; the edit
- * (editar-receta.ts) runs the same change through `aplicarCambioPago`, so both screens obey one set of rules.
- *
- * `pagadaEn` (the transaction's time) and `pagadaPorId` (the session's usuario) are set by the server, never by
- * the client; unmarking clears all three columns. Lock BEFORE the fresh read (M3 discipline). The ANULADA receta
- * is refused with a clear message (domain/pago.ts; DB backstop INV-R13).
- *
- * Idempotent: asking for the state the receta already has is a NO-OP -- it never overwrites who paid or when, and
- * it leaves no audit row (nothing changed). So, like modules/recetas/application/importar-receta.ts, the audit
- * is declared `skip` and the row (entidad "receta", MODIFICAR, `pagada` before/after) is written here with
- * `audit.record` -- inside the same transaction -- only when the flag actually changes.
+ * Marks a receta paid/unpaid (openspec/specs/pago-receta/spec.md); valid after delivery (not gated on `esEstadoEditable`).
+ * Server sets `pagadaEn`/`pagadaPorId`, never the client. Uses `audit: { skip: true }` so an idempotent no-op writes no audit row.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -46,10 +34,7 @@ export const marcarPagoRecetaCommand = defineCommand({
   },
 });
 
-/**
- * Applies a payment change to a receta the caller has ALREADY locked (`lockRecetaParaAccion`): fresh read, estado
- * rules, the write and its audit row -- only when the flag actually changes.
- */
+/** Requires caller to have already locked the receta via `lockRecetaParaAccion`. */
 export async function aplicarCambioPago({ tx, session }: Pick<CommandHandlerArgs<unknown>, "tx" | "session">, id: string, pagada: boolean): Promise<CambioPago> {
   const actual = await getPagoDeReceta(tx, session.tenantId, id);
   if (!actual) throw new NotFoundError("Receta no encontrada.");

@@ -1,11 +1,3 @@
-/**
- * `listRecetas` (M09, FASE 6 point 6.6). Read-only, gated on `recetas.crear`
- * (see get-receta.ts's doc comment for why). Filters by estado, paciente,
- * médico, pago (pagadas / impagas, migration 0071), date ranges
- * (fecha_prescripcion and fecha_ingreso) and search by numero_interno, paciente
- * (nombre/apellido, DNI or CUIL) and médico (nombre/apellido or matrícula).
- * Pagination and filters entirely server-side (no client-side slicing).
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { fechaIso, uuid } from "@/shared/validation";
@@ -29,7 +21,6 @@ const listRecetasInput = z.object({
   hasta: fechaIso.optional(),
   ingresoDesde: fechaIso.optional(),
   ingresoHasta: fechaIso.optional(),
-  /** Migration 0071: only paid or unpaid recetas; omitted = all. */
   pago: z.enum(FILTROS_PAGO_RECETA).optional(),
   page: z.number().int().min(1).default(1),
   pageSize: z.number().int().min(1).max(100).default(20),
@@ -65,25 +56,12 @@ export async function listRecetas(input: ListRecetasInput): Promise<ListRecetasR
   return listRecetasQuery.execute(input);
 }
 
-/**
- * Cheap counts-by-estado summary for the home dashboard and `/recetas`
- * (FASE 13 point 13.1, user decision 1: "recetas por estado counts (recetas
- * read permiso used by /recetas)") -- same permiso as `listRecetasQuery`
- * (`recetas.crear`), deliberately NOT `reportes.ver` (that's the separate
- * recetas report at `/reportes/recetas` and its CSV export, gated
- * differently -- see `modules/recetas/application/reporte-recetas.ts`).
- */
+/** Gated on `recetas.crear` (not `reportes.ver`) for `/recetas` and the home dashboard. */
 export interface ResumenRecetasPorEstado {
   estado: (typeof ESTADOS_RECETA)[number];
   cantidad: number;
 }
 
-/**
- * `periodo` limits the counts to recetas that entered (fecha_ingreso) within
- * that window ending today, in the farmacia's time zone. Defaults to
- * "todos" so the home dashboard keeps its all-time counts; `/recetas`
- * passes its own window (default last 30 days).
- */
 export const resumenRecetasPorEstadoQuery = defineQuery({
   name: "recetas.resumenPorEstado",
   permiso: "recetas.crear",

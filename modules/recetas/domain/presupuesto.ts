@@ -1,23 +1,11 @@
-/**
- * Presupuesto of a receta being loaded (openspec/specs/presupuesto-receta/spec.md):
- * the price shown at the counter BEFORE anything is saved, so the client
- * can decide whether to go on. Pure: the shapes returned by
- * `recetas.presupuestar`, how one item's in-memory cotización becomes a
- * presupuesto line, the total, and the form's "is the draft complete
- * enough to price" check. No I/O.
- */
+/** Live price preview for a receta draft (openspec/specs/presupuesto-receta/spec.md). Pure, no I/O. */
 import { Decimal, dec, isPositive } from "@/shared/decimal";
 import { mensajeSinCostoProveedor, type CostoCalculado, type CotizacionCalculada, type FuenteCosto } from "@/modules/precios/domain/calcular-cotizacion";
 import { numeroONull } from "@/shared/decimal/numero-ingresado";
 
-/**
- * The receta as a whole needs more of a droga than the eligible stock has
- * (items are costed cumulatively, in order: see `recetas.presupuestar`).
- * Never blocks -- it must be SEEN.
- */
+/** Receta-wide shortage across cumulatively costed items; informational only, never blocks. */
 export interface FaltanteStockReceta {
   drogaNombre: string;
-  /** Decimal strings, in the droga's base unit. */
   requerida: string;
   disponible: string;
   unidadSimbolo: string;
@@ -28,39 +16,32 @@ export const MENSAJE_SIN_REGLA_PRECIO = "No hay regla de precios configurada. Pe
 
 export interface FaltanteStock {
   drogaNombre: string;
-  /** Decimal string, in the line's base unit. */
   cantidad: string;
   unidadSimbolo: string;
 }
 
-/** Where one costed línea of an item got its cost (openspec/specs/costos-proveedor/spec.md, R30). */
+/** Cost source for a line (openspec/specs/costos-proveedor/spec.md). */
 export interface FuenteCostoLinea {
   drogaNombre: string;
   fuente: FuenteCosto;
-  /** Only for `PROVEEDOR`. */
   proveedorNombre?: string;
 }
 
 export type PresupuestoItem =
   | {
-      /** 1-based, same numbering as the form ("Ítem 1"). */
       indice: number;
       ok: true;
-      /** Omitted when the user lacks `cotizaciones.calcular` or no regla de precio is configured. */
+      /** Omitted without `cotizaciones.calcular` or a configured regla de precio. */
       precioFinal?: string;
-      /** Cost WITH IVA (what the regla de precio prices on, R7a). Omitted when the user lacks `cotizaciones.costo.ver`. Never sent to the browser without it. */
+      /** Cost with IVA (pricing base); omitted and never sent to the browser without `cotizaciones.costo.ver`. */
       costoConIva?: string;
-      /** Some excipiente is completed at preparation time (manual enrase): priced without it. */
+      /** Completed at preparation time (manual enrase), so priced without it. */
       esParcial: boolean;
       enraseManual: string[];
-      /** Not enough stock for some droga: priced with what exists. */
       esIncompleta: boolean;
-      /** Informational for a línea costed from a proveedor (its cost is complete), a gap for one costed from partidas. */
+      /** Informational when costed from a proveedor; actual shortage when costed from partidas. */
       faltantes: FaltanteStock[];
-      /**
-       * Source of each costed línea. Present ONLY when at least one línea is costed from a costo de proveedor; an item
-       * costed entirely from partidas (today's behaviour) carries no `fuentes`.
-       */
+      /** Present only when at least one line is costed from PROVEEDOR or FORMULA (omitted when all from PARTIDAS). */
       fuentes?: FuenteCostoLinea[];
     }
   | { indice: number; ok: false; mensaje: string };
@@ -68,16 +49,12 @@ export type PresupuestoItem =
 export type Presupuesto =
   | {
       ok: true;
-      /** Sum of the items that could be priced; omitted without `cotizaciones.calcular` or without a regla de precio. */
       total?: string;
-      /** Sum of the items' `costoConIva`; omitted without `cotizaciones.costo.ver`. */
       totalCostoConIva?: string;
-      /** `true` when `cotizaciones.costo.ver` is active and no regla de precio is configured: costs are shown alongside a notice. */
+      /** True when `cotizaciones.costo.ver` is active and no regla de precio is configured. */
       sinReglaPrecio?: boolean;
-      /** `false` when some item could not be calculated (its message says why): the totals leave it out. */
       totalCompleto: boolean;
       items: PresupuestoItem[];
-      /** Drogas whose combined demand across the receta exceeds the eligible stock. */
       faltantesReceta: FaltanteStockReceta[];
     }
   | { ok: false; mensaje: string };
@@ -87,7 +64,6 @@ export interface OpcionesPresupuesto {
   incluirCosto: boolean;
 }
 
-/** One item's in-memory cotización (or cost) -> its presupuesto line. A droga without costo de proveedor: no cost/price, only why (R27). */
 export function presupuestoItemDesdeCotizacion(
   indice: number,
   cotizacion: CostoCalculado | CotizacionCalculada,
@@ -96,7 +72,7 @@ export function presupuestoItemDesdeCotizacion(
   if (cotizacion.drogasSinPrecio.length > 0) return { indice, ok: false, mensaje: mensajeSinCostoProveedor(cotizacion.drogasSinPrecio) };
   const lineas = cotizacion.detalle.lineas;
   const hayProveedor = lineas.some((l) => l.fuente === "PROVEEDOR" || l.fuente === "FORMULA");
-  // Only líneas that were really costed: not enrase manual, not a unit that could not be converted (0, no partidas, no faltante).
+  // Exclude enrase manual and unconvertible units (only really costed lines).
   const fuentes: FuenteCostoLinea[] = lineas
     .filter((l) => !l.esEnraseManual && (l.fuente === "PROVEEDOR" || l.fuente === "FORMULA" || l.partidas.length > 0 || l.faltante !== null))
     .map((l): FuenteCostoLinea => {
@@ -143,23 +119,14 @@ export function armarPresupuesto(
   };
 }
 
-/**
- * es-AR with up to 3 decimals and no trailing zeros, for quantities in a
- * sentence ("3.000,5", "3", "0,149"). Fixed zeros made "3,000 g" read as
- * three thousand.
- */
+/** es-AR with up to 3 decimals and no trailing zeros so "3,000 g" does not read as three thousand. */
 function cantidadEsAr(valor: Decimal): string {
   const [entero, fraccion = ""] = valor.toDecimalPlaces(3).toFixed().split(".");
   const miles = entero!.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   return fraccion ? `${miles},${fraccion}` : miles;
 }
 
-/**
- * Per droga, over the cumulatively costed items of one receta: total
- * demand vs. what could be covered. With cumulative costing, the sum of
- * the items' faltantes IS the receta's shortage (demand - eligible stock),
- * so the eligible stock is demand - shortage.
- */
+/** With cumulative costing, sum of item faltantes equals receta shortage, so available = required - shortage. */
 export function faltantesDeReceta(cotizaciones: readonly Pick<CostoCalculado, "detalle">[]): FaltanteStockReceta[] {
   const porDroga = new Map<string, { drogaNombre: string; unidadSimbolo: string; requerida: Decimal; faltante: Decimal }>();
   for (const cotizacion of cotizaciones) {
@@ -185,10 +152,6 @@ export function faltantesDeReceta(cotizaciones: readonly Pick<CostoCalculado, "d
     });
 }
 
-// ============================================================================
-// "Complete enough to price" -- the form only asks for a presupuesto then.
-// ============================================================================
-
 export interface ComponentePresupuestable {
   drogaId: string;
   cantidad: string | null;
@@ -204,18 +167,13 @@ export interface ItemPresupuestable {
   componentes: ComponentePresupuestable[];
 }
 
-/** As typed (`numeroONull`: comma decimals; an ambiguous "1.500" is not ready until the user fixes it). */
+/** Rejects ambiguous formatting like "1.500" until the user fixes it. */
 function esDecimalPositivo(valor: string | null): boolean {
   const numero = numeroONull(valor);
   return numero !== null && isPositive(dec(numero));
 }
 
-/**
- * Every item has a whole number of units, a valid fracción, a complete
- * (or absent) total, and every componente has its droga, its unidad and a
- * valid cantidad (> 0 for TOTAL/POR_DOSIS/CONCENTRACION, none for CS/CSP). The V1-V9
- * rules proper are NOT re-checked here: the server reports them per item.
- */
+/** Structural readiness only; V1-V9 rules are checked on the server per item. */
 export function itemsListosParaPresupuesto(items: readonly ItemPresupuestable[]): boolean {
   return (
     items.length > 0 &&

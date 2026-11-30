@@ -1,21 +1,7 @@
 /**
- * `leerRecetaQr` -- first step of the receta QR import
- * (openspec/specs/importacion-receta-qr/spec.md): the QR/link text -> the receta's hash
- * -> the RCTA decrypter -> the shared draft -> the same preview as the PDF
- * import. A MisRx QR (token instead of hash) goes to the MisRx API instead (./lectura-misrx.ts). Read-only: NOTHING is written (the confirmation, `recetas.importar`,
- * is what gets audited).
- *
- * Spec order, mandatory: session -> permiso `recetas.crear` (the pipeline's
- * `authorize()`) -> input validation + hash extraction -> external fetch ->
- * match. The fetch and the mapping live in the query's `prepare` step, which
- * runs after authorize + parse but OUTSIDE any transaction (it can take up to
- * 8 s and must not hold a pooled connection); only the match runs inside it.
- * The fetch target is never derived from the typed text, only the hash is
- * (domain/receta-qr.ts), and an invalid code is rejected before any network call.
- *
- * `prepare` maps every RCTA failure to the user-facing error itself: a raw
- * error escaping it would reach `mapDbError` and surface as a generic
- * INTERNAL_ERROR. Neither the hash nor any body is ever put in an error.
+ * First step of QR import (openspec/specs/importacion-receta-qr/spec.md).
+ * Runs external fetch in `prepare` outside any tx; fetch target is never derived from raw input
+ * (only validated hash/token), and invalid codes fail before any network call.
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
@@ -43,7 +29,6 @@ export const leerRecetaQrQuery = defineQuery({
   },
   handler: async ({ tx, session, prepared }): Promise<VistaPreviaImportacion> => {
     const vista = await construirVistaPrevia(tx, session.tenantId, prepared.borrador, prepared.advertencias, "QR");
-    // The match step adds its own notices (unmatched drugs and units, differences) echoing the receta's text: bound the finished list.
     return { ...vista, advertencias: acotarAvisos(vista.advertencias) };
   },
 });

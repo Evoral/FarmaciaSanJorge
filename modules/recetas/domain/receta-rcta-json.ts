@@ -1,12 +1,6 @@
 /**
- * RCTA decrypter JSON -> the shared receta draft (importacion-receta-qr spec,
- * R3). PURE: it receives the already-parsed JSON body and the hash it was
- * fetched with, and returns the same `BorradorReceta` + notices the PDF parser
- * produces, or a coded failure with its user-facing message.
- *
- * The schema is TOLERANT (undocumented API: unknown keys pass through, optional
- * fields may be absent, `null` or blank) and strict only on what the import
- * cannot do without. Failures never echo the data (patient data, DP-24).
+ * RCTA decrypter JSON -> shared receta draft (openspec/specs/importacion-receta-qr/spec.md).
+ * Schema is tolerant (undocumented API); failures never echo patient data.
  */
 import { z } from "zod";
 import { esDiagnosticoCodigoValido, normalizarDiagnosticoCodigo } from "./receta";
@@ -31,7 +25,6 @@ import {
 } from "./receta-pdf-parser";
 import { MENSAJES_LECTURA_QR, type CodigoErrorQr, type ResultadoLecturaQr } from "./receta-qr";
 
-/** A string or number, trimmed and whitespace-collapsed; `null` when absent, `null` or blank. */
 const texto = z
   .union([z.string(), z.number()])
   .nullish()
@@ -40,7 +33,7 @@ const texto = z
 const itemRctaSchema = z.looseObject({
   codDiagnostico: texto,
   diagnostico: texto,
-  /** The item's body: one string with "\n" between lines (read raw, never through `texto`, which would collapse them). */
+  /** Raw string with "\n" preserved (unlike `texto`, which collapses whitespace). */
   prescripcion: z.string().nullish(),
   // Source data the import does not store (only checked for presence); any shape is tolerated.
   notas: z.unknown().optional(),
@@ -50,7 +43,7 @@ const itemRctaSchema = z.looseObject({
 
 export const recetaRctaJsonSchema = z.looseObject({
   emisor: z.literal("RCTA"),
-  /** A STRING only: a JSON number would have lost the number's leading zeros. */
+  /** String only: a JSON number would drop leading zeros. */
   numeroReceta: z.string().trim().regex(/^\d{10,}$/),
   /** dd/mm/aaaa, "Creada" on the PDF. */
   fechaConfeccion: texto,
@@ -94,7 +87,7 @@ export function esObjetoVacio(valor: unknown): boolean {
 
 const RE_FECHA_ISO = /^(\d{4}-\d{2}-\d{2})(?:T|$)/;
 
-/** "1992-04-17T00:00:00" -> "1992-04-17"; the "0001-01-01" no-date sentinel, junk and impossible dates -> `null`. */
+/** Rejects the "0001-01-01" sentinel and impossible calendar dates. */
 export function fechaNacimientoIso(valor: string | null): string | null {
   const m = valor === null ? null : RE_FECHA_ISO.exec(valor);
   if (!m || m[1] === "0001-01-01") return null;
@@ -107,7 +100,6 @@ export function sexoDesdeCodigo(codigo: string | null): string | null {
   return c === "F" ? "Femenino" : c === "M" ? "Masculino" : null;
 }
 
-/** "E660" -> "E66.0"; an already dotted or short valid code is kept; anything else is `null`. */
 export function normalizarCodigoDiagnostico(crudo: string): string | null {
   const codigo = normalizarDiagnosticoCodigo(crudo).replace(/\s+/g, "");
   if (esDiagnosticoCodigoValido(codigo)) return codigo;
@@ -125,12 +117,11 @@ export const soloDigitos = (valor: string | null): string | null => {
   return digitos.length > 0 ? digitos : null;
 };
 
-/** The JSON's own paciente name is anonymized: this notice asks for it (the PDF import replaces it with the PDF's name). */
+/** RCTA anonymizes the paciente name; PDF import replaces this notice with the PDF's name. */
 export const MENSAJE_QR_SIN_NOMBRE_PACIENTE = "El QR no incluye el nombre del paciente: escribilo para confirmar la importación.";
 
 function mapearPaciente(json: RecetaRctaJson, advertencias: AdvertenciaParser[]): BorradorPaciente {
   const p = json.paciente;
-  // The JSON's own `nombre` is anonymized: it is never read. The user types it when the paciente is new.
   advertencias.push({ codigo: "DATO_FALTANTE", mensaje: MENSAJE_QR_SIN_NOMBRE_PACIENTE });
   return {
     nombre: null,
@@ -155,7 +146,6 @@ function mapearMedico(json: RecetaRctaJson, advertencias: AdvertenciaParser[]): 
   if (matricula === null) faltante("No se encontró la matrícula del médico.");
   else if (matriculaJurisdiccion === null) faltante("No se reconoció el tipo de matrícula del médico (MP o MN): elegí la jurisdicción.");
 
-  // "<dirección> Teléfono <número>" or "<email>/<teléfono>" like the PDF's footer; otherwise the whole text is the dirección.
   const contacto = m?.lugarAtencion ? leerContactoMedico(m.lugarAtencion) : null;
   return {
     nombre,
@@ -170,7 +160,6 @@ function mapearMedico(json: RecetaRctaJson, advertencias: AdvertenciaParser[]): 
 
 type ItemRcta = RecetaRctaJson["prescripcion"][number];
 
-/** A source value is "present" unless it is absent, `null`, blank text, an empty array or an empty object. */
 function hayDato(valor: unknown): boolean {
   if (valor === null || valor === undefined) return false;
   if (typeof valor === "string") return valor.trim() !== "";
@@ -178,27 +167,11 @@ function hayDato(valor: unknown): boolean {
   return !esObjetoVacio(valor);
 }
 
-
-/** A leading "- " bullet is a list marker, not text; a line that was only a bullet becomes empty. */
 const sinViñeta = (linea: string): string => linea.replace(/^-(?:\s+|$)/, "");
 
 /**
- * One item per `prescripcion[]` element. Its text goes through the SAME body
- * parser as the PDF, with one QR-only rule: unclassifiable lines BEFORE the
- * first component that carry no dose unit (the practice's address, for
- * instance) are shown as informational notices, deduped across items, and never
- * stored -- except the patient's domicilio (below). A leading line WITH a
- * dose unit ("Amoxicilina 500 mg/5 ml") is more likely a drug in a format the parser does not know, so it stays in the body
- * and gets the parser's RENGLON_NO_RECONOCIDO warning like any later line.
- * `cantidad` is ignored (as in the PDF flow). In a multi-item receta every
- * item-scoped notice names its item.
- *
- * Domicilio (migration 0070): when the FIRST item's first line is one of
- * those informational leading lines, it is the patient's domicilio instead --
- * no notice. Unlike the PDF, no list dash is required: the RCTA JSON carries
- * the domicilio as plain text ("Calle Falsa 123 Ciudad"); a dash, when
- * present, is stripped. Its text joins the dedupe, so a later item repeating
- * it is not shown as "no se guarda". Every other leading line keeps the rule above.
+ * Leading lines without a dose unit before the first component are informational (not stored),
+ * except item 1's first line, which is the patient's `domicilioPaciente` (no leading dash required in RCTA JSON).
  */
 function mapearItem(
   item: ItemRcta,
@@ -247,10 +220,7 @@ function mapearItem(
   return { item: parseado.item, domicilioPaciente };
 }
 
-/**
- * Hand-typed separator lines ("-------", "_--_---") inside one element's text split it into one item per block, the
- * same rule as the PDF text. The element's notas / código de práctica / CUIR are reported once, on its first block.
- */
+/** Splits hand-typed separator lines into separate items; reports element-level unused fields only on the first block. */
 function separarPorSeparadores(item: ItemRcta): ItemRcta[] {
   const bloques = separarBloquesCuerpo((item.prescripcion ?? "").split(/\r\n|\r|\n/));
   if (bloques.length <= 1) return [item];
@@ -261,14 +231,10 @@ function separarPorSeparadores(item: ItemRcta): ItemRcta[] {
   }));
 }
 
-/** Same limit as the confirm input (`diagnosticoDescripcion` in importar-receta.ts). */
+/** Matches `diagnosticoDescripcion` limit in `importar-receta.ts`. */
 const MAX_DIAGNOSTICO_DESCRIPCION = 2000;
 
-/**
- * Merged PER FIELD: the top-level code (or description) wins when it is non-empty,
- * otherwise the first item's. The real response keeps both at the top level and
- * leaves the item's blank, but either may be the one that is filled.
- */
+/** Merged per field: top-level wins when non-empty, else first item's. */
 function mapearDiagnostico(json: RecetaRctaJson, advertencias: AdvertenciaParser[]): Pick<BorradorReceta, "diagnosticoCodigo" | "diagnosticoDescripcion"> {
   const item = json.prescripcion[0]!;
   const codigoCrudo = json.codDiagnostico ?? item.codDiagnostico;
@@ -283,11 +249,7 @@ function mapearDiagnostico(json: RecetaRctaJson, advertencias: AdvertenciaParser
   return { diagnosticoCodigo: codigo, diagnosticoDescripcion: descripcion?.slice(0, MAX_DIAGNOSTICO_DESCRIPCION) ?? null };
 }
 
-/**
- * `json` is the decrypter's parsed body; `hash` is the validated hash it was
- * fetched with (the verification URL is rebuilt from it, never taken from the JSON).
- * `null`/`{}` mean "no such receta"; a body that does not fit the schema is an unexpected format.
- */
+/** `urlVerificacion` is rebuilt from the validated `hash`, never taken from `json`. */
 export function mapearRecetaRcta(json: unknown, hash: string): ResultadoLecturaQr {
   if (json === null || json === undefined || esObjetoVacio(json)) return fallo("QR_INVALIDO");
   const parseado = recetaRctaJsonSchema.safeParse(json);
@@ -317,7 +279,6 @@ export function mapearRecetaRcta(json: unknown, hash: string): ResultadoLecturaQ
       fechaPrescripcion,
       fechaValidaDesde: datos.fechaEmision === null ? null : parsearFechaDdMmAaaa(datos.fechaEmision),
       ...diagnostico,
-      // The JSON has no patient address field: it is the first item's leading "- " line (mapearItem).
       domicilioPaciente: mapeados[0]!.domicilioPaciente,
       paciente,
       medico,
@@ -327,14 +288,9 @@ export function mapearRecetaRcta(json: unknown, hash: string): ResultadoLecturaQ
   };
 }
 
-/** The PDF import's notice when its text has no paciente name either. */
 export const MENSAJE_PDF_SIN_NOMBRE_PACIENTE = "No se encontró el nombre del paciente en el PDF: escribilo para confirmar la importación.";
 
-/**
- * The PDF import (openspec/specs/importacion-receta-pdf/spec.md, "Lectura por RCTA"): everything comes from RCTA, like the QR,
- * except the paciente's name, which RCTA anonymizes and the PDF prints. Swaps the QR's "no name" notice for the
- * name found in the PDF, or for the PDF's own notice when there is none.
- */
+/** Replaces RCTA's anonymized-name notice with the PDF's name or missing-name notice (openspec/specs/importacion-receta-pdf/spec.md). */
 export function conNombrePacienteDelPdf(
   lectura: { borrador: BorradorReceta; advertencias: AdvertenciaParser[] },
   nombre: NombreSeparado | null,

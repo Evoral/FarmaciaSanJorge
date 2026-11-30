@@ -1,40 +1,19 @@
 /**
- * Notices from the automatic ficha técnica + cotización generation that
- * runs right after a receta is confirmed or edited
- * (openspec/specs/presupuesto-receta/spec.md, "Generación automática al confirmar").
- * That generation runs AFTER the receta committed, as separate use cases,
- * so a failure never undoes the receta -- it only becomes a notice on the
- * receta's detail page.
- *
- * The notice travels in the redirect URL, so it carries NO free text and
- * no personal data: only the step (`f` ficha / `c` cotización), the item
- * number and a code from a closed list (`?aviso=f1-V5&aviso=c2-SIN_REGLA_PRECIO`).
- * The page rebuilds the Spanish message from the code, and anything it
- * does not recognize is ignored. Pure, no I/O.
- *
- * Where it lands: after CREATING a receta (alta manual or PDF import), the
- * list `/recetas?registrada=<id>&aviso=...` (a success banner with the
- * notices and a link to the receta); after EDITING, the receta's own
- * detail page `/recetas/<id>?aviso=...` -- or, when the edit form was
- * embedded in another screen (the /preparaciones toma workspace), back to
- * that screen: `<volverA>?guardada=1&aviso=...`. `volverA` comes from the
- * form, so it is validated against a closed shape (`retornoDeEdicion`):
- * only an internal /preparaciones path, never an open redirect.
+ * Post-save generation notices (openspec/specs/presupuesto-receta/spec.md).
+ * Encoded as closed-list codes in redirect URLs (no free text or personal data);
+ * `volverA` is restricted to internal `/preparaciones/...` paths to prevent open redirects.
  */
 import { CODIGOS_FICHA_NO_GENERABLE } from "@/modules/elaboracion/domain/ficha-no-generable";
 import type { CodigoFichaNoGenerable } from "@/modules/elaboracion/domain/ficha-no-generable";
 import { mensajeParaCodigoValidacion } from "@/modules/elaboracion/domain/mensajes-validacion";
 
 export const PARAM_AVISO = "aviso";
-/** `/recetas?registrada=<receta id>`: the receta just created (an id, never personal data). */
 export const PARAM_REGISTRADA = "registrada";
-/** `?guardada=1`: the receta was just edited from a screen that embeds the edit form. */
 export const PARAM_GUARDADA = "guardada";
 
 /** Absolute internal path under /preparaciones: plain segments only -- no `//`, `..`, `\`, scheme, query or fragment. */
 const RETORNO_EDICION = /^\/preparaciones(?:\/[A-Za-z0-9_-]+)+$/;
 
-/** The edit form's `volverA` when it is a valid return path (see the module doc comment), else `null`. */
 export function retornoDeEdicion(valor: unknown): string | null {
   return typeof valor === "string" && valor.length <= 200 && RETORNO_EDICION.test(valor) ? valor : null;
 }
@@ -60,25 +39,21 @@ function agregarAvisos(params: URLSearchParams, avisos: readonly AvisoGeneracion
   return params;
 }
 
-/** `""` when there is nothing to report, else a query string starting with `?`. */
 export function codificarAvisos(avisos: readonly AvisoGeneracion[]): string {
   if (avisos.length === 0) return "";
   return `?${agregarAvisos(new URLSearchParams(), avisos).toString()}`;
 }
 
-/** Where to go after creating a receta: the list, with its success banner and notices. */
 export function urlTrasRegistrar(recetaId: string, avisos: readonly AvisoGeneracion[]): string {
   const params = new URLSearchParams({ [PARAM_REGISTRADA]: recetaId });
   return `/recetas?${agregarAvisos(params, avisos).toString()}`;
 }
 
-/** Where to go after editing a receta: its detail page with the notices, or back to `volverA` (already validated by `retornoDeEdicion`). */
 export function urlTrasEditar(recetaId: string, avisos: readonly AvisoGeneracion[], volverA: string | null = null): string {
   if (volverA) return `${volverA}?${agregarAvisos(new URLSearchParams({ [PARAM_GUARDADA]: "1" }), avisos).toString()}`;
   return `/recetas/${recetaId}${codificarAvisos(avisos)}`;
 }
 
-/** Parses what `codificarAvisos` wrote; anything malformed, unknown or about an item the receta does not have is dropped. */
 export function decodificarAvisos(valor: string | string[] | undefined, cantidadItems: number): AvisoGeneracion[] {
   const crudos = valor === undefined ? [] : Array.isArray(valor) ? valor : [valor];
   const avisos: AvisoGeneracion[] = [];
@@ -107,7 +82,6 @@ function motivo(codigo: CodigoAviso): string {
     case "ERROR":
       return "ocurrió un error inesperado";
     default:
-      // V1-V9: the same Spanish text the manual generation shows.
       return mensajeParaCodigoValidacion(codigo).replace(/\.$/, "");
   }
 }

@@ -1,11 +1,3 @@
-/**
- * `getReceta` (M09, FASE 6 points 6.1/6.3). Read-only, gated on
- * `recetas.crear` -- no dedicated `recetas.ver` in plan §7's matrix, and
- * every recetas.* permiso the write side needs (crear/editar) shares
- * the SAME role set (ATP/FAR/DT); reusing the broadest one for reads is the
- * same precedent as modules/drogas/application/list-drogas.ts (reusing
- * `drogas.editar`) and modules/pacientes/medicos (reusing `.gestionar`).
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";
@@ -14,7 +6,6 @@ import type { AsientoEnEfecto } from "@/modules/libro/application/asientos-en-ef
 import { getRecetaConItems, itemsConPreparacionIniciada } from "../infrastructure/receta-repository";
 import type { RecetaDetalle } from "../infrastructure/receta-repository";
 
-/** The detail plus what decides whether it may be anulled directly (domain/anulacion.ts). */
 export interface RecetaDetalleVista extends RecetaDetalle {
   asientosEnEfecto: AsientoEnEfecto[];
   itemsConPreparacionIniciada: string[];

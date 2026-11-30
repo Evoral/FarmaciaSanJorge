@@ -1,31 +1,6 @@
 /**
- * Automatic ficha técnica + cotización after a receta is confirmed
- * (`recetas.crear` / `recetas.importar`) or edited (`recetas.editar`) --
- * openspec/specs/presupuesto-receta/spec.md, "Generación automática al confirmar".
- *
- * Called by the Server Action AFTER the receta's own transaction
- * committed, and it runs the EXISTING use cases (`fichas.generar`, then
- * `cotizaciones.calcular`, which persists the cotización) one by one, each
- * in its own transaction: a failure here never rolls back the receta, it
- * only becomes an `AvisoGeneracion` for the receta's detail page. It never
- * throws.
- *
- *   - Without `fichas.generar` nothing is generated; without
- *     `cotizaciones.calcular` only the fichas are (silently -- the same
- *     role split as the manual screens). In a cuenta de sector the permisos
- *     that count are the empleado's who is acting (shared/usecase.ts
- *     `resolverActor`), known only once the use case itself runs: the
- *     session check below is just a shortcut, and an `AuthorizationError`
- *     from the use case means the same silent "not allowed".
- *   - A cotización is only attempted for an item whose ficha was generated.
- *   - After an edit (`soloSiDesactualizadas`), an item whose latest ficha
- *     already has exactly the recalculated lines keeps it (no duplicate
- *     version) and is not re-cotizado; the others get a new version and a
- *     new cotización. That is the staleness rule: `editarReceta` itself
- *     never touches fichas (they are immutable, INV-R05).
- *
- * Not a use case itself: it has no transaction of its own, only calls the
- * ones above (each with its own authorize()).
+ * Runs after receta commit in separate transactions so failures never roll back the receta (openspec/specs/presupuesto-receta/spec.md).
+ * AuthorizationError is treated as a silent skip (e.g. cuenta de sector without permission).
  */
 import { requireSession } from "@/shared/auth/session";
 import { can } from "@/shared/auth/authorize";
@@ -40,7 +15,7 @@ import { getReceta } from "./get-receta";
 
 function codigoDeError(error: unknown, contexto: { recetaId: string; itemRecetaId: string; paso: string }): CodigoAviso {
   if (error instanceof FichaNoGenerableError || error instanceof CotizacionNoCalculableError) return error.codigo;
-  // Ids only: no receta/paciente content reaches the logs (DP-24).
+  // Ids only: never log receta or paciente content.
   getLogger().warn({ error, ...contexto }, "generacion automatica: paso fallido");
   return "ERROR";
 }
@@ -79,7 +54,7 @@ export async function generarFichasYCotizaciones(recetaId: string, opciones: { s
       }
     }
   } catch (error) {
-    // Reading the receta/session failed: the receta is saved regardless; the manual links still work.
+    // Receta is already saved; manual generation links still work.
     getLogger().warn({ error, recetaId }, "generacion automatica: no se pudo iniciar");
   }
   return avisos;

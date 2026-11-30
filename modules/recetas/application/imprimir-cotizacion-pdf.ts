@@ -1,9 +1,6 @@
 /**
- * `imprimirCotizacionPdf` (openspec/specs/presupuesto-receta, "Ticket de cotización"): the ticket handed to a client
- * who only asks for the price, printed from the "Precio" box while a receta is being loaded. Nothing is saved: the
- * price is recomputed here from the same draft (`presupuestar`, the live presupuesto's code path), never taken from
- * the browser. Paciente and médico travel as the names the form shows (they may not be saved yet in an importación);
- * they are only printed. The ONLY entry point `app/api/recetas/cotizacion/pdf/route.ts` uses.
+ * Generates a quote ticket PDF without saving (openspec/specs/presupuesto-receta/spec.md).
+ * Price is recomputed server-side from the draft, never trusted from the browser; paciente/médico are print-only.
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";

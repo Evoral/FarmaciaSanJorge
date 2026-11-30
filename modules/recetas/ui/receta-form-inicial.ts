@@ -1,7 +1,3 @@
-/**
- * The edit form's starting state (`RecetaForm`'s `inicial`) from a receta's detail. Shared by /recetas/[id]/editar and
- * the /preparaciones toma workspace, which embeds the same form.
- */
 import type { RecetaDetalle } from "../application/get-receta";
 import type { RecetaFormInicial } from "./receta-form";
 import { numeroParaInput } from "@/shared/decimal/numero-ingresado";
