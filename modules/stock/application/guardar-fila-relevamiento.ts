@@ -4,6 +4,8 @@ import { DomainError, ValidationError } from "@/shared/errors";
 import { fechaVencimientoLote, uuid } from "@/shared/validation";
 import {
   actividadDeclaradaString,
+  concentracionNoAdmitida,
+  MENSAJE_CONCENTRACION_NO_ADMITIDA,
   nonNegativeDecimalString,
   positiveDecimalString,
   potenciaDeclaradaString,
@@ -54,6 +56,9 @@ export const guardarFilaRelevamientoCommand = defineCommand({
       const droga = await getDrogaParaIngreso(tx, session.tenantId, input.drogaId);
       if (droga && !droga.seDosificaEnUi && input.actividadDeclarada) {
         throw new ValidationError("Esta droga no se dosifica en U.I.", { fields: ["actividadDeclarada"] });
+      }
+      if (droga && concentracionNoAdmitida(input.potenciaDeclarada, droga.admiteConcentracion)) {
+        throw new ValidationError(MENSAJE_CONCENTRACION_NO_ADMITIDA, { fields: ["potenciaDeclarada"] });
       }
     }
 

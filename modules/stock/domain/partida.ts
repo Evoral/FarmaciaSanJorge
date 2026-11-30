@@ -60,6 +60,16 @@ export const nonNegativeDecimalString = z
 /** Above 100 the potencia is an extract ratio (300 % = 3:1); 1000 % (10:1) is the ceiling `partida_potencia_declarada_check` enforces (0138). */
 export const POTENCIA_MAXIMA = "1000";
 export const MENSAJE_POTENCIA_FUERA_DE_RANGO = "La pureza debe ser mayor que 0 y como máximo 1000 % (extracto 10:1).";
+export const MENSAJE_CONCENTRACION_NO_ADMITIDA =
+  "Esta droga no admite concentración mayor a 100 %. Si es un extracto o un lote más concentrado, habilitalo en la droga.";
+
+/** A potencia above 100 % on a droga without `admiteConcentracion` (migration 0139's `trg_partida_validar_concentracion`). */
+export function concentracionNoAdmitida(potencia: Decimal | string | null | undefined, admiteConcentracion: boolean): boolean {
+  if (admiteConcentracion || potencia === null || potencia === undefined) return false;
+  if (typeof potencia !== "string") return potencia.greaterThan(100);
+  const numero = interpretarNumero(potencia);
+  return numero.ok && new Decimal(numero.valor).greaterThan(100);
+}
 
 export const potenciaDeclaradaString = z
   .string()
@@ -114,6 +124,8 @@ export const actividadDeclaradaString = z
 export function validarTipoIngresoPartida(
   params: {
     seDosificaEnUi: boolean;
+    /** Omitted = not admitted: a potencia above 100 % is rejected. */
+    admiteConcentracion?: boolean;
     tipoIngreso?: TipoIngresoPartida | null;
     potenciaDeclarada?: string | null;
     actividadDeclarada?: string | null;
@@ -127,6 +139,10 @@ export function validarTipoIngresoPartida(
     throw new DomainError("Una partida no puede tener pureza (%) y actividad (U.I./g) al mismo tiempo.", {
       fields: [campo("actividadDeclarada"), campo("potenciaDeclarada")],
     });
+  }
+
+  if (concentracionNoAdmitida(params.potenciaDeclarada, params.admiteConcentracion ?? false)) {
+    throw new ValidationError(MENSAJE_CONCENTRACION_NO_ADMITIDA, { fields: [campo("potenciaDeclarada")] });
   }
 
   if (!params.seDosificaEnUi) {

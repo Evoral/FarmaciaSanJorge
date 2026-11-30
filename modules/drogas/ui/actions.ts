@@ -68,6 +68,7 @@ export async function crearDrogaAction(_prevState: DrogaActionState, formData: F
         stockMinimo: String(formData.get("stockMinimo") ?? "0"),
         sugerirDilucion: formData.has("sugerirDilucion"),
         seDosificaEnUi: formData.has("seDosificaEnUi"),
+        admiteConcentracion: formData.has("admiteConcentracion"),
         saldoAperturaContralor: optionalField(formData, "saldoAperturaContralor"),
         sinonimos: sinonimosDelForm(formData),
         formula: formulaDelForm(formData) ?? null,
@@ -94,6 +95,7 @@ export async function editarDrogaAction(_prevState: DrogaActionState, formData: 
         // An unchecked switch sends nothing: the marker says the form rendered it.
         ...(formData.has("sugerirDilucionEnviado") ? { sugerirDilucion: formData.has("sugerirDilucion") } : {}),
         ...(formData.has("seDosificaEnUiEnviado") ? { seDosificaEnUi: formData.has("seDosificaEnUi") } : {}),
+        ...(formData.has("admiteConcentracionEnviado") ? { admiteConcentracion: formData.has("admiteConcentracion") } : {}),
         saldoAperturaContralor: optionalField(formData, "saldoAperturaContralor"),
         // The "Otros nombres" rows travel only when the form rendered them enabled (marker field).
         ...(formData.has("sinonimosEnviados")

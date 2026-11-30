@@ -4,6 +4,7 @@
  */
 import { dec, Decimal } from "@/shared/decimal";
 import { formatFechaIso } from "@/shared/format/fecha";
+import { concentracionNoAdmitida, MENSAJE_CONCENTRACION_NO_ADMITIDA } from "./partida";
 
 /** Same fallback as `fsj.relevamiento_inicial_fecha_limite`. */
 export const DIAS_RELEVAMIENTO_INICIAL_DEFAULT = "30";
@@ -56,6 +57,8 @@ export interface DrogaContexto {
   clase: "DROGA" | "EXCIPIENTE" | "MATERIAL";
   unidadBaseId: string;
   seDosificaEnUi?: boolean;
+  /** Migration 0139: the droga's `admite_concentracion`. */
+  admiteConcentracion?: boolean;
 }
 
 export interface PartidaExistenteContexto {
@@ -119,6 +122,9 @@ export function campoFaltanteFila(
   }
   if (droga && !droga.seDosificaEnUi && tieneActividad) {
     return { campo: "actividadDeclarada", motivo: "Esta droga no se dosifica en U.I." };
+  }
+  if (droga && concentracionNoAdmitida(fila.potenciaDeclarada, droga.admiteConcentracion ?? false)) {
+    return { campo: "potenciaDeclarada", motivo: MENSAJE_CONCENTRACION_NO_ADMITIDA };
   }
   if (droga && droga.seDosificaEnUi && !tienePotencia && !tieneActividad) {
     return { campo: "actividadDeclarada", motivo: MENSAJE_RELEVAMIENTO_UI_REQUERIDO };

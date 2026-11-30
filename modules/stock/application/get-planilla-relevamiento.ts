@@ -178,6 +178,7 @@ export const getPlanillaRelevamientoQuery = defineQuery({
           clase: r.droga_clase as DrogaContexto["clase"],
           unidadBaseId: r.droga_unidad_base_id,
           seDosificaEnUi: Boolean(r.droga_se_dosifica_en_ui),
+          admiteConcentracion: Boolean(r.droga_admite_concentracion),
         };
       }
 

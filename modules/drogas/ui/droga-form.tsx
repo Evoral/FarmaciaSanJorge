@@ -59,6 +59,8 @@ export interface DrogaFormProps {
     sugerirDilucion: boolean;
     /** Migration 0133: accepts U.I. in recetas and U.I./g partidas. */
     seDosificaEnUi?: boolean;
+    /** Migration 0139: its partidas may declare potencia above 100 %. */
+    admiteConcentracion?: boolean;
     tienePartidas: boolean;
     /** Vigente synonyms, as typed. */
     sinonimos: readonly { id: string; texto: string }[];
@@ -395,6 +397,27 @@ export function DrogaForm({ mode, unidades, droga, disabled, volverA, nombreInic
         </label>
         <p id="sugerirDilucion-ayuda" className="field-help">
           Al pesarla, sugiere usar un lote diluido (o crear una dilución) para mayor precisión, aunque la balanza pueda pesar la dosis.
+        </p>
+      </div>
+
+      <div className="field">
+        <input type="hidden" name="admiteConcentracionEnviado" value="1" disabled={disabled} />
+        <label htmlFor="admiteConcentracion" className="toggle-switch items-start text-[0.8125rem] font-medium text-zinc-900">
+          <input
+            key={altas}
+            id="admiteConcentracion"
+            name="admiteConcentracion"
+            type="checkbox"
+            role="switch"
+            className="mt-0.5"
+            defaultChecked={droga?.admiteConcentracion ?? false}
+            disabled={disabled}
+            aria-describedby="admiteConcentracion-ayuda"
+          />
+          Admite concentración mayor a 100 %
+        </label>
+        <p id="admiteConcentracion-ayuda" className="field-help">
+          Para extractos secos o lotes más concentrados que la droga registrada (un extracto 3:1 se carga como 300 %). Sin esto, una pureza mayor a 100 % se rechaza.
         </p>
       </div>
 

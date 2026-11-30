@@ -4,11 +4,17 @@
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
-import { ConflictError, DomainError, NotFoundError } from "@/shared/errors";
+import { ConflictError, DomainError, NotFoundError, ValidationError } from "@/shared/errors";
 import { uuid, nonEmptyString } from "@/shared/validation";
 import { interpretarNumero } from "@/shared/decimal/numero-ingresado";
 import { Decimal, dec } from "@/shared/decimal";
-import { actividadDeclaradaString, MENSAJE_POTENCIA_FUERA_DE_RANGO, POTENCIA_MAXIMA } from "../domain/partida";
+import {
+  actividadDeclaradaString,
+  concentracionNoAdmitida,
+  MENSAJE_CONCENTRACION_NO_ADMITIDA,
+  MENSAJE_POTENCIA_FUERA_DE_RANGO,
+  POTENCIA_MAXIMA,
+} from "../domain/partida";
 import {
   lockPartidaParaAccion,
   getPartidaParaAccion,
@@ -111,6 +117,9 @@ export const corregirPotenciaPartidaCommand = defineCommand({
 
     const potenciaNueva = input.potenciaDeclaradaNueva;
     const potenciaAnterior = partida.potenciaDeclarada;
+    if (concentracionNoAdmitida(potenciaNueva, partida.admiteConcentracion)) {
+      throw new ValidationError(MENSAJE_CONCENTRACION_NO_ADMITIDA, { fields: ["potenciaDeclaradaNueva"] });
+    }
 
     const updated = await updatePotenciaPartida(tx, {
       tenantId: session.tenantId,

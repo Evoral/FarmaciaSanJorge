@@ -21,7 +21,7 @@ import type { UnidadOpcion } from "@/modules/drogas/ui/droga-form";
 import type { DrogaCreada } from "@/modules/drogas/ui/action-state";
 import { numeroONull, numeroParaInput } from "@/shared/decimal/numero-ingresado";
 import { formatNumero } from "@/shared/format/cantidad";
-import { parsearActividadOValor } from "../domain/partida";
+import { MENSAJE_CONCENTRACION_NO_ADMITIDA, parsearActividadOValor } from "../domain/partida";
 
 const LETRAS = ["A", "B", "C", "M"] as const;
 
@@ -34,6 +34,7 @@ export interface OpcionConMagnitud extends OpcionSimple {
   tipoMagnitud: string;
   clase?: string;
   seDosificaEnUi?: boolean;
+  admiteConcentracion?: boolean;
   simbolo?: string;
   sinonimos?: string[];
 }
@@ -553,9 +554,11 @@ export function ImportarFacturaForm({
                               title="Un extracto 3:1 es 300"
                               className="input font-mono"
                             />
-                            {relacionConcentracionIngresada(l.potenciaDeclarada) !== null ? (
+                            {relacionConcentracionIngresada(l.potenciaDeclarada) === null ? null : drogas.find((d) => d.id === l.droga?.value)?.admiteConcentracion ? (
                               <p className="field-help font-medium">Concentración {relacionConcentracionIngresada(l.potenciaDeclarada)}</p>
-                            ) : null}
+                            ) : (
+                              <p className="field-help text-red-600 dark:text-red-400">{MENSAJE_CONCENTRACION_NO_ADMITIDA}</p>
+                            )}
                           </div>
                         );
                         if (!esDrogaUi) {

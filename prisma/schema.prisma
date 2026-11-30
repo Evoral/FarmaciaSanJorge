@@ -704,6 +704,8 @@ model Droga {
   sugerirDilucion Boolean  @default(false) @map("sugerir_dilucion")
   /// Migration 0133: when true (only clase = DROGA, unidad_base of MASA), accepts U.I. in recetas and U.I./g partidas. Cannot unset while a U.I. partida has stock > 0. Column-level UPDATE grant.
   seDosificaEnUi  Boolean  @default(false) @map("se_dosifica_en_ui")
+  /// Migration 0139: when true, its partidas may declare potencia above 100 % (concentration ratio, 300 = 3:1). Cannot unset while such a partida has stock > 0. Column-level UPDATE grant.
+  admiteConcentracion Boolean @default(false) @map("admite_concentracion")
   fechaBaja    DateTime?   @map("fecha_baja") @db.Timestamptz(6)
   motivoBaja   String?     @map("motivo_baja")
 

@@ -56,6 +56,8 @@ const crearDrogaInput = z.object({
   sugerirDilucion: z.boolean().default(false),
   /** Migration 0133: accepts U.I. in recetas and U.I./g partidas (only clase DROGA + MASA unidad base). */
   seDosificaEnUi: z.boolean().default(false),
+  /** Migration 0139: its partidas may declare potencia above 100 % (any clase). */
+  admiteConcentracion: z.boolean().default(false),
   sinonimos: z.array(z.string().max(SINONIMO_MAX_LARGO, `Como máximo ${SINONIMO_MAX_LARGO} caracteres.`)).max(20).default([]),
   /** Required only for a controlled droga with the contralor activo (R12); ignored otherwise. */
   saldoAperturaContralor: nonNegativeDecimalString.optional(),
@@ -75,6 +77,8 @@ export interface CrearDrogaInput {
   sugerirDilucion?: boolean;
   /** "Se dosifica en U.I." (migration 0133); omitted = off. */
   seDosificaEnUi?: boolean;
+  /** "Admite concentración" (migration 0139); omitted = off. */
+  admiteConcentracion?: boolean;
   /** Other names of the droga, positional (entry `i` = form field `sinonimo-i`); blanks are skipped. */
   sinonimos?: string[];
   /** The manual libro contralor's saldo (unidad base): asked only for a controlled droga with the contralor activo. */
@@ -146,6 +150,7 @@ export const crearDrogaCommand = defineCommand({
       stockMinimo: input.stockMinimo.toString(),
       sugerirDilucion: input.sugerirDilucion,
       seDosificaEnUi: input.seDosificaEnUi,
+      admiteConcentracion: input.admiteConcentracion,
     });
 
     if (requiereApertura && input.saldoAperturaContralor !== undefined && input.tipoControl !== "NINGUNO") {
@@ -186,6 +191,7 @@ export const crearDrogaCommand = defineCommand({
           stockMinimo: input.stockMinimo.toString(),
           sugerirDilucion: input.sugerirDilucion,
           seDosificaEnUi: input.seDosificaEnUi,
+          admiteConcentracion: input.admiteConcentracion,
           ...(sinonimos.length > 0 ? { sinonimos: sinonimos.map((s) => s.texto) } : {}),
           ...(requiereApertura && input.saldoAperturaContralor !== undefined ? { saldoAperturaContralor: input.saldoAperturaContralor.toString() } : {}),
         },

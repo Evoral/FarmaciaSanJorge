@@ -195,6 +195,8 @@ export interface DrogaParaAccion {
   sugerirDilucion: boolean;
   /** Migration 0133: accepts U.I. in recetas and U.I./g partidas. */
   seDosificaEnUi: boolean;
+  /** Migration 0139: its partidas may declare potencia above 100 %. */
+  admiteConcentracion: boolean;
   fechaBaja: Date | null;
   motivoBaja: string | null;
 }
@@ -202,7 +204,7 @@ export interface DrogaParaAccion {
 export async function getDrogaParaAccion(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<DrogaParaAccion | null> {
   const row = await tx.droga.findUnique({
     where: { id, tenantId },
-    select: { id: true, nombre: true, unidadBaseId: true, densidad: true, esControlada: true, tipoControl: true, clase: true, stockMinimo: true, sugerirDilucion: true, seDosificaEnUi: true, fechaBaja: true, motivoBaja: true },
+    select: { id: true, nombre: true, unidadBaseId: true, densidad: true, esControlada: true, tipoControl: true, clase: true, stockMinimo: true, sugerirDilucion: true, seDosificaEnUi: true, admiteConcentracion: true, fechaBaja: true, motivoBaja: true },
   });
   if (!row) return null;
   return { ...row, densidad: row.densidad?.toString() ?? null, stockMinimo: row.stockMinimo.toString() };
@@ -261,6 +263,15 @@ export async function tienePartidaUiConStock(tx: Prisma.TransactionClient, tenan
   return row !== null;
 }
 
+/** Migration 0139: `admite_concentracion` cannot be unset while a partida above 100 % has `cantidad_disponible > 0`. */
+export async function tienePartidaConcentradaConStock(tx: Prisma.TransactionClient, tenantId: string, drogaId: string): Promise<boolean> {
+  const row = await tx.partida.findFirst({
+    where: { tenantId, drogaId, potenciaDeclarada: { gt: 100 }, cantidadDisponible: { gt: 0 } },
+    select: { id: true },
+  });
+  return row !== null;
+}
+
 /**
  * M1/M3 (review findings): locks the target droga row (`SELECT ... FOR
  * UPDATE`) BEFORE any caller reads its current state -- same discipline as
@@ -295,6 +306,7 @@ export interface NuevaDrogaInput {
   stockMinimo: string;
   sugerirDilucion: boolean;
   seDosificaEnUi: boolean;
+  admiteConcentracion: boolean;
 }
 
 export async function insertDroga(tx: Prisma.TransactionClient, input: NuevaDrogaInput): Promise<{ id: string }> {
@@ -309,6 +321,7 @@ export async function insertDroga(tx: Prisma.TransactionClient, input: NuevaDrog
       stockMinimo: input.stockMinimo,
       sugerirDilucion: input.sugerirDilucion,
       seDosificaEnUi: input.seDosificaEnUi,
+      admiteConcentracion: input.admiteConcentracion,
     },
     select: { id: true },
   });
@@ -324,6 +337,8 @@ export interface EditarDrogaInput {
   sugerirDilucion?: boolean;
   /** Migration 0133: editable while no U.I. partida has stock; omitted = untouched. */
   seDosificaEnUi?: boolean;
+  /** Migration 0139: editable while no partida above 100 % has stock; omitted = untouched. */
+  admiteConcentracion?: boolean;
   /** Present only when DP-12 allows the change (no partidas yet) -- see editar-droga.ts. */
   clasificacion?: { unidadBaseId: string; esControlada: boolean; tipoControl: PrismaTipoControl };
 }
@@ -355,6 +370,7 @@ export async function updateDrogaDatos(tx: Prisma.TransactionClient, tenantId: s
       stockMinimo: input.stockMinimo,
       ...(input.sugerirDilucion !== undefined ? { sugerirDilucion: input.sugerirDilucion } : {}),
       ...(input.seDosificaEnUi !== undefined ? { seDosificaEnUi: input.seDosificaEnUi } : {}),
+      ...(input.admiteConcentracion !== undefined ? { admiteConcentracion: input.admiteConcentracion } : {}),
       ...(input.clasificacion
         ? { unidadBaseId: input.clasificacion.unidadBaseId, esControlada: input.clasificacion.esControlada, tipoControl: input.clasificacion.tipoControl }
         : {}),
@@ -415,6 +431,8 @@ export interface DrogaOpcion {
   clase: PrismaClaseDroga;
   /** Migration 0133: true when recetas and partidas can use U.I. for this droga. */
   seDosificaEnUi: boolean;
+  /** Migration 0139: its partidas may declare potencia above 100 %. */
+  admiteConcentracion: boolean;
   /** Vigente synonyms, as typed: client-filtered pickers search them too (openspec/specs/sinonimos-droga/spec.md). */
   sinonimos: string[];
 }
@@ -424,7 +442,7 @@ export async function listDrogasOpciones(tx: Prisma.TransactionClient, tenantId:
   const rows = await tx.droga.findMany({
     where: { tenantId, fechaBaja: null },
     orderBy: [{ nombre: "asc" }],
-    select: { id: true, nombre: true, unidadBaseId: true, clase: true, seDosificaEnUi: true, unidadBase: { select: { tipoMagnitud: true, simbolo: true } } },
+    select: { id: true, nombre: true, unidadBaseId: true, clase: true, seDosificaEnUi: true, admiteConcentracion: true, unidadBase: { select: { tipoMagnitud: true, simbolo: true } } },
   });
   const sinonimos = await listSinonimosVigentes(tx, tenantId);
   return rows.map((row) => ({
@@ -435,6 +453,7 @@ export async function listDrogasOpciones(tx: Prisma.TransactionClient, tenantId:
     unidadBaseSimbolo: row.unidadBase.simbolo,
     clase: row.clase,
     seDosificaEnUi: row.seDosificaEnUi,
+    admiteConcentracion: row.admiteConcentracion,
     sinonimos: sinonimos.get(row.id) ?? [],
   }));
 }

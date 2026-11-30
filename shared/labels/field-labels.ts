@@ -161,6 +161,7 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   stockMinimo: "Stock mínimo",
   sugerirDilucion: "Sugerir lote diluido",
   seDosificaEnUi: "Se dosifica en U.I.",
+  admiteConcentracion: "Admite concentración mayor a 100 %",
   saldoAperturaContralor: "Saldo de apertura del libro contralor",
   tipoControl: "Tipo de control",
   tipoMagnitud: "Magnitud",

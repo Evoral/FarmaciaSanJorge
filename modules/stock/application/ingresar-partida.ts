@@ -94,6 +94,7 @@ export async function registrarPartidaCompra(
   validarTipoIngresoPartida(
     {
       seDosificaEnUi: droga.seDosificaEnUi,
+      admiteConcentracion: droga.admiteConcentracion,
       tipoIngreso: input.tipoIngreso,
       potenciaDeclarada: input.potenciaDeclarada,
       actividadDeclarada: input.actividadDeclarada,

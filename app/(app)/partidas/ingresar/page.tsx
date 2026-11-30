@@ -34,6 +34,7 @@ export default async function IngresarPartidaPage() {
     tipoMagnitud: droga.tipoMagnitud,
     clase: droga.clase,
     seDosificaEnUi: droga.seDosificaEnUi,
+    admiteConcentracion: droga.admiteConcentracion,
     sinonimos: droga.sinonimos,
   }));
   const opcionesProveedores = proveedores.map((proveedor) => ({ id: proveedor.id, label: proveedor.razonSocial }));

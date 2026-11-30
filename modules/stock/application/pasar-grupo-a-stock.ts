@@ -95,6 +95,7 @@ export const pasarGrupoAStockCommand = defineCommand({
       clase: droga.clase,
       unidadBaseId: droga.unidadBaseId,
       seDosificaEnUi: droga.seDosificaEnUi,
+      admiteConcentracion: droga.admiteConcentracion,
     };
 
     // 5. Verify completeness of all rows in group

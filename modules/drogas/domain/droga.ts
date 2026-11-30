@@ -69,6 +69,8 @@ export function seDosificaEnUiValida(seDosificaEnUi: boolean, clase: ClaseDroga)
 export const MENSAJE_UI_SOLO_DROGA = "Solo una droga (no un excipiente ni material) puede dosificarse en U.I.";
 export const MENSAJE_UI_REQUIERE_MASA = "Para dosificar en U.I. la unidad base debe ser de masa (por ejemplo g o mg).";
 export const MENSAJE_UI_PARTIDAS_EN_STOCK = "No se puede quitar la dosificación en U.I. mientras haya partidas en U.I. con stock disponible.";
+export const MENSAJE_CONCENTRACION_PARTIDAS_EN_STOCK =
+  "No se puede quitar \"Admite concentración\" mientras haya partidas de más de 100 % con stock disponible.";
 
 /**
  * DP-12 (task's binding, conservative decision): once a droga has ANY

@@ -40,6 +40,7 @@ export interface RelevamientoFilaConDetalles extends RelevamientoFilaRaw {
   droga_nombre: string | null;
   droga_clase: string | null;
   droga_se_dosifica_en_ui: boolean | null;
+  droga_admite_concentracion: boolean | null;
   droga_unidad_base_id: string | null;
   unidad_simbolo: string | null;
   proveedor_razon_social: string | null;
@@ -248,6 +249,7 @@ export async function listFilasRelevamiento(
            rf.texto_droga, rf.creado_por_id::text, rf.creado_en, rf.actualizado_en,
            d.nombre::text AS droga_nombre, d.clase::text AS droga_clase,
            d.se_dosifica_en_ui AS droga_se_dosifica_en_ui,
+           d.admite_concentracion AS droga_admite_concentracion,
            d.unidad_base_id::text AS droga_unidad_base_id,
            u.simbolo::text AS unidad_simbolo,
            p.razon_social::text AS proveedor_razon_social,

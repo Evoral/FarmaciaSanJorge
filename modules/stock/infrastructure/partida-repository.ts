@@ -493,6 +493,8 @@ export interface PartidaParaAccion {
   /** Migration 0133: declared activity (U.I./g), exclusive with `potenciaDeclarada`. */
   actividadDeclarada: string | null;
   seDosificaEnUi: boolean;
+  /** Migration 0139: the droga's `admite_concentracion`. */
+  admiteConcentracion: boolean;
   /** Migration 0100: COMPRA or EXISTENCIA_INICIAL (openspec/specs/existencia-inicial/spec.md R10); 0111: ELABORACION_PROPIA. */
   origen: OrigenPartida;
 }
@@ -515,7 +517,7 @@ export async function getPartidaParaAccion(tx: Prisma.TransactionClient, tenantI
       potenciaDeclarada: true,
       actividadDeclarada: true,
       origen: true,
-      droga: { select: { nombre: true, clase: true, tipoControl: true, seDosificaEnUi: true, unidadBaseId: true, unidadBase: { select: { simbolo: true } } } },
+      droga: { select: { nombre: true, clase: true, tipoControl: true, seDosificaEnUi: true, admiteConcentracion: true, unidadBaseId: true, unidadBase: { select: { simbolo: true } } } },
       proveedor: { select: { razonSocial: true } },
     },
   });
@@ -540,6 +542,7 @@ export async function getPartidaParaAccion(tx: Prisma.TransactionClient, tenantI
     potenciaDeclarada: row.potenciaDeclarada?.toString() ?? null,
     actividadDeclarada: row.actividadDeclarada?.toString() ?? null,
     seDosificaEnUi: row.droga.seDosificaEnUi,
+    admiteConcentracion: row.droga.admiteConcentracion,
     tipoControl: row.droga.tipoControl,
     origen: row.origen,
   };
@@ -609,13 +612,14 @@ export interface DrogaParaIngreso {
   /** Migration 0063: only a DROGA requires fecha_vencimiento (0064). */
   clase: "DROGA" | "EXCIPIENTE" | "MATERIAL";
   seDosificaEnUi: boolean;
+  admiteConcentracion: boolean;
   fechaBaja: Date | null;
 }
 
 export async function getDrogaParaIngreso(tx: Prisma.TransactionClient, tenantId: string, drogaId: string): Promise<DrogaParaIngreso | null> {
   const row = await tx.droga.findUnique({
     where: { id: drogaId, tenantId },
-    select: { id: true, nombre: true, unidadBaseId: true, tipoControl: true, clase: true, seDosificaEnUi: true, fechaBaja: true },
+    select: { id: true, nombre: true, unidadBaseId: true, tipoControl: true, clase: true, seDosificaEnUi: true, admiteConcentracion: true, fechaBaja: true },
   });
   return row;
 }
