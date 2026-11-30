@@ -1,9 +1,3 @@
-/**
- * zod filter schemas for the libro recetario / contralor / histórico
- * queries (FASE 9, M12 points 9.1/9.3/9.4/9.5). Pure validation, no I/O --
- * composes `shared/validation`'s primitives the same way every other
- * module's list-query input does (e.g. `modules/drogas/application/list-drogas.ts`).
- */
 import { z } from "zod";
 import { fechaIso, uuid } from "@/shared/validation";
 
@@ -31,12 +25,9 @@ export const listAsientosRecetarioFiltro = z.object({
   ...paginacion,
 });
 
-/** Post-`zod.parse` shape (numeroDesde/numeroHasta as `bigint`) -- what query handlers and repositories receive. */
 export type ListAsientosRecetarioFiltro = z.infer<typeof listAsientosRecetarioFiltro>;
-/** Pre-parse shape (numeroDesde/numeroHasta as digit strings, straight from a URL query param) -- what callers of the exported `listAsientosRecetario`/`exportarLibroDatos` wrapper functions pass in. */
 export type ListAsientosRecetarioFiltroInput = z.input<typeof listAsientosRecetarioFiltro>;
 
-/** Same shape as the list filter, without pagination -- exports walk every matching page internally (see `exportar-libro.ts`). */
 export const exportarLibroFiltro = listAsientosRecetarioFiltro.omit({ page: true, pageSize: true });
 
 export type ExportarLibroFiltro = z.infer<typeof exportarLibroFiltro>;

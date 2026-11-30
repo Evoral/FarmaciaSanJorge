@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * `/libro/[id]` rectificativo form -- D1 (2026-09-23). Same "co-firma en
- * el mismo acto" shape as `AnularAsientoForm`; only rendered by the caller
- * for a SISTEMA asiento whose jornada is ALREADY signed, still VIGENTE,
- * and with no rectificativo yet (see `app/(app)/libro/[id]/page.tsx`).
- */
 import { TriangleAlert } from "lucide-react";
 import { rectificarAsientoAction } from "./actions";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";

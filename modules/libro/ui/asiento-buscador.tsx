@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * Paciente/médico autocomplete for `/libro`, over `buscarAsientosRecetarioAction` (libro.ver). Typing lists the
- * matching asientos (paciente, Nº, fecha, médico); picking one opens it. The last row applies the typed text as the
- * list's own `texto` filter; clearing the box removes that filter.
- */
 import { ListFilter } from "lucide-react";
 import { useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -14,9 +9,7 @@ import { formatFechaIso } from "@/shared/format/fecha";
 import { buscarAsientosRecetarioAction } from "./buscar-asientos-action";
 
 export interface AsientoBuscadorProps {
-  /** The list's URL without `texto` (the other filters kept). */
   listaHref: string;
-  /** The list's current `texto` filter, shown in the box. */
   busquedaActual?: string;
 }
 

@@ -1,12 +1,6 @@
 /**
- * `exportarContralorDatos` -- FASE 13 point 13.3 (M16). PDF/XLSX export of
- * the libro contralor listing, mirroring `exportar-libro.ts`'s D6 shape
- * exactly: gated on `libro.exportar` (separate from `list-contralor.ts`'s
- * `libro.ver`), walks every matching page internally via
- * `iterarAsientosContralorParaExportar`, capped at `MAX_EXPORT_ROWS`, and
- * every export is audited via a SEPARATE `defineCommand` (`TipoAccion.EXPORTAR`)
- * called right after the read resolves -- entidad "libro_contralor",
- * entidadId the tenant itself (an export has no single affected row).
+ * PDF/XLSX export of the libro contralor, capped at `MAX_EXPORT_ROWS`. Audited via a separate
+ * `defineCommand` (`entidadId` is the tenant, as an export has no single affected row).
  */
 import { z } from "zod";
 import { defineQuery, defineCommand, TipoAccion } from "@/shared/usecase";
@@ -16,7 +10,7 @@ import { buildContralorPdf } from "../infrastructure/contralor-pdf";
 import type { ContralorListItem } from "../infrastructure/contralor-repository";
 import type { ListContralorFiltro } from "../domain/filtros";
 
-/** Hard ceiling on exported rows -- same discipline/value as `modules/libro/application/exportar-libro.ts#MAX_EXPORT_ROWS`. */
+/** Hard ceiling on exported rows to bound memory and file size. */
 export const MAX_EXPORT_ROWS = 5000;
 const EXPORT_PAGE_SIZE = 500;
 
@@ -65,7 +59,6 @@ const registrarExportacionContralorInput = z.object({
   truncated: z.boolean(),
 });
 
-/** D6-shaped audit write, entidad "libro_contralor" -- metadata only (filter summary, row count, truncated flag), never the exported rows themselves. */
 const registrarExportacionContralorCommand = defineCommand({
   name: "libro.contralor.exportar.auditar",
   permiso: "libro.exportar",
@@ -94,12 +87,6 @@ export async function exportarContralorDatos(input: ExportarContralorFiltroInput
   return { ...resultado, filtroResumen };
 }
 
-/**
- * Renders the export as a PDF -- the ONLY entry point
- * `app/api/libro/export/contralor/pdf/route.ts` uses (eslint's
- * `appBoundaryPatterns` forbids `app/**` from importing a module's
- * `infrastructure/` layer directly).
- */
 export async function exportarContralorPdf(input: ExportarContralorFiltroInput, filtroResumen: string): Promise<Buffer> {
   const resultado = await exportarContralorDatos(input, "PDF");
   return buildContralorPdf(resultado.items, { filtroResumen, truncated: resultado.truncated });

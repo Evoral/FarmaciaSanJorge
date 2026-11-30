@@ -1,10 +1,6 @@
 /**
- * `resumenIntegridad` -- the libros whose chain is broken, for the app-wide aviso in `app/(app)/layout.tsx`.
- * `fsj.verificar_cadena` walks every asiento, so the layout must not run it on each navigation: the result is kept
- * in memory per tenant for a few minutes (best effort, per server instance) and dropped right after a re-anchor.
- *
- * On a cache MISS the query also returns the raw per-libro result (`verificacion`), which the layout hands to
- * `registrarIncidentesIntegridad`; on a hit it is `null`. The query itself stays read-only.
+ * In-memory cached chain check for the app-wide integrity aviso (`fsj.verificar_cadena` walks
+ * every asiento, so it cannot run on every navigation). Dropped on re-anchor.
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
@@ -18,7 +14,7 @@ export interface LibroQuebrado {
 
 export interface ResumenIntegridad {
   quebrados: LibroQuebrado[];
-  /** Every open libro's verification on a cache miss (OK ones with `quiebre: null`); `null` on a cache hit. */
+  /** Present only on cache miss; `null` on cache hit. */
   verificacion: VerificacionLibro[] | null;
 }
 
@@ -50,12 +46,10 @@ export const resumenIntegridadQuery = defineQuery({
   },
 });
 
-/** The banner contract: only the broken libros. */
 export async function resumenIntegridad(): Promise<LibroQuebrado[]> {
   return (await resumenIntegridadQuery.execute({})).quebrados;
 }
 
-/** For the layout only: the banner data plus, on a cache miss, the raw verification to register as incidents. */
 export async function resumenIntegridadConVerificacion(): Promise<ResumenIntegridad> {
   return resumenIntegridadQuery.execute({});
 }

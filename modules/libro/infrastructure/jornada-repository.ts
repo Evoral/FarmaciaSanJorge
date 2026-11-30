@@ -1,7 +1,6 @@
 /**
- * Days of the libro recetario with their firma (`/libro/dias`, ../domain/jornadas.ts). One row per `fecha_asiento`
- * that has at least one asiento_recetario, with its cierre diario when signed. A tenant writes a few hundred days a
- * year, so the whole list is read at once and paginated by the caller (the debt count needs every day anyway).
+ * Reads all días with at least one asiento (a few hundred/year) so the caller can paginate
+ * and compute total pending debt.
  */
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -10,7 +9,6 @@ export interface JornadaLibroRow {
   asientos: number;
   vigentesSinFirmar: number;
   cierreId: string | null;
-  /** The cierre's sheet was printed at least once (`cierre_diario.fecha_impresion`). */
   impresa: boolean;
 }
 
@@ -29,7 +27,6 @@ export async function listJornadasLibro(tx: Prisma.TransactionClient, tenantId: 
   `;
 }
 
-/** `fsj.jornada_actual(tenant)`: the tenant's business day. */
 export async function readJornadaActual(tx: Prisma.TransactionClient, tenantId: string): Promise<string> {
   const rows = await tx.$queryRaw<{ jornada: string }[]>`
     SELECT fsj.jornada_actual(${tenantId}::uuid)::text AS jornada

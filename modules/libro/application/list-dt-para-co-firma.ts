@@ -1,9 +1,3 @@
-/**
- * `listDtParaCoFirma` for FASE 9's anulación de asiento (M12 point 9.2).
- * Feeds the DT picker on the anulación form. Gated on
- * `libro.anulacion.solicitar` (FAR, DT) -- same reasoning as
- * `modules/stock/application/list-dt-para-co-firma.ts`.
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { listDtVigentesParaCoFirma } from "../infrastructure/co-firma-repository";

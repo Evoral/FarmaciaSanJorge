@@ -1,8 +1,6 @@
 /**
- * `libro.integridad.registrarIncidentes` -- persists what a REAL chain verification found (a cache miss of
- * `resumenIntegridad`) as integrity incidents, so the platform superadmin can see them
- * (openspec/changes/incidentes-integridad-plataforma). The banner never depends on this: the layout builds it first and
- * awaits `registrarIncidentesIntegridad`, which never throws (Next's own control-flow errors aside).
+ * Persists chain verification results as integrity incidents (openspec/changes/incidentes-integridad-plataforma).
+ * Runs after the banner is built and never throws so the layout is unaffected.
  */
 import { z } from "zod";
 import { unstable_rethrow } from "next/navigation";
@@ -19,7 +17,6 @@ const registrarIncidentesInput = z.object({
     .array(
       z.object({
         libroId: z.string().uuid(),
-        /** First broken asiento number as a digit string, or null when the libro verified OK. */
         quiebre: z.string().regex(/^\d+$/).nullable(),
       }),
     )
@@ -60,15 +57,13 @@ function logSeguro(nivel: "error" | "warn", campos: Record<string, unknown>, men
   try {
     getLogger()[nivel](campos, mensaje);
   } catch {
-    // Logging itself unavailable (e.g. logger env not configured): the registration is best effort, never break the page.
+    // Logging itself unavailable: best effort, never break the page.
   }
 }
 
 /**
- * Fail-soft entry for the layout. Any failure becomes a `warn`, drops the cached summary (so the next navigation retries) and resolves; Next's control-flow errors (`cookies()`
- * during prerender, redirects) are rethrown first, as `requireSession()` inside the command reads cookies
- * (precedent: modules/auth/application/require-superadmin.ts). The `error` line is logged only after the commit, and
- * only for an incident that was just opened.
+ * Fail-soft entry for the layout: rethrows Next control-flow errors (`cookies()` during prerender/redirects),
+ * otherwise drops the cached summary so the next navigation verifies and retries registration.
  */
 export async function registrarIncidentesIntegridad(verificacion: readonly VerificacionLibro[]): Promise<void> {
   if (verificacion.length === 0) return;
@@ -82,7 +77,6 @@ export async function registrarIncidentesIntegridad(verificacion: readonly Verif
     }
   } catch (error) {
     unstable_rethrow(error);
-    // The verification was cached before the registration ran: drop it so the next navigation verifies (and registers) again.
     invalidarResumenIntegridad();
     logSeguro("warn", { err: error }, "Could not register libro integrity incidents");
   }

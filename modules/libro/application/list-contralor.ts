@@ -1,4 +1,4 @@
-/** `listContralor` -- FASE 9, M12 point 9.4 (consulta de libros contralor por tipo/droga/fecha). */
+
 import { defineQuery } from "@/shared/usecase";
 import { listContralorFiltro } from "../domain/filtros";
 import { listAsientosContralor, getFechaActivacionContralor } from "../infrastructure/contralor-repository";

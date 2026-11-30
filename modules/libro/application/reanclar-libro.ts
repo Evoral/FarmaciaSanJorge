@@ -1,12 +1,7 @@
 /**
- * `reanclarLibro` -- the DT accepts ONE hole in a libro's hash chain from `/libro/integridad` (migration 0087,
- * openspec/specs/libro-recetario-y-contralor/spec.md "Reanclaje de la cadena").
- *
- * Only a HOLE is re-anchorable: rows missing from the numbering, so the next existing row points to a hash that is
- * gone. A row sitting at the broken number (content edited) and a missing tail are refused: those are not a deletion
- * of whole rows and nothing here can vouch for them. Rows are never renumbered nor re-hashed, so the printed libro
- * keeps matching the database. The record is append-only and audited; the aviso goes away only because
- * `fsj.verificar_cadena` now accepts exactly this hole.
+ * Re-anchors a broken hash chain when whole rows are missing (`openspec/specs/libro-recetario-y-contralor/spec.md`
+ * "Reanclaje de la cadena"). Content edits and missing tails are refused; rows are never renumbered or re-hashed
+ * so printed books keep matching the DB (`fsj.verificar_cadena` accepts the registered hole).
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";

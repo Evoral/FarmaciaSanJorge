@@ -1,4 +1,3 @@
-/** `verificarCadenaLibros` -- FASE 9, M12 point 9.3 (DT verifica integridad de la cadena). */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { listLibrosAbiertos, verificarCadenaLibro } from "../infrastructure/asiento-repository";

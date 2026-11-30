@@ -1,6 +1,5 @@
 "use server";
 
-/** Server Actions for `/libro/**` (FASE 9). */
 import { revalidatePath } from "next/cache";
 import { anularAsiento } from "@/modules/libro/application/anular-asiento";
 import { rectificarAsiento } from "@/modules/libro/application/rectificar-asiento";
@@ -11,17 +10,6 @@ import { StepUpRequiredError } from "@/shared/errors";
 import { actionError } from "@/shared/ui/action-error";
 import type { LibroActionState } from "./action-state";
 
-/**
- * FIX 4 (jd-fix-agent, 2026-09-23): `anularAsiento` itself now runs the
- * DT co-firma verification (own transaction, rate-limited, audits
- * failures) BEFORE doing anything else -- this Server Action only forwards
- * the raw form fields, it does NOT verify anything itself. See
- * `modules/libro/application/anular-asiento.ts`'s module doc comment for
- * why this moved out of the UI layer (an exported command that trusted a
- * pre-verified id could be called directly by ANY other caller, bypassing
- * co-firma entirely). `anularAsiento` asks for no requester re-auth since the
- * 2026-10-21 decision; the DT's password is the only credential.
- */
 export async function anularAsientoAction(_prevState: LibroActionState, formData: FormData): Promise<LibroActionState> {
   const asientoId = String(formData.get("asientoId") ?? "");
   try {
@@ -42,13 +30,6 @@ export async function anularAsientoAction(_prevState: LibroActionState, formData
   }
 }
 
-/**
- * D1 (2026-09-23) / FIX 4 (jd-fix-agent): same shape as
- * `anularAsientoAction` above -- see that function's doc comment. Used
- * only when the target asiento's jornada is ALREADY signed (the page only
- * renders `RectificarAsientoForm` in that case -- see
- * `app/(app)/libro/[id]/page.tsx`).
- */
 export async function rectificarAsientoAction(_prevState: LibroActionState, formData: FormData): Promise<LibroActionState> {
   const asientoOriginalId = String(formData.get("asientoOriginalId") ?? "");
   try {
@@ -70,7 +51,6 @@ export async function rectificarAsientoAction(_prevState: LibroActionState, form
   }
 }
 
-/** The DT accepts the hole in a libro's chain (migration 0087). Needs the DT's own recent re-auth; `ReauthAwareForm` resubmits after it. */
 export async function reanclarLibroAction(_prevState: LibroActionState, formData: FormData): Promise<LibroActionState> {
   try {
     const resultado = await reanclarLibro({
@@ -88,7 +68,6 @@ export async function reanclarLibroAction(_prevState: LibroActionState, formData
   }
 }
 
-/** Migration 0097: the DT sets a libro's first number from `/libro/numeracion` (re-auth like the re-anchor). */
 export async function configurarNumeracionLibroAction(_prevState: LibroActionState, formData: FormData): Promise<LibroActionState> {
   try {
     const resultado = await configurarNumeracionLibro({

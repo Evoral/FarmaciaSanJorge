@@ -1,10 +1,6 @@
 /**
- * `cargarAvisoIntegridad` -- the integrity block of `app/(app)/layout.tsx` (openspec/changes/incidentes-integridad-plataforma).
- * Gated on the permiso the query enforces (`libro.ver`). The result is cached in memory (resumen-integridad.ts), so this
- * is not a full chain walk per navigation. Only a real verification (cache miss) is registered as integrity incidents.
- * The banner value is fixed before the registration runs, and the registration wrapper never throws (Next control-flow
- * errors aside), so nothing here can change what the user sees. Not `after()`: it throws with `cookies()` in a Server
- * Component (the command reads the session cookie).
+ * Integrity banner check (openspec/changes/incidentes-integridad-plataforma). Cached in memory so navigation
+ * doesn't re-walk the chain; runs before incident registration without `after()`, which throws with `cookies()` in Server Components.
  */
 import { unstable_rethrow } from "next/navigation";
 import { can } from "@/shared/auth/authorize";

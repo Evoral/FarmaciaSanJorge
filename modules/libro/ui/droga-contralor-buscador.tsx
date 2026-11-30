@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * Droga autocomplete for `/libro/contralor`, over `buscarDrogasContralorAction` (libro.ver): only drogas that appear
- * in the contralor libros. Picking one filters the list by it (`drogaId`); clearing the box removes that filter.
- */
 import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Combobox } from "@/shared/ui/combobox";
@@ -11,9 +7,7 @@ import { hrefConParam } from "@/shared/ui/href-con-param";
 import { buscarDrogasContralorAction } from "./buscar-drogas-contralor-action";
 
 export interface DrogaContralorBuscadorProps {
-  /** The list's URL without `drogaId` (the other filters kept). */
   listaHref: string;
-  /** The droga currently filtered by, shown in the box. */
   drogaActual?: { id: string; nombre: string };
 }
 

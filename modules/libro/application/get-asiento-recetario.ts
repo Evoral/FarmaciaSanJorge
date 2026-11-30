@@ -1,4 +1,3 @@
-/** `getAsientoRecetario` -- FASE 9, M12 point 9.1 (detalle de un asiento). */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";

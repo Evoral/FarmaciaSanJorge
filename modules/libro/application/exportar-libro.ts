@@ -1,25 +1,6 @@
 /**
- * `exportarLibroDatos` -- FASE 9, M12 point 9.1 (PDF/XLSX export). Gated on
- * `libro.exportar` (separate from `libro.ver`'s list query -- same
- * filters, no pagination: walks EVERY matching page internally via
- * `iterarAsientosParaExportar`, capped at `MAX_EXPORT_ROWS` so an
- * unbounded filter (e.g. no date range on a years-old book) cannot hold an
- * unbounded result set in memory or produce an unusable multi-hundred-MB
- * file. `truncated: true` tells the caller (the route handler) to say so
- * to the user instead of silently serving a partial book.
- *
- * D6 (user decision, 2026-09-23): DP-27 RESOLVED -- every export (XLSX and
- * PDF) is now audited, via `registrarExportacionLibroCommand` below. It is
- * a SEPARATE `defineCommand` (not folded into `exportarLibroQuery`, which
- * stays a `defineQuery` -- `shared/usecase.ts`'s queries never call
- * `audit.record`), called from `exportarLibroDatos` right after the read
- * resolves, so BOTH the XLSX route (which calls `exportarLibroDatos`
- * directly) and the PDF route (via `exportarLibroPdf`, which also goes
- * through `exportarLibroDatos`) are covered from ONE place. This means the
- * read and its audit row are two separate transactions (a `defineQuery`
- * execute, then a `defineCommand` execute) -- acceptable here: an export
- * audit trail is a log of "this happened", not a legal invariant that
- * must be atomic with the read it describes.
+ * PDF/XLSX export of the libro recetario, capped at `MAX_EXPORT_ROWS` to bound memory and file size.
+ * Export audit runs in a separate command after the read (two transactions are acceptable for an export log).
  */
 import { z } from "zod";
 import { defineQuery, defineCommand, TipoAccion } from "@/shared/usecase";
@@ -29,7 +10,6 @@ import { buildLibroPdf } from "../infrastructure/libro-pdf";
 import type { AsientoListItem } from "../infrastructure/asiento-repository";
 import type { ExportarLibroFiltroInput } from "../domain/filtros";
 
-/** Hard ceiling on exported rows -- see module doc comment. */
 export const MAX_EXPORT_ROWS = 5000;
 const EXPORT_PAGE_SIZE = 500;
 
@@ -59,7 +39,6 @@ export const exportarLibroQuery = defineQuery({
   },
 });
 
-/** Plain-text summary of the filters actually applied -- used only for the D6 audit `motivo`/`contexto` (independent of the PDF route's own display-oriented `resumenFiltro`). */
 function resumenFiltroParaAuditoria(input: ExportarLibroFiltroInput): string {
   const partes: string[] = [];
   if (input.fechaDesde || input.fechaHasta) partes.push(`Fechas: ${input.fechaDesde ?? "…"} a ${input.fechaHasta ?? "…"}`);
@@ -76,7 +55,7 @@ const registrarExportacionLibroInput = z.object({
   truncated: z.boolean(),
 });
 
-/** D6: the ONE audit write for every libro recetario export, entidad "libro_recetario" -- entidadId is the tenant itself (an export has no single affected row). */
+/** `entidadId` is the tenant itself because an export has no single affected row. */
 const registrarExportacionLibroCommand = defineCommand({
   name: "libro.exportar.auditar",
   permiso: "libro.exportar",
@@ -106,13 +85,6 @@ export async function exportarLibroDatos(input: ExportarLibroFiltroInput, format
   return { ...resultado, filtroResumen };
 }
 
-/**
- * Renders the export as a PDF -- the ONLY entry point
- * `app/api/libro/export/pdf/route.ts` uses (eslint's `appBoundaryPatterns`
- * forbids `app/**` from importing a module's `infrastructure/` layer
- * directly, same discipline as
- * `modules/preparaciones/application/imprimir-etiqueta-pdf.ts`).
- */
 export async function exportarLibroPdf(input: ExportarLibroFiltroInput, filtroResumen: string): Promise<Buffer> {
   const resultado = await exportarLibroDatos(input, "PDF");
   return buildLibroPdf(resultado.items, { filtroResumen, truncated: resultado.truncated });

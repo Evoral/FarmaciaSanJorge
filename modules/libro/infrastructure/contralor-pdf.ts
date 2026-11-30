@@ -1,8 +1,3 @@
-/**
- * PDF layout for the libro contralor export (FASE 13 point 13.3). Same
- * engine/tabular-listing-with-manual-page-breaks shape as
- * `modules/libro/infrastructure/libro-pdf.ts`.
- */
 import { renderPdf } from "@/shared/pdf/pdf-document";
 import type { ContralorListItem } from "./contralor-repository";
 import { TIPO_MOVIMIENTO_CONTRALOR_LABELS, etiquetaDe } from "@/shared/labels/enum-labels";

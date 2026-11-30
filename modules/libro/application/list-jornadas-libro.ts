@@ -1,4 +1,3 @@
-/** `listJornadasLibro` -- the libro recetario per day (`/libro/dias`, ../domain/jornadas.ts). */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { estadoJornadaLibro, type EstadoJornadaLibro } from "../domain/jornadas";

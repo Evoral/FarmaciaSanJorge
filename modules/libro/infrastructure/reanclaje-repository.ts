@@ -1,19 +1,16 @@
 /**
- * Re-anchors of a libro's hash chain (`fsj.libro_reanclaje`, migration 0087, openspec/specs/libro-recetario-y-contralor/spec.md
- * "Reanclaje de la cadena"). Raw SQL: the table is append-only and only touched by this module.
+ * Append-only re-anchors of a libro's hash chain (`openspec/specs/libro-recetario-y-contralor/spec.md`
+ * "Reanclaje de la cadena").
  */
 import type { Prisma } from "@/generated/prisma/client";
 
 export interface HuecoCadena {
-  /** The first existing row after the quiebre point. */
   desdeNumero: string;
-  /** That row's stored hash_anterior (the link the chain would have to accept). */
   hashAnterior: string;
-  /** True when a row exists AT the quiebre number: the chain broke on content, not on a missing row. */
+  /** True when a row exists at the quiebre number (content/link mismatch, not a missing row). */
   hayFilaEnElQuiebre: boolean;
 }
 
-/** The first row at or after `quiebre` in the libro (its rows live in asiento_recetario or asiento_contralor, never both), or null when there is none. */
 export async function leerHuecoDesde(tx: Prisma.TransactionClient, tenantId: string, libroId: string, quiebre: string): Promise<HuecoCadena | null> {
   const rows = await tx.$queryRaw<{ numero: string; hashAnterior: string }[]>`
     SELECT t.numero_correlativo::text AS numero, t.hash_anterior AS "hashAnterior"

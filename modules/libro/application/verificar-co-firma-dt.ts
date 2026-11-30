@@ -1,32 +1,7 @@
 /**
- * `verificarCoFirmaDt(dtUsuarioId, password)` for FASE 9's anulación de
- * asiento (M12 point 9.2, DP-08b: "co-firma en el mismo acto, igual que
- * ajustes"). This is the module's OWN `defineCommand` instance of the
- * pattern `modules/stock/application/verificar-co-firma-dt.ts` establishes
- * -- that file's doc comment says explicitly that a future caller needing a
- * different `permiso` (this one: `libro.anulacion.solicitar`, not
- * `stock.ajuste.registrar`) needs its own instance, since `defineCommand`'s
- * `permiso` is fixed per use case.
- *
- * Reuses `modules/stock/domain/co-firma.ts` UNCHANGED (pure decision table,
- * no I/O -- cross-module domain imports are not restricted by
- * eslint.config.mjs, only `infrastructure/` reach-ins are), but uses this
- * module's OWN `infrastructure/co-firma-repository.ts` (see that file's doc
- * comment for why it cannot import the stock module's copy).
- *
- * See the stock module's file for the full rationale behind every
- * non-obvious choice here (rate limiting reusing usuario.intentos_fallidos,
- * the generic error message, auditing failures only, why this throws
- * nothing on a rejected co-signature). Kept in lockstep with that file on
- * purpose -- do not let the two drift on behavior, only on permiso/imports.
- *
- * D7 REVERTED (user decision, 2026-10-21): D7 (2026-09-23) made this command
- * require the requester's OWN recent re-authentication before evaluating any DT
- * credential. Dropped, like stock did on 2026-09-29: the session already
- * identifies the requester and the DT's password in the same act is the
- * authorization that matters. Accepted tradeoff: from an unattended open
- * session someone could spend the DT's password attempts and temporarily lock
- * the DT out (shared login counters) -- the lockout is time-bound.
+ * DT co-signature verification for libro anulación/rectificación. Runs in its own transaction and returns
+ * `{ ok: false }` instead of throwing on rejection so the failed-attempt counter and failure audit record are
+ * not rolled back. No `requireRecentReauth`: the session identifies the requester and the DT's password is the authorization.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
@@ -54,11 +29,7 @@ export type CoFirmaLibroResult = { ok: true; dtUsuarioId: string } | { ok: false
 
 export const verificarCoFirmaDtLibroCommand = defineCommand<VerificarCoFirmaDtLibroInput, CoFirmaLibroResult>({
   name: "libro.anulacion.verificarCoFirmaDt",
-  // The operator requesting the anulación must already hold
-  // libro.anulacion.solicitar -- see this file's module doc comment.
   permiso: "libro.anulacion.solicitar",
-  // No `requireRecentReauth`: D7 was reverted (2026-10-21) -- see this file's
-  // module doc comment.
   input: verificarCoFirmaDtInput,
   audit: { skip: true, reason: "Audits CONDITIONALLY (failed attempts only) via a manual auditRecord call -- see this file's module doc comment." },
   handler: async ({ tx, session, input }) => {

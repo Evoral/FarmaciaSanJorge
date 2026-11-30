@@ -1,9 +1,6 @@
 /**
- * PDF layout for the libro recetario export (FASE 9, M12 point 9.1), printed as the libro's sheets
- * (openspec/specs/libro-recetario-y-contralor/spec.md, "Impresión"): A4 landscape, one jornada per sheet group -- each day
- * starts on a new sheet, a long day continues on the next ones, two days never share a sheet -- and "Hoja i de n"
- * numbered within each day. The table and the sheet helpers live in `shared/pdf/hojas.ts` (every cell wraps: the
- * whole fórmula de la prescripción is printed). Reuses `shared/pdf/pdf-document.ts#renderPdf`.
+ * PDF layout for libro recetario sheets (`openspec/specs/libro-recetario-y-contralor/spec.md`, "Impresión"):
+ * A4 landscape, one jornada per sheet group (two days never share a sheet), "Hoja i de n" per day.
  */
 import { renderPdf } from "@/shared/pdf/pdf-document";
 import { HOJA_MARGEN, LEYENDA_ANULADO, OPCIONES_HOJA_LIBRO, celdaAnulado, dibujarTabla, formulaParaHoja, numerarHojas, type CeldaTabla, type ColumnaTabla, type GrupoDeHojas } from "@/shared/pdf/hojas";
@@ -30,7 +27,6 @@ function compararNumero(a: string, b: string): number {
   return a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
 }
 
-/** The asientos per jornada, in date order and, within a day, in correlative order. */
 function porJornada(items: readonly AsientoListItem[]): Array<{ fecha: string; asientos: AsientoListItem[] }> {
   const ordenados = [...items].sort((a, b) => (a.fechaAsiento < b.fechaAsiento ? -1 : a.fechaAsiento > b.fechaAsiento ? 1 : compararNumero(a.numeroCorrelativo, b.numeroCorrelativo)));
   const grupos: Array<{ fecha: string; asientos: AsientoListItem[] }> = [];
@@ -42,14 +38,10 @@ function porJornada(items: readonly AsientoListItem[]): Array<{ fecha: string; a
   return grupos;
 }
 
-/**
- * No estado column: only "SI" under Anulado for an ANULADO asiento, like the signed sheet
- * (openspec/specs/libro-recetario-y-contralor/spec.md, "Impresión").
- */
+/** No estado column: only "SI" under Anulado, matching the signed sheet. */
 function fila(item: AsientoListItem): CeldaTabla[] {
   const numero: CeldaTabla =
     item.origen === "RECTIFICATIVO" && item.asientoOriginalNumeroCorrelativo ? { texto: item.numeroCorrelativo, nota: `Rectifica Nº ${item.asientoOriginalNumeroCorrelativo}` } : item.numeroCorrelativo;
-  // Receta Nº: display-only (asiento-repository.ts#AsientoListItem.recetaNumeroInterno), "—" without a receta.
   return [numero, item.recetaNumeroInterno ?? "—", item.pacienteTexto, item.medicoTexto, formulaParaHoja(item.formulaTexto), celdaAnulado(item.estado === "ANULADO")];
 }
 

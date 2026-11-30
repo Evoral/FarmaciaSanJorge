@@ -1,8 +1,6 @@
 /**
- * Prisma-backed access to `fsj.asiento_contralor` for FASE 9 (M12 point
- * 9.4, DP-33). There is no anulación/rectificativo path for contralor rows
- * (INV-L20). The one write is the APERTURA of a controlled droga given alta
- * with the contralor activo (openspec/specs/existencia-inicial/spec.md R12).
+ * Contralor rows have no anulación/rectificativo path (INV-L20); the only write here is APERTURA
+ * of a controlled droga (`openspec/specs/existencia-inicial/spec.md` R12).
  */
 import type { Prisma } from "@/generated/prisma/client";
 import type { TipoMovimientoContralor } from "@/generated/prisma/enums";
@@ -72,7 +70,6 @@ function toItem(row: Row): ContralorListItem {
   };
 }
 
-/** Resolves the OPEN libro_rubricado id for `tipoLibro` (PSICOTROPICO/ESTUPEFACIENTE), or `null` if none is open (should not happen -- migration 0014 creates all three at tenant creation). */
 export async function getLibroContralorId(tx: Prisma.TransactionClient, tenantId: string, tipoLibro: "PSICOTROPICO" | "ESTUPEFACIENTE"): Promise<string | null> {
   const row = await tx.libroRubricado.findFirst({ where: { tenantId, tipo: tipoLibro, fechaCierre: null }, select: { id: true } });
   return row?.id ?? null;
@@ -80,8 +77,7 @@ export async function getLibroContralorId(tx: Prisma.TransactionClient, tenantId
 
 export async function listAsientosContralor(tx: Prisma.TransactionClient, tenantId: string, filtro: ListContralorFiltro): Promise<ContralorListResult> {
   const libroId = filtro.tipoLibro ? (await getLibroContralorId(tx, tenantId, filtro.tipoLibro)) ?? undefined : undefined;
-  // A tipoLibro filter with no open libro (should not happen) must return
-  // zero rows, never "no filter" -- an impossible libroId does that.
+  // A tipoLibro filter with no open libro must return zero rows, never an unfiltered query.
   const where = whereDeFiltro(tenantId, filtro.tipoLibro ? libroId ?? "00000000-0000-0000-0000-000000000000" : undefined, filtro);
   const rows = await tx.asientoContralor.findMany({ where, select: SELECT, orderBy: { numeroCorrelativo: "asc" }, skip: (filtro.page - 1) * filtro.pageSize, take: filtro.pageSize });
   const total = await tx.asientoContralor.count({ where });
@@ -93,12 +89,7 @@ export interface DrogaContralorOpcion {
   drogaDescripcion: string;
 }
 
-/**
- * The drogas that appear in the tenant's contralor asientos (both libros), for the `/libro/contralor` droga
- * autocomplete: distinct by droga, matched on the printed description, alphabetical, at most `limite`. Read-only.
- * A droga recorded with more than one description (snapshots taken at different times) is listed once, under the
- * first description in alphabetical order.
- */
+/** Distinct drogas in contralor asientos; if a droga has multiple snapshot descriptions, keeps the first alphabetically. */
 export async function listDrogasContralor(tx: Prisma.TransactionClient, tenantId: string, filtro: { search?: string; limite: number }): Promise<DrogaContralorOpcion[]> {
   const rows = await tx.asientoContralor.groupBy({
     by: ["drogaId", "drogaDescripcion"],
@@ -117,13 +108,6 @@ export async function listDrogasContralor(tx: Prisma.TransactionClient, tenantId
   return opciones;
 }
 
-/**
- * Walks every matching row in pages (export path, FASE 13 point 13.3) --
- * same async-generator shape as
- * `modules/libro/infrastructure/asiento-repository.ts#iterarAsientosParaExportar`.
- * `filtro` here never carries `page`/`pageSize` (the caller supplies its
- * own `pageSize` for the walk).
- */
 export async function* iterarAsientosContralorParaExportar(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -142,7 +126,7 @@ export async function* iterarAsientosContralorParaExportar(
   }
 }
 
-/** `tenant.fecha_activacion_contralor` -- `null` means both contralor libros are kept by hand (spec §4). Own small copy per module (module boundary: cannot import modules/preparaciones/infrastructure). */
+/** `null` means both contralor libros are kept manually (`openspec/specs/libro-recetario-y-contralor/spec.md` §4). */
 export async function getFechaActivacionContralor(tx: Prisma.TransactionClient, tenantId: string): Promise<Date | null> {
   const row = await tx.tenant.findUnique({ where: { id: tenantId }, select: { fechaActivacionContralor: true } });
   return row?.fechaActivacionContralor ?? null;
@@ -151,10 +135,7 @@ export async function getFechaActivacionContralor(tx: Prisma.TransactionClient, 
 const PLACEHOLDER_UUID = "00000000-0000-0000-0000-000000000000";
 const PLACEHOLDER_DATE = new Date(0);
 
-/**
- * INSERT the droga's APERTURA asiento (INV-L15). `fsj.asiento_contralor_preparar` assigns libro_id, número,
- * fecha, saldos and hashes (placeholders here, same as the preparaciones EGRESO insert) and refuses a second one.
- */
+/** `fsj.asiento_contralor_preparar` assigns libro, número, fecha, saldos and hashes, and enforces at most one APERTURA (INV-L15). */
 export async function insertAperturaContralor(
   tx: Prisma.TransactionClient,
   input: { tenantId: string; drogaId: string; drogaDescripcion: string; saldo: string; unidadMedidaId: string; registradoPorId: string },
@@ -180,7 +161,6 @@ export async function insertAperturaContralor(
   });
 }
 
-/** The droga already has its APERTURA in the open libro of `tipoLibro` (INV-L15: at most one). */
 export async function tieneAperturaContralor(tx: Prisma.TransactionClient, tenantId: string, drogaId: string, tipoLibro: "PSICOTROPICO" | "ESTUPEFACIENTE"): Promise<boolean> {
   const row = await tx.asientoContralor.findFirst({
     where: { tenantId, drogaId, tipoMovimiento: "APERTURA", libro: { tipo: tipoLibro, fechaCierre: null } },

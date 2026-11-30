@@ -1,11 +1,6 @@
 /**
- * `configurarNumeracionLibro` -- the DT sets the first number of a libro (recetario or contralor) from
- * `/libro/numeracion`: 1 to start from scratch, or the next number of the physical book to continue it (migration
- * 0097, INV-L26, openspec/specs/libro-recetario-y-contralor/spec.md "Numeración inicial").
- *
- * Allowed until the first signed cierre covering the libro's asientos fixes it. Asientos already registered are
- * renumbered by the difference and their hash chain recomputed in the DB (`fsj.libro_configurar_numeracion`), which
- * is the real backstop for every check below.
+ * Sets the first number of a libro (INV-L26, openspec/specs/libro-recetario-y-contralor/spec.md "Numeración inicial").
+ * Allowed until the first signed cierre; renumbers existing asientos and recomputes the hash chain in the DB.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -75,8 +70,7 @@ export const configurarNumeracionLibroCommand = defineCommand({
         },
       };
     } catch (e) {
-      // Same discipline as firmar-cierre.ts: a race past the pre-checks above (a cierre signed meanwhile) surfaces
-      // as INV-L26 from the DB and is mapped here, inside the handler.
+      // Race past the pre-checks (a cierre signed meanwhile) surfaces as INV-L26 from the DB.
       const mapped = mapDbError(e);
       if (mapped instanceof InvariantViolationError) {
         throw new DomainError(mensajeParaInvarianteNumeracion(mapped.invariantCode), { cause: mapped });

@@ -1,4 +1,3 @@
-/** `listReanclajes` -- the re-anchors already registered, shown on `/libro/integridad` as the permanent record. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { listReanclajes as listReanclajesRepo, type ReanclajeRow } from "../infrastructure/reanclaje-repository";

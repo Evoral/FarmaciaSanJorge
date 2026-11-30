@@ -1,4 +1,3 @@
-/** `listAsientosRecetario` -- FASE 9, M12 point 9.1 (consulta del libro recetario). */
 import { defineQuery } from "@/shared/usecase";
 import { listAsientosRecetarioFiltro } from "../domain/filtros";
 import { listAsientosRecetario as listAsientosRecetarioRepo } from "../infrastructure/asiento-repository";

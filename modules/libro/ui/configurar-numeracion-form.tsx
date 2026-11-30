@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * `/libro/numeracion` form (migration 0097). Rendered only for a libro whose numbering is not fixed yet and a session
- * holding `libro.anulacion.autorizar` (the DT). Previews where the asientos already registered will land; the DT's
- * own re-auth is handled by `ReauthAwareForm`.
- */
 import { useState } from "react";
 import { configurarNumeracionLibroAction } from "./actions";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";

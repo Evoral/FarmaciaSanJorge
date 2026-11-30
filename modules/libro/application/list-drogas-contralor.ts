@@ -1,7 +1,3 @@
-/**
- * `listDrogasContralor` -- the drogas that appear in the contralor libros, for the `/libro/contralor` droga
- * autocomplete. Read-only, same `libro.ver` permiso as `listContralor`.
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { listDrogasContralor as listDrogasContralorRepo } from "../infrastructure/contralor-repository";

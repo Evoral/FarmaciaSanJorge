@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * `/libro/integridad` re-anchor form (migration 0087). Rendered only for a libro whose chain is broken and a session
- * holding `libro.anulacion.autorizar` (the DT). The motivo is mandatory; the DT's own re-auth is handled by
- * `ReauthAwareForm`.
- */
 import { TriangleAlert } from "lucide-react";
 import { reanclarLibroAction } from "./actions";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";

@@ -1,4 +1,3 @@
-/** `listNumeracionLibros` -- first number and fixed/changeable state of each open libro, for `/libro/numeracion` (migration 0097). */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { listNumeracionLibros as listNumeracionLibrosRepo, type NumeracionLibroRow } from "../infrastructure/numeracion-repository";

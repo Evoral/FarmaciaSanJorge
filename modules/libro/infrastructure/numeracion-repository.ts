@@ -1,7 +1,6 @@
 /**
- * Initial numbering of the open libros (migration 0097, INV-L26, openspec/specs/libro-recetario-y-contralor/spec.md
- * "Numeración inicial"). Raw SQL: the columns are written only by `fsj.libro_configurar_numeracion` and
- * `fsj.cierre_diario_firmar`.
+ * Initial numbering of open libros (INV-L26, `openspec/specs/libro-recetario-y-contralor/spec.md` "Numeración inicial").
+ * Columns are written only by `fsj.libro_configurar_numeracion` and `fsj.cierre_diario_firmar`.
  */
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -12,7 +11,7 @@ export interface NumeracionLibroRow {
   /** Jornada of the cierre that fixed the numbering, or null while it can still change. */
   fijadaEnJornada: string | null;
   tieneReanclaje: boolean;
-  /** A libro contralor of a tenant that has not activated the digital contralor: kept on paper, nothing to number. */
+  /** Contralor kept on paper when digital contralor is not activated; nothing to number. */
   contralorManual: boolean;
   cantidadAsientos: number;
   primerNumero: string | null;
@@ -42,7 +41,6 @@ export async function listNumeracionLibros(tx: Prisma.TransactionClient, tenantI
   `;
 }
 
-/** `fsj.libro_configurar_numeracion`: renumbers the libro's asientos and its chain; the DB refuses a fixed libro. */
 export async function configurarNumeracionDb(
   tx: Prisma.TransactionClient,
   input: { tenantId: string; libroId: string; numeroInicial: string },

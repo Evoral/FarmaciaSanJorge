@@ -1,11 +1,6 @@
 /**
- * APERTURA of a controlled droga given alta (or turned controlled) with the
- * contralor digital activo (openspec/specs/existencia-inicial/spec.md R12, INV-L15).
- * In-transaction helpers for the drogas use cases: they run inside the
- * caller's `defineCommand` transaction, so the droga and its APERTURA commit
- * together. The saldo is the manual libro's (0 if the pharmacy never had the
- * droga); `fsj.asiento_contralor_preparar` numbers it in the libro of the
- * droga's `tipo_control`.
+ * Registers APERTURA of a controlled droga when the digital contralor is active (openspec/specs/existencia-inicial/spec.md R12, INV-L15).
+ * Runs inside the caller's transaction so the droga and its APERTURA commit together.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import type { AuthenticatedSession } from "@/shared/auth/session";
@@ -19,10 +14,7 @@ export async function contralorActivoEnTx(tx: Prisma.TransactionClient, tenantId
   return (await getFechaActivacionContralor(tx, tenantId)) !== null;
 }
 
-/**
- * The droga needs an APERTURA before its first movement: the contralor is activo and the open libro of
- * `tipoControl` has none for it yet (a droga turned controlled, back and forth, may already have one).
- */
+/** Needs APERTURA when the digital contralor is active and the open libro has none for this droga yet. */
 export async function requiereAperturaContralorEnTx(
   tx: Prisma.TransactionClient,
   tenantId: string,
