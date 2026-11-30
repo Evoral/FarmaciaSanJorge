@@ -409,4 +409,107 @@ describe("calcularCostosAcumulados (costing split from pricing)", () => {
     expect(acum!.tramoAplicado).toBe(simple.tramoAplicado);
     expect(acum!.precioMinimoAplicado).toBe(simple.precioMinimoAplicado);
   });
+
+  describe("potencia / dry extract pricing and active stock simulation", () => {
+    it("50 mg with only a 300 % lot prices physical quantity 16.6667 x costo", () => {
+      const lineas = [
+        linea({
+          unidadSimbolo: "mg",
+          unidad: MILIGRAMO,
+          unidadStock: MILIGRAMO,
+          cantidadAPesar: "50",
+          costoProveedor: costo({ costoUnitario: "10", costoUnitarioConIva: "10" }),
+        }),
+      ];
+      const partidas = [partida({ cantidadDisponible: "100", potenciaDeclarada: "300" })];
+
+      const res = calcularCotizacion(lineas, () => partidas, HOY, margenUnico("0"));
+      expect(res.detalle.lineas[0]!.subtotal).toBe("166.667"); // 16.6667 * 10
+      expect(res.detalle.lineas[0]!.faltante).toBeNull();
+    });
+
+    it("lots all at 100 % keep the same subtotal and faltante as before", () => {
+      const lineas = [
+        linea({
+          cantidadAPesar: "10",
+          costoProveedor: costo({ costoUnitario: "5", costoUnitarioConIva: "5" }),
+        }),
+      ];
+      const partidas = [partida({ cantidadDisponible: "4", potenciaDeclarada: null })];
+
+      const res = calcularCotizacion(lineas, () => partidas, HOY, margenUnico("0"));
+      expect(res.detalle.lineas[0]!.subtotal).toBe("50");
+      expect(res.detalle.lineas[0]!.faltante).toBe("6");
+    });
+
+    it("mixed lots price by the first lot in consumption order (open first, then FEFO)", () => {
+      const lineas = [
+        linea({
+          unidadSimbolo: "mg",
+          unidad: MILIGRAMO,
+          unidadStock: MILIGRAMO,
+          cantidadAPesar: "50",
+          costoProveedor: costo({ costoUnitario: "10", costoUnitarioConIva: "10" }),
+        }),
+      ];
+      // Closed FEFO lot is 100 %, but open lot is 300 % -> open lot is first in consumption order.
+      const partidas = [
+        partida({ id: "P-closed", cantidadDisponible: "100", fechaVencimiento: "2026-08-01", fechaApertura: null, potenciaDeclarada: null }),
+        partida({ id: "P-open", cantidadDisponible: "100", fechaVencimiento: "2027-01-01", fechaApertura: "2026-06-01", potenciaDeclarada: "300" }),
+      ];
+
+      const res = calcularCotizacion(lineas, () => partidas, HOY, margenUnico("0"));
+      expect(res.detalle.lineas[0]!.subtotal).toBe("166.667");
+    });
+
+    it("no lots prices at 100 %", () => {
+      const lineas = [
+        linea({
+          unidadSimbolo: "mg",
+          unidad: MILIGRAMO,
+          unidadStock: MILIGRAMO,
+          cantidadAPesar: "50",
+          costoProveedor: costo({ costoUnitario: "10", costoUnitarioConIva: "10" }),
+        }),
+      ];
+
+      const res = calcularCotizacion(lineas, () => [], HOY, margenUnico("0"));
+      expect(res.detalle.lineas[0]!.subtotal).toBe("500");
+      expect(res.detalle.lineas[0]!.faltante).toBe("50");
+    });
+
+    it("reports faltante in active terms in the linea's unit", () => {
+      const lineas = [
+        linea({
+          unidadSimbolo: "mg",
+          unidad: MILIGRAMO,
+          unidadStock: GRAMO,
+          cantidadAPesar: "100", // 100 mg = 0.1 g active
+          costoProveedor: costo({ costoUnitario: "100", costoUnitarioConIva: "100" }),
+        }),
+      ];
+      // 0.02 g physical at 300 % = 0.06 g active = 60 mg active -> faltante = 40 mg
+      const partidas = [partida({ cantidadDisponible: "0.02", potenciaDeclarada: "300" })];
+
+      const res = calcularCotizacion(lineas, () => partidas, HOY, margenUnico("0"));
+      expect(res.detalle.lineas[0]!.faltante).toBe("40");
+    });
+
+    it("cumulative presupuesto simulation drains physical quantities", () => {
+      const itemLinea = linea({
+        unidadSimbolo: "mg",
+        unidad: MILIGRAMO,
+        unidadStock: MILIGRAMO,
+        cantidadAPesar: "60", // 60 mg active -> 20 mg physical at 300 %
+        costoProveedor: costo({ costoUnitario: "10", costoUnitarioConIva: "10" }),
+      });
+      // 30 mg physical at 300 % = 90 mg active total
+      // Item 1 drains 20 mg physical, leaving 10 mg physical (30 mg active) -> Item 2 faltante = 30 mg
+      const partidas = [partida({ cantidadDisponible: "30", potenciaDeclarada: "300" })];
+
+      const [res1, res2] = calcularCotizacionesAcumuladas([[itemLinea], [itemLinea]], () => partidas, HOY, margenUnico("0"));
+      expect(res1!.detalle.lineas[0]!.faltante).toBeNull();
+      expect(res2!.detalle.lineas[0]!.faltante).toBe("30");
+    });
+  });
 });

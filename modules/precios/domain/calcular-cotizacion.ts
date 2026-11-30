@@ -19,15 +19,15 @@
  * but with a fórmula whose components all have one is priced from it
  * (`costoFormula`, fuente FORMULA); otherwise its components without one are
  * named instead of the droga.
- * Partidas never price a línea any more.
  *
- * Partidas are still evaluated, but ONLY for stock: the `faltante` ("not
- * enough stock to prepare it", informational, R28) and, in the cumulative
- * presupuesto, the stock simulation. The split REUSES
- * `modules/stock/domain/reparto.ts#proponerReparto` (open partida first, then
- * earliest expiry, expired excluded); when the eligible balance is short it
- * asks for exactly that balance (`proponerReparto` refuses partial requests),
- * and the gap is the `faltante`. Nothing is reserved, locked, or written
+ * Partidas set the physical quantity priced (the first lot in consumption
+ * order converts the active required through its potencia or U.I./g, as the
+ * preparation will weigh it) and the stock: the `faltante` ("not enough stock
+ * to prepare it", informational, R28) and, in the cumulative presupuesto, the
+ * stock simulation. The split REUSES
+ * `modules/preparaciones/domain/potencia.ts#proponerRepartoActivo` (open
+ * partida first, then earliest expiry, expired excluded); when the eligible
+ * balance is short it asks for what it covers, and the gap is the `faltante`. Nothing is reserved, locked, or written
  * (INV-R02) -- this function does not even know a database exists.
  *
  * Manual-enrase and different-magnitud líneas are never costed (R29): they
@@ -45,9 +45,9 @@
  */
 import { Decimal, dec } from "@/shared/decimal";
 import { convertirCantidad, mismaMagnitud, type UnidadDeConversion } from "@/shared/decimal/convertir-unidad";
-import { estaVencida, ordenarParaConsumo, proponerReparto } from "@/modules/stock/domain/reparto";
+import { ordenarParaConsumo } from "@/modules/stock/domain/reparto";
 import type { PartidaDisponible } from "@/modules/stock/domain/reparto";
-import { fisicoParaActivo, proponerRepartoActivo } from "@/modules/preparaciones/domain/potencia";
+import { factorDePartida, fisicoParaActivo, proponerRepartoActivo } from "@/modules/preparaciones/domain/potencia";
 import { calcularPrecioFinal } from "./regla-precio";
 import type { ReglasPrecio } from "./regla-precio";
 
@@ -56,6 +56,8 @@ export interface PartidaCosteo extends PartidaDisponible {
   costoUnitario: Decimal | string;
   /** Migration 0133: declared activity (U.I./g), `null` for gram lots. */
   actividadDeclarada?: string | null;
+  /** Declared purity in percent, `null` = 100 %; above 100 an extract ratio (300 = 3:1). */
+  potenciaDeclarada?: string | null;
 }
 
 type PartidaParaCosteo = PartidaDisponible & { actividadDeclarada?: string | null; potenciaDeclarada?: string | null };
@@ -232,20 +234,6 @@ export function mensajeSinCostoProveedor(drogasSinPrecio: readonly string[]): st
     : `No se puede dar el precio: ${lista} no tienen precio cargado en costos de proveedor.`;
 }
 
-/**
- * Total balance across every partida `proponerReparto` would even consider
- * eligible (not expired as of `jornadaActual`, `cantidadDisponible > 0`) --
- * a literal restatement of `proponerReparto`'s own eligibility filter, kept
- * here ONLY so this module can decide how much to actually request from it
- * (see module doc comment). The split/ordering decision itself is never
- * duplicated -- it stays inside `proponerReparto`.
- */
-function totalDisponibleElegible(partidas: readonly PartidaDisponible[], jornadaActual: string): Decimal {
-  return partidas
-    .filter((p) => !estaVencida(p.fechaVencimiento, jornadaActual) && dec(p.cantidadDisponible).greaterThan(0))
-    .reduce((total, p) => total.plus(dec(p.cantidadDisponible)), new Decimal(0));
-}
-
 /** What a línea takes from a partida when the reparto is simulated (the droga's unidad base). */
 interface ConsumoSimulado {
   drogaId: string;
@@ -315,26 +303,30 @@ function costearLinea(
     }
   } else {
     // Partidas are in the droga's unidad base: split in it, report the faltante back in the línea's unit.
-    // Non-ACTIVIDAD lines only draw from non-U.I. lots (UI6).
-    const partidasNoUi = partidas.filter((p) => p.actividadDeclarada === null || p.actividadDeclarada === undefined);
-    requeridaStock = convertirCantidad(requerida, linea.unidad, linea.unidadStock);
+    // Non-ACTIVIDAD lines only draw from non-U.I. lots (UI6). The línea asks for ACTIVE; like UI9, the physical
+    // quantity priced follows the first lot in consumption order, so a 3:1 extract costs a third of the prescription.
+    const partidasNoUi = partidas
+      .filter((p) => p.actividadDeclarada === null || p.actividadDeclarada === undefined)
+      .map((p) => ({ ...p, potenciaDeclarada: p.potenciaDeclarada ?? null }));
+    const requeridaActivo = convertirCantidad(requerida, linea.unidad, linea.unidadStock);
+    const primera = ordenarParaConsumo(partidasNoUi, jornadaActual)[0];
+    requeridaStock = primera ? fisicoParaActivo(requeridaActivo, factorDePartida(primera)) : requeridaActivo;
+    faltante = dec(0);
 
-    const disponible = totalDisponibleElegible(partidasNoUi, jornadaActual);
-    const aPedir = Decimal.min(requeridaStock, disponible);
-    faltante = convertirCantidad(requeridaStock.minus(aPedir), linea.unidadStock, linea.unidad);
-
-    if (aPedir.greaterThan(0)) {
-      const resultado = proponerReparto(partidasNoUi, aPedir, jornadaActual);
-      // aPedir is, by construction, <= the eligible total -- proponerReparto
-      // always succeeds (ok: true) in that case; a `false` here would mean
-      // this function's own eligibility math disagrees with
-      // proponerReparto's, which is a bug worth surfacing loudly.
-      if (!resultado.ok) {
-        throw new Error(
-          `calcularCotizacion: proponerReparto rejected a request (${aPedir.toString()}) that should have been fully coverable by the eligible total (${disponible.toString()}) -- this indicates totalDisponibleElegible and proponerReparto's internal eligibility filter have drifted apart.`,
-        );
+    if (requeridaActivo.greaterThan(0)) {
+      const reparto = proponerRepartoActivo(partidasNoUi, requeridaActivo, jornadaActual);
+      if (reparto.ok) {
+        consumo = reparto.lineas.map((l) => ({ partidaId: l.partidaId, cantidad: l.cantidad.toString() }));
+      } else {
+        faltante = convertirCantidad(reparto.faltante, linea.unidadStock, linea.unidad);
+        const cubierto = requeridaActivo.minus(reparto.faltante);
+        if (cubierto.greaterThan(0)) {
+          const parcial = proponerRepartoActivo(partidasNoUi, cubierto, jornadaActual);
+          if (parcial.ok) {
+            consumo = parcial.lineas.map((l) => ({ partidaId: l.partidaId, cantidad: l.cantidad.toString() }));
+          }
+        }
       }
-      consumo = resultado.lineas.map((l) => ({ partidaId: l.partidaId, cantidad: l.cantidad.toString() }));
     }
   }
 

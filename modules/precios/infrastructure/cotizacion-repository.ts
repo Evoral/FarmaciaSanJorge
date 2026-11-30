@@ -130,7 +130,7 @@ export async function getUltimaFichaConLineas(tx: Prisma.TransactionClient, tena
 export async function getPartidasElegiblesDeDroga(tx: Prisma.TransactionClient, tenantId: string, drogaId: string): Promise<PartidaCosteo[]> {
   const rows = await tx.partida.findMany({
     where: { tenantId, drogaId, cantidadDisponible: { gt: 0 } },
-    select: { id: true, cantidadDisponible: true, fechaVencimientoVigente: true, fechaApertura: true, costoUnitario: true, actividadDeclarada: true },
+    select: { id: true, cantidadDisponible: true, fechaVencimientoVigente: true, fechaApertura: true, costoUnitario: true, actividadDeclarada: true, potenciaDeclarada: true },
   });
   return rows.map((p) => ({
     id: p.id,
@@ -140,6 +140,7 @@ export async function getPartidasElegiblesDeDroga(tx: Prisma.TransactionClient, 
     fechaApertura: p.fechaApertura ? p.fechaApertura.toISOString() : null,
     costoUnitario: p.costoUnitario.toString(),
     actividadDeclarada: p.actividadDeclarada ? p.actividadDeclarada.toString() : null,
+    potenciaDeclarada: p.potenciaDeclarada ? p.potenciaDeclarada.toString() : null,
   }));
 }
 

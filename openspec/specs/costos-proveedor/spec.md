@@ -440,16 +440,28 @@ motivo (optional).
 
 ### Requirement: R25 — Línea costed with a costo de proveedor
 
-For each non-manual línea, if the droga has at least one **usable** costo de proveedor, the línea's fuente SHALL be
-`PROVEEDOR`: subtotal = cantidad requerida (the ficha's `cantidadAPesar`, converted to the droga's unidad base) ×
-`costo_unitario`, for the **whole** quantity, whether or not there is stock; its subtotal with IVA uses
-`costo_unitario_con_iva` (R7a).
+For each non-manual línea, if the droga has a **usable** costo de proveedor, its fuente SHALL be `PROVEEDOR`:
+subtotal = physical quantity × `costo_unitario` (with IVA: `costo_unitario_con_iva`, R7a) for the **whole**
+quantity, regardless of stock. Physical quantity converts the active required using the first eligible lot in
+consumption order (open first, then FEFO, expired excluded), or 100 % if none exists.
 
 #### Scenario: CP12 — Cotización with costo de proveedor
 
-- **GIVEN** a droga with a usable costo de proveedor
+- **GIVEN** a droga with a usable costo de proveedor and a 100 % lot (or no eligible stock)
 - **WHEN** a cotización is calculated
 - **THEN** the línea costs the whole quantity × costo, with fuente PROVEEDOR
+
+#### Scenario: Gram línea with a 3:1 extract lot
+
+- **GIVEN** a droga in mg with a usable costo de proveedor, an active required of 50 mg, and a first eligible lot at 300 % (3:1 extract)
+- **WHEN** a cotización is calculated
+- **THEN** the physical quantity priced is 50 × 100 / 300 (16,67 mg, rounded up to 4 decimals in the unidad base) × costo
+
+#### Scenario: Gram línea with no eligible stock
+
+- **GIVEN** a droga with a usable costo de proveedor, an active required of 50 mg, and no non-expired lot with balance
+- **WHEN** a cotización is calculated
+- **THEN** the physical quantity is priced at 100 % (50 mg × costo)
 
 ### Requirement: R26 — Usable costo and choice between proveedores
 
@@ -478,15 +490,22 @@ shows «No se puede dar el precio: {droga} no tiene precio cargado en costos de 
 
 ### Requirement: R28 — Faltante of a PROVEEDOR línea is informational
 
-Stock SHALL still be evaluated for every línea and its `faltante` still recorded. The faltante is
-**informational** ("sin stock suficiente para prepararla") and does **not** set `esIncompleta`: the cost is
-complete. Since R27 no línea is costed from partidas, so `esIncompleta` is always false (kept for old snapshots).
+Stock SHALL still be evaluated in **active** terms (`proponerRepartoActivo`) and its `faltante` recorded in the línea's
+unit. The faltante is **informational** ("sin stock suficiente para prepararla") and does **not** set `esIncompleta`:
+the cost is complete. Since R27 no línea is costed from partidas, so `esIncompleta` is always false (kept for old
+snapshots).
 
 #### Scenario: CP12 — Costo de proveedor without stock
 
 - **GIVEN** a droga with a usable costo de proveedor and no stock
 - **WHEN** a cotización is calculated
 - **THEN** it is not `esIncompleta` and the faltante is informational
+
+#### Scenario: Faltante in active terms with an extract lot
+
+- **GIVEN** a droga with an active required of 50 mg and 10 mg physical available in a 3:1 (300 %) lot (30 mg active)
+- **WHEN** a cotización is calculated
+- **THEN** the recorded faltante is 20 mg (active shortfall)
 
 ### Requirement: R29 — Manual enrase and unconvertible units
 
@@ -958,8 +977,9 @@ Audit entities `costo_proveedor` and `lista_precio_proveedor` (labels in
 
 ## Out of scope
 
-- Reservas and potencia in the cotización (current divergence from the real
-  consumption, documented above).
+- Reservas in the cotización (current divergence from the real consumption;
+  potencia and U.I./g are now applied via the first eligible lot in
+  consumption order).
 - Deterministic tie-break in `getPartidasElegiblesDeDroga`.
 - `app/(app)/partidas/[id]/page.tsx` shows the raw partida cost with
   `stock.ver` while every other cost view needs `stock.valorizado.ver`.
