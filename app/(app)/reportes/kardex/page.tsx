@@ -9,7 +9,7 @@ import { KardexDrogaFiltro } from "@/modules/stock/ui/kardex-droga-filtro";
 import { MOTIVO_AJUSTE_LABELS } from "@/modules/stock/domain/partida";
 import { getCatalogoUnidades } from "@/modules/unidades/application/catalogo-unidades";
 import { formatCantidad } from "@/shared/format/cantidad";
-import { formatFechaIso } from "@/shared/format/fecha";
+import { formatFechaHora, formatFechaIso } from "@/shared/format/fecha";
 import { Cantidad } from "@/shared/ui/cantidad";
 import { DateInput } from "@/shared/ui/date-input";
 import { FilterForm } from "@/shared/ui/filter-form";
@@ -53,7 +53,7 @@ export default async function ReporteKardexPage({ searchParams }: ReporteKardexP
 
   const [result, { catalogo }] = await Promise.all([
     drogaIdIncompleto
-      ? Promise.resolve({ items: [], total: 0, page, pageSize: PAGE_SIZE })
+      ? Promise.resolve({ items: [], total: 0, page, pageSize: PAGE_SIZE, zonaHoraria: "UTC" })
       : kardexMovimientos({ drogaId: drogaIdTexto || undefined, tipo, desde, hasta, page, pageSize: PAGE_SIZE }),
     getCatalogoUnidades(),
   ]);
@@ -233,11 +233,11 @@ export default async function ReporteKardexPage({ searchParams }: ReporteKardexP
                 <tbody>
                   {result.items.map((mov) => (
                     <tr key={mov.id}>
-                      <td className="hidden whitespace-nowrap px-3 py-2.5 font-mono text-xs tabular-nums sm:table-cell">{new Date(mov.registradoEn).toLocaleString("es-AR")}</td>
+                      <td className="hidden whitespace-nowrap px-3 py-2.5 font-mono text-xs tabular-nums sm:table-cell">{formatFechaHora(mov.registradoEn, result.zonaHoraria)}</td>
                       <td className="px-2.5 py-2.5 sm:px-3">
                         <span className="font-medium text-zinc-900">{mov.drogaNombre}</span>
                         <span className="block font-mono text-xs text-zinc-500 sm:hidden">Lote {mov.lote}</span>
-                        <span className="block text-xs text-zinc-400 tabular-nums sm:hidden">{new Date(mov.registradoEn).toLocaleString("es-AR")}</span>
+                        <span className="block text-xs text-zinc-400 tabular-nums sm:hidden">{formatFechaHora(mov.registradoEn, result.zonaHoraria)}</span>
                       </td>
                       <td className="hidden whitespace-nowrap px-3 py-2.5 font-mono sm:table-cell">{mov.lote}</td>
                       <td className="px-2.5 py-2.5 sm:px-3">

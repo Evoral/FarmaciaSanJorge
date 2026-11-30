@@ -26,7 +26,7 @@ import { StatusBadge, ToneBadge } from "@/shared/ui/status-badge";
 import { Pagination } from "@/shared/ui/pagination";
 import { Toaster } from "@/shared/ui/toast";
 import { dec } from "@/shared/decimal";
-import { formatVencimientoLote } from "@/shared/format/fecha";
+import { formatFechaHora, formatVencimientoLote } from "@/shared/format/fecha";
 import { textoPorVencer } from "@/modules/stock/domain/vencimiento-partida";
 import { MarcarVencidaDialog, ReanalisisDialog } from "@/modules/stock/ui/acciones-dt-partida";
 import { ElaborarLoteDialog } from "@/modules/stock/ui/elaborar-lote-dialog";
@@ -35,10 +35,6 @@ import { ImprimirEtiquetaDialog } from "@/modules/preparaciones/ui/imprimir-etiq
 import { getHojaParaImprimir } from "@/modules/etiqueta-tamanos/application/get-hoja-para-imprimir";
 import { listTamanosParaImprimir } from "@/modules/etiqueta-tamanos/application/list-tamanos-para-imprimir";
 import { HOJA_PREDETERMINADA } from "@/modules/etiqueta-tamanos/domain/etiqueta-hoja";
-
-function formatFecha(fecha: Date): string {
-  return new Intl.DateTimeFormat("es-AR", { timeZone: "UTC", dateStyle: "short", timeStyle: "short" }).format(fecha);
-}
 
 function Vacio({ label }: { label: string }) {
   return (
@@ -220,7 +216,7 @@ export default async function PartidaDetallePage({ params, searchParams }: Parti
               <div className="panel-header">
                 <h2 id="elaboracion-heading">{elaboracion.tipo === "DILUCION" ? "Dilución" : "Elaboración"}</h2>
                 <p>
-                  Elaborado por {elaboracion.elaboradoPorNombre} {elaboracion.elaboradoPorApellido} el {formatFecha(elaboracion.registradoEn)}
+                  Elaborado por {elaboracion.elaboradoPorNombre} {elaboracion.elaboradoPorApellido} el {formatFechaHora(elaboracion.registradoEn, kardex.zonaHoraria)}
                   {elaboracion.conFormula ? ", desde la fórmula de la droga" : ""}.{elaboracion.observacion ? ` ${elaboracion.observacion}` : ""}
                 </p>
               </div>
@@ -326,13 +322,13 @@ export default async function PartidaDetallePage({ params, searchParams }: Parti
                   <tbody>
                     {kardex.items.map((mov) => (
                       <tr key={mov.id}>
-                        <td className="hidden whitespace-nowrap px-5 py-2.5 tabular-nums sm:table-cell">{formatFecha(mov.registradoEn)}</td>
+                        <td className="hidden whitespace-nowrap px-5 py-2.5 tabular-nums sm:table-cell">{formatFechaHora(mov.registradoEn, kardex.zonaHoraria)}</td>
                         <td className="px-3 py-2.5">
                           <ToneBadge tone="neutral">{etiquetaDe(TIPO_MOVIMIENTO_LABELS, mov.tipo)}</ToneBadge>
                           {mov.motivoAjuste ?? mov.observacion ? (
                             <span className="mt-1 block max-w-[16rem] break-words text-xs text-zinc-600 md:hidden">{mov.motivoAjuste ?? mov.observacion}</span>
                           ) : null}
-                          <span className="mt-0.5 block text-xs text-zinc-400 tabular-nums sm:hidden">{formatFecha(mov.registradoEn)}</span>
+                          <span className="mt-0.5 block text-xs text-zinc-400 tabular-nums sm:hidden">{formatFechaHora(mov.registradoEn, kardex.zonaHoraria)}</span>
                           <span className="mt-0.5 block text-xs text-zinc-500 lg:hidden">
                             {mov.registradoPorNombre} {mov.registradoPorApellido}
                             {mov.autorizadoPorNombre ? ` · Aut. ${mov.autorizadoPorNombre} ${mov.autorizadoPorApellido}` : ""}
@@ -401,12 +397,12 @@ export default async function PartidaDetallePage({ params, searchParams }: Parti
                     <tbody>
                       {partida.reanalisis.map((r) => (
                         <tr key={r.id}>
-                          <td className="hidden whitespace-nowrap px-5 py-2.5 tabular-nums md:table-cell">{formatFecha(r.registradoEn)}</td>
+                          <td className="hidden whitespace-nowrap px-5 py-2.5 tabular-nums md:table-cell">{formatFechaHora(r.registradoEn, kardex.zonaHoraria)}</td>
                           <td className="hidden whitespace-nowrap px-3 py-2.5 tabular-nums text-zinc-600 sm:table-cell">{formatVencimientoLote(r.fechaVencimientoAnterior)}</td>
                           <td className="px-3 py-2.5">
                             <span className="block whitespace-nowrap font-medium tabular-nums text-zinc-900">{formatVencimientoLote(r.fechaReanalisis)}</span>
                             <span className="block whitespace-nowrap text-xs tabular-nums text-zinc-500 sm:hidden">antes {formatVencimientoLote(r.fechaVencimientoAnterior)}</span>
-                            <span className="block whitespace-nowrap text-xs tabular-nums text-zinc-500 md:hidden">{formatFecha(r.registradoEn)}</span>
+                            <span className="block whitespace-nowrap text-xs tabular-nums text-zinc-500 md:hidden">{formatFechaHora(r.registradoEn, kardex.zonaHoraria)}</span>
                           </td>
                           <td className="max-w-[32ch] break-words px-3 py-2.5 text-zinc-700">
                             {r.respaldo ? <span className="block">{r.respaldo}</span> : null}
@@ -497,9 +493,9 @@ export default async function PartidaDetallePage({ params, searchParams }: Parti
                   </>
                 ) : null}
                 <dt>Ingreso</dt>
-                <dd className="tabular-nums">{formatFecha(partida.fechaIngreso)}</dd>
+                <dd className="tabular-nums">{formatFechaHora(partida.fechaIngreso, kardex.zonaHoraria)}</dd>
                 <dt>Estado</dt>
-                <dd>{partida.fechaApertura ? `Abierta (${formatFecha(partida.fechaApertura)})` : "Cerrada"}</dd>
+                <dd>{partida.fechaApertura ? `Abierta (${formatFechaHora(partida.fechaApertura, kardex.zonaHoraria)})` : "Cerrada"}</dd>
               </dl>
             </div>
           </section>

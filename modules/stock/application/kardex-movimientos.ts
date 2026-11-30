@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { fechaIso, uuid } from "@/shared/validation";
-import { kardexMovimientos as kardexMovimientosRepo } from "../infrastructure/partida-repository";
+import { getZonaHorariaTenant, kardexMovimientos as kardexMovimientosRepo } from "../infrastructure/partida-repository";
 import type { KardexResult } from "../infrastructure/partida-repository";
 
 const TIPOS_MOVIMIENTO = [
@@ -26,13 +26,14 @@ const kardexMovimientosInput = z.object({
 });
 
 export type KardexMovimientosInput = z.infer<typeof kardexMovimientosInput>;
+export type KardexMovimientosResult = KardexResult & { zonaHoraria: string };
 
 export const kardexMovimientosQuery = defineQuery({
   name: "stock.kardex.listar",
   permiso: "stock.ver",
   input: kardexMovimientosInput,
-  handler: async ({ tx, session, input }) =>
-    kardexMovimientosRepo(tx, {
+  handler: async ({ tx, session, input }) => ({
+    ...(await kardexMovimientosRepo(tx, {
       tenantId: session.tenantId,
       partidaId: input.partidaId,
       drogaId: input.drogaId,
@@ -41,9 +42,11 @@ export const kardexMovimientosQuery = defineQuery({
       hasta: input.hasta,
       page: input.page,
       pageSize: input.pageSize,
-    }),
+    })),
+    zonaHoraria: await getZonaHorariaTenant(tx, session.tenantId),
+  }),
 });
 
-export async function kardexMovimientos(input: KardexMovimientosInput): Promise<KardexResult> {
+export async function kardexMovimientos(input: KardexMovimientosInput): Promise<KardexMovimientosResult> {
   return kardexMovimientosQuery.execute(input);
 }
