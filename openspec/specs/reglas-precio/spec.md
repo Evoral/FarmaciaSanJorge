@@ -268,4 +268,4 @@ calcular/recalcular y mostrar un aviso de solo lectura.
 
 ## Código
 
-> Código: `modules/precios/domain/regla-precio.ts` (`calcularPrecioFinal`, `validarReglasPrecio`), `modules/precios/application/calcular-cotizacion.ts`; esquema: migraciones `0052_regla_precio_tramos`, `0136_cotizacion_receta_en_curso`.
+> Código: `modules/precios/domain/regla-precio.ts` (`calcularPrecioFinal`, `validarReglasPrecio`), `modules/precios/application/calcular-cotizacion.ts`; esquema: migraciones `0052_regla_precio_tramos`, `0136_cotizacion_receta_en_curso`, `0137_cotizacion_receta_en_curso_fk`.
