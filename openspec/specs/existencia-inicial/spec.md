@@ -532,6 +532,12 @@ partida already in stock) or **en conflicto** (naming the difference).
 - **WHEN** a row has a droga but no lote
 - **THEN** it is shown as incompleta, naming the lote
 
+#### Scenario: Potencia mayor a 100 % sin admite_concentracion
+
+- **GIVEN** a droga with `admite_concentracion = false`
+- **WHEN** a row states `potenciaDeclarada` above 100 (e.g., `300`)
+- **THEN** it is shown as incompleta on `potenciaDeclarada` and cannot pass to stock
+
 #### Scenario: Same lote in two rows
 
 - **GIVEN** two complete rows with the same droga, lote and proveedor and equal data

@@ -11,7 +11,7 @@ A U.I. lot's U.I./g is corrected the same way (`openspec/specs/unidad-internacio
 
 ### Requirement: CP1 — Edición de pureza con motivo obligatorio
 
-The command `corregirPotenciaPartida` SHALL allow updating `potencia_declarada` on an existing partida of the tenant. It SHALL require the permission `stock.partida.potencia.corregir`, a valid percentage (`0 < p <= 1000`, or empty to reset to no-correction / 100%), and a non-empty `motivo`. Values above 100% represent a dry extract ratio (e.g., `300` = 3:1 extract, where 1 g of extract carries 3 g of the prescribed droga; `1000` = 10:1 ceiling).
+The command `corregirPotenciaPartida` SHALL allow updating `potencia_declarada` on an existing partida of the tenant. It SHALL require the permission `stock.partida.potencia.corregir`, a valid percentage (`0 < p <= 1000`, or empty to reset to no-correction / 100%), and a non-empty `motivo`. Values above 100% represent a dry extract ratio (e.g., `300` = 3:1; `1000` = 10:1 ceiling) and SHALL require `admite_concentracion` on the droga.
 
 #### Scenario: Corrección válida de pureza
 - **GIVEN** a user with the permission `stock.partida.potencia.corregir` and an existing partida with 100% purity
@@ -29,9 +29,14 @@ The command `corregirPotenciaPartida` SHALL allow updating `potencia_declarada` 
 - **THEN** the operation is rejected with a validation error on the `motivo` field
 
 #### Scenario: Corrección válida de extracto seco (> 100 %)
-- **GIVEN** a user with the permission `stock.partida.potencia.corregir` and an existing partida
+- **GIVEN** a user with the permission `stock.partida.potencia.corregir` and an existing partida whose droga has `admite_concentracion = true`
 - **WHEN** the user submits a new potencia of 300% (3:1 dry extract) with a valid motivo
 - **THEN** the partida's `potencia_declarada` is updated to 300
+
+#### Scenario: Pureza mayor a 100 % sin habilitar concentración en la droga
+- **GIVEN** an existing partida whose droga has `admite_concentracion = false`
+- **WHEN** the user submits a new potencia of 300% with a valid motivo
+- **THEN** the operation is rejected with a validation error on `potenciaDeclaradaNueva`
 
 #### Scenario: Valor de pureza fuera de rango
 - **WHEN** the user submits a purity of 0%, negative, or greater than 1000% (e.g., 1001%)
@@ -103,3 +108,28 @@ The page `/partidas/[id]` SHALL display a "Corregir pureza" panel in the sidebar
 - **GIVEN** a user without `stock.partida.potencia.corregir`
 - **WHEN** opening `/partidas/[id]`
 - **THEN** the "Corregir pureza" form is not rendered
+
+---
+
+### Requirement: CP7 — Droga que admite concentración mayor a 100 %
+
+A droga of any `clase` (`DROGA`, `EXCIPIENTE`, `MATERIAL`) SHALL be markable `admite_concentracion` ("Admite concentración mayor a 100 %", default `false`) in its alta and edit, audited. Only a marked droga SHALL accept `potencia_declarada > 100` in its partidas (app and DB). The flag SHALL NOT be unset while a partida with `potencia_declarada > 100` has `cantidad_disponible > 0`.
+
+#### Scenario: Marcar un excipiente o droga con admite_concentracion
+- **WHEN** the user creates or edits a droga of any `clase` with `admite_concentracion = true`
+- **THEN** the flag is persisted and audited
+
+#### Scenario: Partida > 100 % en droga sin admite_concentracion
+- **GIVEN** a droga with `admite_concentracion = false`
+- **WHEN** a partida is created or updated with `potencia_declarada > 100` (e.g., `300`)
+- **THEN** it is rejected by the app and by the DB trigger
+
+#### Scenario: Quitar admite_concentracion con stock concentrado
+- **GIVEN** a marked droga with a partida having `potencia_declarada > 100` and `cantidad_disponible > 0`
+- **WHEN** the user unsets `admite_concentracion`
+- **THEN** it is rejected by `editarDroga` and by the DB trigger
+
+#### Scenario: Quitar admite_concentracion sin stock concentrado
+- **GIVEN** a marked droga with no partida > 100 % having `cantidad_disponible > 0`
+- **WHEN** the user unsets `admite_concentracion`
+- **THEN** the edit succeeds and audits the change

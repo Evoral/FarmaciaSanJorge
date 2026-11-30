@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { corregirPotenciaPartidaInput, corregirPotenciaPartidaCommand } from "@/modules/stock/application/corregir-potencia-partida";
-import { ConflictError, DomainError, NotFoundError } from "@/shared/errors";
+import { MENSAJE_CONCENTRACION_NO_ADMITIDA } from "@/modules/stock/domain/partida";
+import { ConflictError, DomainError, NotFoundError, ValidationError } from "@/shared/errors";
 import type { AuthenticatedSession } from "@/shared/auth/session";
 
 const lockPartidaMock = vi.fn();
@@ -288,5 +289,45 @@ describe("corregirPotenciaPartidaCommand handler execution", () => {
         { session: fakeSession() },
       ),
     ).rejects.toBeInstanceOf(DomainError);
+  });
+
+  it("rejects potenciaDeclaradaNueva > 100 (300) when droga lacks admiteConcentracion, and accepts with it", async () => {
+    getPartidaParaAccionMock.mockResolvedValueOnce({
+      id: VALID_ID,
+      potenciaDeclarada: "95",
+      actividadDeclarada: null,
+      cantidadReservada: "0",
+      admiteConcentracion: false,
+    });
+
+    await expect(
+      corregirPotenciaPartidaCommand.execute(
+        { id: VALID_ID, potenciaDeclaradaNueva: "300", motivo: "Extracto 3:1" },
+        { session: fakeSession() },
+      ),
+    ).rejects.toMatchObject({
+      constructor: ValidationError,
+      message: MENSAJE_CONCENTRACION_NO_ADMITIDA,
+      fields: ["potenciaDeclaradaNueva"],
+    });
+    expect(updatePotenciaPartidaMock).not.toHaveBeenCalled();
+
+    getPartidaParaAccionMock.mockResolvedValueOnce({
+      id: VALID_ID,
+      potenciaDeclarada: "95",
+      actividadDeclarada: null,
+      cantidadReservada: "0",
+      admiteConcentracion: true,
+    });
+
+    const res = await corregirPotenciaPartidaCommand.execute(
+      { id: VALID_ID, potenciaDeclaradaNueva: "300", motivo: "Extracto 3:1" },
+      { session: fakeSession() },
+    );
+    expect(updatePotenciaPartidaMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: VALID_ID, potenciaNueva: "300" }),
+    );
+    expect(res).toEqual({ id: VALID_ID, potenciaDeclarada: "300", actividadDeclarada: null });
   });
 });

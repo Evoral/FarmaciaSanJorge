@@ -22,6 +22,7 @@ const {
   existeNombreVigenteMock,
   tieneAlgunaPartidaMock,
   tienePartidaUiConStockMock,
+  tienePartidaConcentradaConStockMock,
   getEtiquetasUnidadesMock,
 } = vi.hoisted(() => {
   const TENANT_ID = "11111111-1111-4111-8111-111111111111";
@@ -64,6 +65,7 @@ const {
     existeNombreVigenteMock: vi.fn(),
     tieneAlgunaPartidaMock: vi.fn(),
     tienePartidaUiConStockMock: vi.fn(),
+    tienePartidaConcentradaConStockMock: vi.fn(),
     getEtiquetasUnidadesMock: vi.fn(),
   };
 });
@@ -89,6 +91,7 @@ vi.mock("@/modules/drogas/infrastructure/droga-repository", () => ({
   existeNombreVigente: existeNombreVigenteMock,
   tieneAlgunaPartida: tieneAlgunaPartidaMock,
   tienePartidaUiConStock: tienePartidaUiConStockMock,
+  tienePartidaConcentradaConStock: tienePartidaConcentradaConStockMock,
   getEtiquetasUnidades: getEtiquetasUnidadesMock,
 }));
 
@@ -117,6 +120,7 @@ describe("drogas seDosificaEnUi (UI2)", () => {
     updateDrogaDatosMock.mockResolvedValue(true);
     tieneAlgunaPartidaMock.mockResolvedValue(false);
     tienePartidaUiConStockMock.mockResolvedValue(false);
+    tienePartidaConcentradaConStockMock.mockResolvedValue(false);
     getEtiquetasUnidadesMock.mockResolvedValue(new Map([[UNIDAD_MASA_ID, "Gramo (g)"]]));
   });
 
@@ -278,6 +282,165 @@ describe("drogas seDosificaEnUi (UI2)", () => {
       expect.objectContaining({
         valorAnterior: expect.objectContaining({ seDosificaEnUi: true }),
         valorNuevo: expect.objectContaining({ seDosificaEnUi: false }),
+      }),
+    );
+  });
+});
+
+describe("drogas admiteConcentracion (0139)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    existeNombreVigenteMock.mockResolvedValue(null);
+    insertDrogaMock.mockResolvedValue({ id: DROGA_ID });
+    lockDrogaParaAccionMock.mockResolvedValue(true);
+    updateDrogaDatosMock.mockResolvedValue(true);
+    tieneAlgunaPartidaMock.mockResolvedValue(false);
+    tienePartidaUiConStockMock.mockResolvedValue(false);
+    tienePartidaConcentradaConStockMock.mockResolvedValue(false);
+    getEtiquetasUnidadesMock.mockResolvedValue(new Map([[UNIDAD_MASA_ID, "Gramo (g)"]]));
+  });
+
+  it("crearDrogaCommand: persists admiteConcentracion on any clase and audits it; omitted defaults to false", async () => {
+    await crearDrogaCommand.execute(
+      {
+        nombre: "Extracto Seco Valeriana",
+        unidadBaseId: UNIDAD_MASA_ID,
+        clase: "EXCIPIENTE",
+        stockMinimo: "0",
+        admiteConcentracion: true,
+      },
+      { session: fakeSession() },
+    );
+
+    expect(insertDrogaMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ admiteConcentracion: true }),
+    );
+    expect(auditRecordMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        entidad: "droga",
+        valorNuevo: expect.objectContaining({ admiteConcentracion: true }),
+      }),
+    );
+
+    vi.clearAllMocks();
+    existeNombreVigenteMock.mockResolvedValue(null);
+    insertDrogaMock.mockResolvedValue({ id: DROGA_ID });
+
+    await crearDrogaCommand.execute(
+      {
+        nombre: "Paracetamol",
+        unidadBaseId: UNIDAD_MASA_ID,
+        clase: "DROGA",
+        stockMinimo: "0",
+      },
+      { session: fakeSession() },
+    );
+
+    expect(insertDrogaMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ admiteConcentracion: false }),
+    );
+    expect(auditRecordMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        entidad: "droga",
+        valorNuevo: expect.objectContaining({ admiteConcentracion: false }),
+      }),
+    );
+  });
+
+  it("editarDrogaCommand: refuses unsetting admiteConcentracion while a partida > 100 % has stock", async () => {
+    getDrogaParaAccionMock.mockResolvedValue({
+      id: DROGA_ID,
+      nombre: "Extracto Seco",
+      unidadBaseId: UNIDAD_MASA_ID,
+      densidad: null,
+      esControlada: false,
+      tipoControl: "NINGUNO",
+      clase: "DROGA",
+      stockMinimo: "0",
+      sugerirDilucion: false,
+      seDosificaEnUi: false,
+      admiteConcentracion: true,
+      fechaBaja: null,
+      motivoBaja: null,
+    });
+    tienePartidaConcentradaConStockMock.mockResolvedValue(true);
+
+    await expect(
+      editarDrogaCommand.execute(
+        {
+          id: DROGA_ID,
+          nombre: "Extracto Seco",
+          stockMinimo: "0",
+          admiteConcentracion: false,
+          version: {
+            nombre: "Extracto Seco",
+            unidadBaseId: UNIDAD_MASA_ID,
+            esControlada: false,
+            tipoControl: "NINGUNO",
+            clase: "DROGA",
+            stockMinimo: "0",
+          },
+        },
+        { session: fakeSession() },
+      ),
+    ).rejects.toMatchObject({
+      constructor: ValidationError,
+      fields: ["admiteConcentracion"],
+    });
+    expect(updateDrogaDatosMock).not.toHaveBeenCalled();
+  });
+
+  it("editarDrogaCommand: allows unsetting admiteConcentracion without concentrated stock and audits old/new", async () => {
+    getDrogaParaAccionMock.mockResolvedValue({
+      id: DROGA_ID,
+      nombre: "Extracto Seco",
+      unidadBaseId: UNIDAD_MASA_ID,
+      densidad: null,
+      esControlada: false,
+      tipoControl: "NINGUNO",
+      clase: "DROGA",
+      stockMinimo: "0",
+      sugerirDilucion: false,
+      seDosificaEnUi: false,
+      admiteConcentracion: true,
+      fechaBaja: null,
+      motivoBaja: null,
+    });
+    tienePartidaConcentradaConStockMock.mockResolvedValue(false);
+
+    await editarDrogaCommand.execute(
+      {
+        id: DROGA_ID,
+        nombre: "Extracto Seco",
+        stockMinimo: "0",
+        admiteConcentracion: false,
+        version: {
+          nombre: "Extracto Seco",
+          unidadBaseId: UNIDAD_MASA_ID,
+          esControlada: false,
+          tipoControl: "NINGUNO",
+          clase: "DROGA",
+          stockMinimo: "0",
+        },
+      },
+      { session: fakeSession() },
+    );
+
+    expect(updateDrogaDatosMock).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT_ID,
+      expect.objectContaining({ admiteConcentracion: false }),
+      expect.anything(),
+    );
+    expect(auditRecordMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        valorAnterior: expect.objectContaining({ admiteConcentracion: true }),
+        valorNuevo: expect.objectContaining({ admiteConcentracion: false }),
       }),
     );
   });

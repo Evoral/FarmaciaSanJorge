@@ -1,7 +1,10 @@
 import { describe, it, expect } from "vitest";
+import { Decimal } from "@/shared/decimal";
 import { DomainError, ValidationError } from "@/shared/errors";
 import {
   actividadDeclaradaString,
+  concentracionNoAdmitida,
+  MENSAJE_CONCENTRACION_NO_ADMITIDA,
   parsearActividadOValor,
   validarTipoIngresoPartida,
 } from "@/modules/stock/domain/partida";
@@ -102,6 +105,46 @@ describe("validarTipoIngresoPartida (UI4 intake rules)", () => {
       validarTipoIngresoPartida({ seDosificaEnUi: false, potenciaDeclarada: "98" }),
     ).not.toThrow();
   });
+
+  it("rejects potenciaDeclarada > 100 without admiteConcentracion on field potenciaDeclarada and accepts with it", () => {
+    try {
+      validarTipoIngresoPartida({ seDosificaEnUi: false, potenciaDeclarada: "300" });
+      expect.unreachable("should have thrown");
+    } catch (e) {
+      expect(e).toBeInstanceOf(ValidationError);
+      expect((e as ValidationError).message).toBe(MENSAJE_CONCENTRACION_NO_ADMITIDA);
+      expect((e as ValidationError).fields).toEqual(["potenciaDeclarada"]);
+    }
+
+    try {
+      validarTipoIngresoPartida(
+        { seDosificaEnUi: false, admiteConcentracion: false, potenciaDeclarada: "300" },
+        (f) => `lineas.0.${f}`,
+      );
+      expect.unreachable("should have thrown");
+    } catch (e) {
+      expect(e).toBeInstanceOf(ValidationError);
+      expect((e as ValidationError).fields).toEqual(["lineas.0.potenciaDeclarada"]);
+    }
+
+    expect(() =>
+      validarTipoIngresoPartida({ seDosificaEnUi: false, admiteConcentracion: true, potenciaDeclarada: "300" }),
+    ).not.toThrow();
+  });
+});
+
+describe("concentracionNoAdmitida (0139)", () => {
+  it("handles null, 100, 300 with/without flag, Decimal input, and non-numeric strings", () => {
+    expect(concentracionNoAdmitida(null, false)).toBe(false);
+    expect(concentracionNoAdmitida(undefined, false)).toBe(false);
+    expect(concentracionNoAdmitida("100", false)).toBe(false);
+    expect(concentracionNoAdmitida("300", false)).toBe(true);
+    expect(concentracionNoAdmitida("300", true)).toBe(false);
+    expect(concentracionNoAdmitida(new Decimal("100"), false)).toBe(false);
+    expect(concentracionNoAdmitida(new Decimal("300"), false)).toBe(true);
+    expect(concentracionNoAdmitida(new Decimal("300"), true)).toBe(false);
+    expect(concentracionNoAdmitida("abc", false)).toBe(false);
+  });
 });
 
 describe("existencia-inicial domain with U.I.", () => {
@@ -137,6 +180,24 @@ describe("existencia-inicial domain with U.I.", () => {
       drogaGram,
     );
     expect(f2?.campo).toBe("actividadDeclarada");
+  });
+
+  it("rejects potenciaDeclarada > 100 in campoFaltanteFila when droga lacks admiteConcentracion", () => {
+    const baseRow = {
+      id: "r3",
+      drogaId: "d2",
+      lote: "L3",
+      fechaVencimiento: "2027-01-01",
+      cantidad: "10",
+      unidadMedidaId: "u-g",
+      potenciaDeclarada: "300",
+    };
+
+    const sinFlag = campoFaltanteFila(baseRow, { ...drogaGram, admiteConcentracion: false });
+    expect(sinFlag).toEqual({ campo: "potenciaDeclarada", motivo: MENSAJE_CONCENTRACION_NO_ADMITIDA });
+
+    const conFlag = campoFaltanteFila(baseRow, { ...drogaGram, admiteConcentracion: true });
+    expect(conFlag).toBeNull();
   });
 
   it("detects conflicts between U.I. and gram rows or different actividadDeclarada", () => {
