@@ -1,26 +1,6 @@
 /**
- * `crearDroga` (M06, FASE 4 point 4.2, INV-F03/droga_es_controlada_check).
- * FAR/DT/ADM (plan §7). `unidadBaseId` must reference an existing,
- * non-baja unidad de medida -- the DB's FK only requires "exists" (any
- * unidad, even one already given de baja); this command additionally
- * rejects a baja unidad with a clear Spanish message rather than letting
- * the picker's own filtering (UI-only) be the sole defense. `clase`
- * (migration 0063) defaults to DROGA; an insumo cannot be controlled.
- * The name must be free after normalization: no vigente droga and no vigente
- * synonym may already hold it (openspec/specs/sinonimos-droga/spec.md; the DB
- * re-checks: migration 0067).
- *
- * `sinonimos` lets the alta register the droga's other names in the same
- * transaction. Positional: entry `i` is the form field `sinonimo-i`, so a
- * rejected one is marked on its own input; blank entries are skipped. Each is
- * checked like `agregarSinonimo` (not the new name, not repeated, not held by
- * any vigente droga or synonym) BEFORE the droga is inserted, and audited as
- * its own `droga_alias` row.
- *
- * With the contralor digital activo, a controlled droga's alta also writes its
- * APERTURA asiento with `saldoAperturaContralor` -- the manual libro's saldo, 0
- * if the pharmacy never had it (openspec/specs/existencia-inicial/spec.md R12). Without
- * it every later movement of the droga would be refused (INV-L15).
+ * Creates a droga, its optional synonyms (openspec/specs/sinonimos-droga/spec.md), and its contralor APERTURA asiento
+ * when active (openspec/specs/existencia-inicial/spec.md R12; without it, later movements are refused by INV-L15).
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -52,11 +32,10 @@ const crearDrogaInput = z.object({
   tipoControl: z.enum(TIPOS_CONTROL).default("NINGUNO"),
   clase: z.enum(CLASES_DROGA).default("DROGA"),
   stockMinimo: nonNegativeDecimalString,
-  /** Migration 0120: the pesada always suggests a diluted lot of this droga. */
   sugerirDilucion: z.boolean().default(false),
-  /** Migration 0133: accepts U.I. in recetas and U.I./g partidas (only clase DROGA + MASA unidad base). */
+  /** Accepts U.I. in recetas and U.I./g partidas (only clase DROGA + MASA unidad base). */
   seDosificaEnUi: z.boolean().default(false),
-  /** Migration 0139: its partidas may declare potencia above 100 % (any clase). */
+  /** Its partidas may declare potencia above 100 %. */
   admiteConcentracion: z.boolean().default(false),
   sinonimos: z.array(z.string().max(SINONIMO_MAX_LARGO, `Como máximo ${SINONIMO_MAX_LARGO} caracteres.`)).max(20).default([]),
   /** Required only for a controlled droga with the contralor activo (R12); ignored otherwise. */
@@ -65,7 +44,6 @@ const crearDrogaInput = z.object({
   formula: formulaInput.default(null),
 });
 
-/** PRE-parse shape -- see modules/unidades/application/crear-unidad.ts's `CrearUnidadInput` doc comment for why this is hand-written (stockMinimo is a raw string here, a `Decimal` only after the zod schema's own transform). */
 export interface CrearDrogaInput {
   nombre: string;
   unidadBaseId: string;
@@ -73,17 +51,12 @@ export interface CrearDrogaInput {
   tipoControl?: string;
   clase?: string;
   stockMinimo: string;
-  /** "Sugerir lote diluido" (migration 0120); omitted = off. */
   sugerirDilucion?: boolean;
-  /** "Se dosifica en U.I." (migration 0133); omitted = off. */
   seDosificaEnUi?: boolean;
-  /** "Admite concentración" (migration 0139); omitted = off. */
   admiteConcentracion?: boolean;
-  /** Other names of the droga, positional (entry `i` = form field `sinonimo-i`); blanks are skipped. */
+  /** Positional (`i` = form field `sinonimo-i`) so rejected entries map back to their input; blanks are skipped. */
   sinonimos?: string[];
-  /** The manual libro contralor's saldo (unidad base): asked only for a controlled droga with the contralor activo. */
   saldoAperturaContralor?: string;
-  /** Its fórmula, when the farmacia elaborates it (saved in the same transaction). */
   formula?: FormulaInputCrudo | null;
 }
 
@@ -108,13 +81,13 @@ export const crearDrogaCommand = defineCommand({
       select: { id: true, nombre: true, simbolo: true, tipoMagnitud: true, fechaBaja: true },
     });
     if (!unidad) throw new NotFoundError("Unidad de medida no encontrada.");
+    // DB FK allows baja units; reject them here so the UI picker is not the sole defense.
     if (unidad.fechaBaja !== null) throw new DomainError("La unidad de medida elegida está dada de baja.");
     if (input.seDosificaEnUi && unidad.tipoMagnitud !== "MASA") {
       throw new ValidationError(MENSAJE_UI_REQUIERE_MASA, { fields: ["seDosificaEnUi", "unidadBaseId"] });
     }
 
-    // Accent/case-insensitive, against vigente drogas AND synonyms (openspec/specs/sinonimos-droga/spec.md): another
-    // name for an existing substance is a synonym of that droga, never a second droga.
+    // Accent/case-insensitive across vigente drogas and synonyms (openspec/specs/sinonimos-droga/spec.md).
     const conflicto = await existeNombreVigente(tx, session.tenantId, input.nombre);
     if (conflicto) throw new ValidationError(mensajeConflictoNombre(conflicto), { fields: ["nombre"] });
 
@@ -200,7 +173,6 @@ export const crearDrogaCommand = defineCommand({
   },
 });
 
-/** `nombre` as stored (trimmed); `sinonimos` = the other names registered with it, as stored (for the success message). */
 export async function crearDroga(input: CrearDrogaInput): Promise<{ id: string; nombre: string; unidadBaseId: string; clase: string; sinonimos: string[] }> {
   return crearDrogaCommand.execute(input);
 }

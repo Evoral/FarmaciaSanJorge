@@ -1,22 +1,13 @@
 /**
- * Synonyms of a droga (openspec/specs/sinonimos-droga/spec.md). A substance is ONE
- * droga; its other names are synonyms, never separate drogas. Within a
- * tenant, among vigente rows, a normalized name (`./normalizar.ts`) is
- * either one droga's name or one droga's synonym -- never both, never
- * twice. The database enforces it (migration 0067: unique indexes +
- * INV-DRG-002 triggers); this file only words the conflict for the user.
+ * Droga synonyms (openspec/specs/sinonimos-droga/spec.md): within a tenant's vigente rows, a normalized name is either
+ * one droga's name or one synonym — never both, never twice (enforced by DB unique indexes and INV-DRG-002 triggers).
  */
 
-/** Who already holds a normalized name: a vigente droga (by its name) or a vigente synonym of some droga. */
 export type ConflictoNombreDroga =
   | { tipo: "droga"; drogaId: string; drogaNombre: string }
   | { tipo: "sinonimo"; drogaId: string; drogaNombre: string; sinonimo: string };
 
-/**
- * Spanish message for a name/synonym that is already taken. `drogaPropiaId`
- * = the droga being created/edited/extended, so its own synonyms read
- * "de esta droga" instead of naming it.
- */
+/** Uses "de esta droga" when `drogaPropiaId` matches the conflicting droga. */
 export function mensajeConflictoNombre(conflicto: ConflictoNombreDroga, drogaPropiaId?: string): string {
   if (conflicto.tipo === "droga") {
     return conflicto.drogaId === drogaPropiaId ? `«${conflicto.drogaNombre}» ya es el nombre de esta droga.` : `«${conflicto.drogaNombre}» ya es el nombre de otra droga.`;
@@ -26,7 +17,7 @@ export function mensajeConflictoNombre(conflicto: ConflictoNombreDroga, drogaPro
     : `«${conflicto.sinonimo}» ya es otro nombre de ${conflicto.drogaNombre}.`;
 }
 
-/** The synonym as it will be stored for display: trimmed, inner whitespace collapsed, case and accents kept. */
+/** Display-only form: trimmed, inner whitespace collapsed, case and accents kept. */
 export function limpiarSinonimo(texto: string): string {
   return texto.replace(/\s+/g, " ").trim();
 }

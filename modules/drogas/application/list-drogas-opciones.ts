@@ -1,14 +1,6 @@
 /**
- * `listDrogasOpciones` -- every vigente droga (id + nombre + unidad base id
- * and tipo_magnitud) for a `<select>`
- * picker, e.g. `/partidas/ingresar`. A picker must offer the WHOLE vigente
- * catalog, so it can't reuse the paginated `listDrogas` (its `pageSize` is
- * capped at 100, and silently truncating the options would hide drogas);
- * it also skips `listDrogas`' per-droga stock join, which a picker never
- * shows. Unbounded on purpose: a pharmacy's droga catalog is low hundreds
- * of rows at most (same scale assumption as droga-repository.ts#listDrogas).
- * Same `drogas.editar` read permiso as `list-drogas.ts` /
- * `list-unidades-vigentes.ts` (plan §7 has no `drogas.ver`).
+ * Unbounded list of all vigente drogas for pickers (cannot use paginated `listDrogas`, which caps at 100 and joins
+ * stock).
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";

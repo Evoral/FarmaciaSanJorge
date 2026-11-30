@@ -1,4 +1,3 @@
-/** `getDroga` (M06, FASE 4 point 4.2): single-row read for `/catalogos/drogas/[id]`. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";
@@ -11,7 +10,7 @@ export type { SinonimoDroga };
 const getDrogaInput = z.object({ id: uuid });
 
 export interface DrogaDetalle extends DrogaParaAccion {
-  /** DP-12 (task's conservative rule): the UI disables unidadBaseId/esControlada/tipoControl when true -- see modules/drogas/application/editar-droga.ts for the enforced version of this check. */
+  /** When true, the UI disables unidadBaseId/esControlada/tipoControl (enforced in `editarDroga`). */
   tienePartidas: boolean;
   /** Vigente synonyms (openspec/specs/sinonimos-droga/spec.md), alphabetical. */
   sinonimos: SinonimoDroga[];

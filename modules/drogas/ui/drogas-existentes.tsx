@@ -1,12 +1,6 @@
 "use client";
 
-/**
- * Live duplicate check for the droga alta (openspec/specs/sinonimos-droga/spec.md):
- * while a name is typed, the drogas that already answer to it -- by name or
- * by a vigente synonym, accents and case ignored -- are looked up and shown,
- * so the same substance is not created twice under another spelling. The
- * command re-checks on submit; this only warns early.
- */
+/** Live duplicate warning for the droga alta (openspec/specs/sinonimos-droga/spec.md); the command re-checks on submit. */
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { SinonimoHint } from "@/shared/ui/sinonimo-hint";
@@ -16,7 +10,6 @@ import { buscarDrogasExistentesAction, type DrogaExistente } from "./buscar-drog
 const DEBOUNCE_MS = 250;
 const MIN_CARACTERES = 3;
 
-/** Drogas matching `texto` (substring of a name or synonym); empty while fewer than 3 characters are typed. */
 export function useDrogasExistentes(texto: string): DrogaExistente[] {
   const consulta = texto.trim();
   const [resultado, setResultado] = useState<{ consulta: string; drogas: DrogaExistente[] } | null>(null);
@@ -30,7 +23,7 @@ export function useDrogasExistentes(texto: string): DrogaExistente[] {
           if (vigente) setResultado({ consulta, drogas });
         })
         .catch(() => {
-          // Only a warning: a failed lookup must not block the form (the command still checks on submit).
+          // Warning only: a failed lookup must not block the form (the command still checks on submit).
           if (vigente) setResultado({ consulta, drogas: [] });
         });
     }, DEBOUNCE_MS);
@@ -43,7 +36,6 @@ export function useDrogasExistentes(texto: string): DrogaExistente[] {
   return resultado !== null && resultado.consulta === consulta ? resultado.drogas : [];
 }
 
-/** The droga whose name or synonym IS `texto` after normalization, if any. */
 export function coincidenciaExacta(texto: string, drogas: readonly DrogaExistente[]): DrogaExistente | undefined {
   const normalizado = normalizarTexto(texto);
   if (normalizado.length === 0) return undefined;
@@ -51,7 +43,7 @@ export function coincidenciaExacta(texto: string, drogas: readonly DrogaExistent
 }
 
 function DrogaLink({ droga }: { droga: DrogaExistente }) {
-  // New tab: following the link must not lose what is typed in the alta form.
+  // New tab so following the link does not discard what is typed in the alta form.
   return (
     <Link href={`/catalogos/drogas/${droga.id}`} target="_blank" rel="noopener" className="font-medium text-zinc-900 underline-offset-2 hover:underline">
       {droga.nombre}
@@ -59,7 +51,6 @@ function DrogaLink({ droga }: { droga: DrogaExistente }) {
   );
 }
 
-/** Under the alta's name field: the exact match (blocking when vigente) or the similar drogas to review. */
 export function DrogasExistentesAviso({ id, texto, drogas }: { id: string; texto: string; drogas: readonly DrogaExistente[] }) {
   if (drogas.length === 0) return null;
   const exacta = coincidenciaExacta(texto, drogas);

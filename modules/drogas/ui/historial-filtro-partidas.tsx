@@ -1,16 +1,9 @@
 "use client";
 
 /**
- * "Filtrar por partida" control of the droga Historial table (openspec/specs/historial-droga/spec.md,
- * "Filtro por partida"). An AUTOCOMPLETE over the droga's partidas that have at
- * least one consumption and are NOT selected yet (typing narrows them; picking
- * one adds it), plus one chip per selected partida (its × drops that partida,
- * accessible name "Quitar filtro <etiqueta>"). Same URL contract as the proveedor's
- * "Filtrar por droga": repeated `?partida=a&partida=b`, `page` dropped on every
- * change (the URL is rebuilt with `hrefHistorialDroga` WITHOUT a page). The options and
- * the selection come from the use case (already restricted to the droga's own
- * partidas, split by the page with the domain helpers), never from the raw URL.
- * A NEW component on purpose: modules do not import each other's UI.
+ * "Filtrar por partida" control (openspec/specs/historial-droga/spec.md): drops `page` on every filter change.
+ * Options and selection come from the use case (validated against the droga), never from the raw URL; kept separate
+ * from other modules' UI.
  */
 import { useMemo } from "react";
 import Link from "next/link";
@@ -21,11 +14,8 @@ import { etiquetaPartidaOpcion, hrefHistorialDroga } from "../domain/historial";
 import type { PartidaOpcion } from "../domain/historial";
 
 export interface HistorialFiltroPartidasProps {
-  /** The droga's partidas currently filtered (`partidasSeleccionadas`). */
   elegidas: readonly PartidaOpcion[];
-  /** The droga's partidas not filtered yet (`partidasRestantes`), newest ingreso first. */
   restantes: readonly PartidaOpcion[];
-  /** The historial's URL without query string. */
   baseHref: string;
 }
 

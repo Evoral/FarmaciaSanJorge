@@ -1,10 +1,4 @@
-/**
- * `listUnidadesVigentesParaDroga` (M06, FASE 4 point 4.2): the unit picker
- * for the crear/editar droga form. Reads the GLOBAL `fsj.unidad_medida`
- * catalog (DP-39) filtered to non-baja rows -- gated on `drogas.editar`
- * (same role set as `drogas.crear`, migration 0002's seed) since both forms
- * need it.
- */
+/** Reads the global `fsj.unidad_medida` catalog (non-baja rows) for the droga form's unit picker. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { listUnidadesVigentes as listUnidadesVigentesRepo } from "../infrastructure/droga-repository";

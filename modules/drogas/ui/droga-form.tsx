@@ -1,24 +1,8 @@
 "use client";
 
 /**
- * Crear/editar droga form (FASE 4 point 4.2, DP-12). The page provides the
- * surrounding panel. "Clase" (migration 0063): on alta it follows the name's
- * suggestion (domain/sugerir-clase.ts) until the user picks one by hand;
- * on edición it is never changed for the user.
- *
- * "Otros nombres" (openspec/specs/sinonimos-droga/spec.md) are the same rows on alta
- * and edición (fields `sinonimo-0`, `sinonimo-1`...), saved with the rest of
- * the form; on edición they start with the droga's vigente synonyms and
- * `sinonimosCargados` tells the command which ones the form showed. The name
- * and every row are checked live against the catalog (`./drogas-existentes.tsx`,
- * the droga's own matches ignored): submit is disabled while the name belongs
- * to another vigente droga; a taken synonym is flagged under its row and
- * rejected by the command on its own field.
- *
- * Saved and unsaved names look different on purpose: a stored synonym is a
- * boxed row with a check (green and "Guardado" for a few seconds right after
- * the save that added it), a new one is an input, and on edición a note says
- * when there are name changes not saved yet.
+ * Crear/editar droga form (openspec/specs/sinonimos-droga/spec.md). On alta, `clase` follows the name's suggestion
+ * until manually changed; on edición it is never auto-changed.
  */
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -55,29 +39,24 @@ export interface DrogaFormProps {
     tipoControl: string;
     clase: string;
     stockMinimo: string;
-    /** Migration 0120: the pesada always suggests a diluted lot. */
     sugerirDilucion: boolean;
-    /** Migration 0133: accepts U.I. in recetas and U.I./g partidas. */
+    /** Accepts U.I. in recetas and U.I./g partidas. */
     seDosificaEnUi?: boolean;
-    /** Migration 0139: its partidas may declare potencia above 100 %. */
+    /** Its partidas may declare potencia above 100 %. */
     admiteConcentracion?: boolean;
     tienePartidas: boolean;
-    /** Vigente synonyms, as typed. */
     sinonimos: readonly { id: string; texto: string }[];
   };
   disabled: boolean;
-  /** Alta only: where to go once created -- closes the alta panel; the confirmation moves to a toast (the page mounts the Toaster). */
+  /** Alta only: redirects after creation; confirmation moves to a toast. */
   volverA?: string;
-  /** Alta only: the name the form starts with (e.g. the text of an imported row); the clase follows it like a typed one. */
+  /** Alta only: initial name (e.g. from an imported row); `clase` follows it like typed input. */
   nombreInicial?: string;
-  /** Alta only: called with the created droga instead of navigating (an alta opened in a dialog); the confirmation moves to a toast. */
+  /** Alta only: called with the created droga instead of navigating (dialog mode). */
   onCreada?: (droga: DrogaCreada) => void;
-  /** The contralor digital is activo: making the droga controlled asks for its saldo de apertura (openspec/specs/existencia-inicial/spec.md R12). */
+  /** Contralor digital activo: making the droga controlled asks for its saldo de apertura (openspec/specs/existencia-inicial/spec.md R12). */
   contralorActivo?: boolean;
-  /**
-   * "Se elabora en la farmacia" (openspec/changes/lotes-elaborados EL3), the same section on alta and edición. Absent =
-   * not offered (e.g. the quick alta from an invoice import): the command then leaves the fórmula untouched.
-   */
+  /** "Se elabora en la farmacia" (openspec/changes/lotes-elaborados EL3); absent = quick alta, leaves fórmula untouched. */
   formula?: { opciones: readonly ComponenteOpcion[]; inicial: FormulaInicial | null; esComponenteDe: readonly string[] };
 }
 
@@ -90,22 +69,22 @@ export function DrogaForm({ mode, unidades, droga, disabled, volverA, nombreInic
   const [clase, setClase] = useState<ClaseDroga>((droga?.clase as ClaseDroga | undefined) ?? sugerencia?.clase ?? "DROGA");
   const [claseElegida, setClaseElegida] = useState(mode === "editar");
   const [nombre, setNombre] = useState(nombreDeArranque);
-  // Mirror of the unidad base select: the fórmula's cantidad de referencia shows its símbolo.
+  // Mirrors unidadBaseId select so FormulaEditor shows its símbolo.
   const [unidadBaseId, setUnidadBaseId] = useState(droga?.unidadBaseId ?? "");
   const [sinonimos, setSinonimos] = useState(() => filasCargadas(droga));
   const [siguienteKey, setSiguienteKey] = useState(0);
   const [tipoControl, setTipoControl] = useState(droga?.tipoControl ?? "NINGUNO");
   const [seDosificaEnUi, setSeDosificaEnUi] = useState(droga?.seDosificaEnUi ?? false);
-  // Bumped after each alta so the fórmula section starts empty for the next one.
+  // Bumped after each alta so the fórmula section resets for the next one.
   const [altas, setAltas] = useState(0);
   const avisoId = useId();
 
-  // After a save the page re-renders with the stored droga: start again from it (new synonym ids, maybe a new name).
+  // Sync local state when the page re-renders with newly saved droga data.
   const firma = droga ? [droga.nombre, ...droga.sinonimos.map((s) => s.id)].join("\u0000") : "";
   const [firmaCargada, setFirmaCargada] = useState(firma);
   const [recientes, setRecientes] = useState<ReadonlySet<string>>(new Set());
   if (firma !== firmaCargada) {
-    // Synonyms that were not loaded before this re-render were just saved: highlight them for a moment.
+    // Highlight newly added synonyms briefly.
     const antes = new Set(sinonimos.flatMap((f) => (f.guardadoId ? [f.guardadoId] : [])));
     setRecientes(new Set((droga?.sinonimos ?? []).filter((s) => !antes.has(s.id)).map((s) => s.id)));
     setFirmaCargada(firma);
@@ -159,7 +138,7 @@ export function DrogaForm({ mode, unidades, droga, disabled, volverA, nombreInic
 
   return (
     <SimpleForm
-      // Container: the form lives in the alta panel, a dialog and the split-layout column (~280px at 1024px).
+      // Container query needed because the form also renders inside narrow split-layout columns (~280px).
       className="@container"
       action={action}
       accion={mode === "crear" ? "drogas.crear" : "drogas.editar"}
@@ -438,7 +417,6 @@ export function DrogaForm({ mode, unidades, droga, disabled, volverA, nombreInic
 
 const RESALTADO_MS = 4000;
 
-/** A row of "Otros nombres": `guardadoId` = the stored synonym it shows (boxed, read-only); none = a new name being typed. */
 interface FilaSinonimo {
   key: string;
   texto: string;
@@ -449,7 +427,6 @@ function filasCargadas(droga: DrogaFormProps["droga"]): FilaSinonimo[] {
   return (droga?.sinonimos ?? []).map((s) => ({ key: `s-${s.id}`, texto: s.texto, guardadoId: s.id }));
 }
 
-/** A stored synonym: a boxed, read-only row (submitted as-is through a hidden field) that can only be removed. */
 function SinonimoGuardado({ index, texto, reciente, disabled, onQuitar }: { index: number; texto: string; reciente: boolean; disabled: boolean; onQuitar: () => void }) {
   return (
     <div
@@ -472,12 +449,11 @@ function SinonimoGuardado({ index, texto, reciente, disabled, onQuitar }: { inde
   );
 }
 
-/** On edición the droga being edited is not a duplicate of itself. */
+/** Exclude the droga being edited from its own duplicate check. */
 function sinEstaDroga(drogas: DrogaExistente[], drogaId: string | undefined): DrogaExistente[] {
   return drogaId ? drogas.filter((d) => d.id !== drogaId) : drogas;
 }
 
-/** One "Otros nombres" row: the input, its remove button and a short notice when the text is already taken. */
 function SinonimoFila({
   index,
   texto,

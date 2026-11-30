@@ -1,11 +1,4 @@
-/**
- * `listDrogas` (M06, FASE 4 point 4.2). Read-only. Gated on `drogas.editar`
- * -- plan §7's matrix has no dedicated `drogas.ver`, and every droga action
- * (crear/editar/baja/reactivar) shares the exact same role grant (FAR, DT,
- * ADM -- migration 0002's seed), so reusing `drogas.editar` for reads changes
- * nothing about who can see the list (same precedent as
- * modules/unidades/application/list-unidades.ts).
- */
+/** Uses `drogas.editar` for reads because the role matrix has no separate `drogas.ver` permission. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { CLASES_DROGA } from "../domain/droga";

@@ -1,9 +1,6 @@
 /**
- * Reading a droga's fórmula (openspec/changes/lotes-elaborados EL3).
- *
- *   - `formulasDeDrogasEnTx`: NOT a use case -- runs inside the caller's transaction (the "Elaborar lote" data and the
- *     cotización's costo fallback, R38), like `costosProveedorParaCotizar`.
- *   - `verFormulaQuery`: the droga's form (alta and edit, `drogas.editar` like `get-droga`).
+ * Reads a droga's fórmula (openspec/changes/lotes-elaborados EL3). `formulasDeDrogasEnTx` runs inside a caller's
+ * transaction (no separate use case).
  */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";

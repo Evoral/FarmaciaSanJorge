@@ -1,6 +1,5 @@
 "use server";
 
-/** Server Actions for `/catalogos/drogas` (FASE 4 point 4.2), synonyms included (openspec/specs/sinonimos-droga/spec.md). */
 import { revalidatePath } from "next/cache";
 import { crearDroga } from "@/modules/drogas/application/crear-droga";
 import { editarDroga } from "@/modules/drogas/application/editar-droga";
@@ -11,17 +10,13 @@ import { conOperador } from "@/shared/auth/operador-context";
 import { actionError } from "@/shared/ui/action-error";
 import type { DrogaActionState } from "./action-state";
 
-/**
- * Disabled fields are not submitted: a missing field is sent as `undefined`
- * so the command keeps the stored value. `esControlada` is never read from
- * the form -- the command derives it from `tipoControl`.
- */
+/** Disabled fields are omitted from FormData (`undefined` preserves stored values); `esControlada` is derived from `tipoControl`. */
 function optionalField(formData: FormData, name: string): string | undefined {
   const value = formData.get(name);
   return value === null ? undefined : String(value);
 }
 
-/** `sinonimo-0`, `sinonimo-1`, ... in index order, blanks kept: the command reports a rejected one by that same index. */
+/** Preserves `sinonimo-i` indices (including blanks) so field errors map back to the exact input. */
 function sinonimosDelForm(formData: FormData): string[] {
   const sinonimos: string[] = [];
   for (const [key, value] of formData.entries()) {
@@ -32,9 +27,7 @@ function sinonimosDelForm(formData: FormData): string[] {
 }
 
 /**
- * The fórmula section (openspec/changes/lotes-elaborados EL3): only when the form rendered it enabled (marker
- * `formulaEnviada`, else `undefined` = untouched). Unchecked "Tiene fórmula" = `null` (none); otherwise the
- * `cantidadReferencia` and one `componente_<drogaId>` field per component, in form order.
+ * `formulaEnviada` marks an enabled section (absent = untouched); unchecked `tieneFormula` = `null` (remove).
  */
 function formulaDelForm(formData: FormData): FormulaInputCrudo | null | undefined {
   if (!formData.has("formulaEnviada")) return undefined;
@@ -47,7 +40,6 @@ function formulaDelForm(formData: FormData): FormulaInputCrudo | null | undefine
   return { cantidadReferencia: String(formData.get("cantidadReferencia") ?? ""), componentes };
 }
 
-/** «A», «B» y «C». */
 function listaNombres(nombres: readonly string[]): string {
   const citados = nombres.map((n) => `«${n}»`);
   return citados.length <= 1 ? citados.join("") : `${citados.slice(0, -1).join(", ")} y ${citados.at(-1)}`;
@@ -92,12 +84,12 @@ export async function editarDrogaAction(_prevState: DrogaActionState, formData: 
         tipoControl: optionalField(formData, "tipoControl"),
         clase: optionalField(formData, "clase"),
         stockMinimo: String(formData.get("stockMinimo") ?? "0"),
-        // An unchecked switch sends nothing: the marker says the form rendered it.
+        // Unchecked switches are omitted from FormData; the marker indicates the form rendered them.
         ...(formData.has("sugerirDilucionEnviado") ? { sugerirDilucion: formData.has("sugerirDilucion") } : {}),
         ...(formData.has("seDosificaEnUiEnviado") ? { seDosificaEnUi: formData.has("seDosificaEnUi") } : {}),
         ...(formData.has("admiteConcentracionEnviado") ? { admiteConcentracion: formData.has("admiteConcentracion") } : {}),
         saldoAperturaContralor: optionalField(formData, "saldoAperturaContralor"),
-        // The "Otros nombres" rows travel only when the form rendered them enabled (marker field).
+        // Synonyms are only updated when the form rendered them enabled.
         ...(formData.has("sinonimosEnviados")
           ? { sinonimos: sinonimosDelForm(formData), sinonimosCargados: formData.getAll("sinonimosCargados").map(String) }
           : {}),

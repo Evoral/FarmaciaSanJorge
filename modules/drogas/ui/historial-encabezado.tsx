@@ -1,9 +1,3 @@
-/**
- * Header of `/catalogos/drogas/[id]/historial`: breadcrumbs
- * `Inicio › Catálogos › Drogas › <droga> › Historial`, the droga's name and its
- * vigente / dada de baja badge (same title as the Datos tab). Server component.
- * Rendered only for sessions that passed the use case's `recetas.crear` gate.
- */
 import { PageHeader } from "@/shared/ui/page-header";
 import { ToneBadge } from "@/shared/ui/status-badge";
 import type { DrogaHistorial } from "../domain/historial";

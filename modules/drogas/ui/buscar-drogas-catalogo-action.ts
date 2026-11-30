@@ -1,6 +1,5 @@
 "use server";
 
-/** Read-only suggestions for the `/catalogos/drogas` search: a thin wrapper over `listDrogas` (same `drogas.editar` permiso, same search: name or vigente synonym, accent-insensitive). */
 import { listDrogas } from "@/modules/drogas/application/list-drogas";
 import type { SugerenciaNavegable } from "@/shared/ui/buscador-navegable";
 
@@ -15,20 +14,15 @@ export async function buscarDrogasCatalogoAction(busqueda: string): Promise<Suge
   }));
 }
 
-/** A droga that already answers to a name being typed in the alta form (by its name or a vigente synonym). */
 export interface DrogaExistente {
   id: string;
   nombre: string;
   sinonimos: string[];
-  /** The synonym that matched, when the name itself did not. */
   sinonimoCoincidente: string | null;
   baja: boolean;
 }
 
-/**
- * Live duplicate check while creating a droga (openspec/specs/sinonimos-droga/spec.md): drogas, vigente or not, whose name or
- * vigente synonym contains the typed text (accent- and case-insensitive). The command re-checks on submit.
- */
+/** Live duplicate check (openspec/specs/sinonimos-droga/spec.md); the command re-checks on submit. */
 export async function buscarDrogasExistentesAction(texto: string): Promise<DrogaExistente[]> {
   const search = String(texto ?? "").trim().slice(0, 100);
   if (search.length === 0) return [];

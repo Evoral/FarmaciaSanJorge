@@ -1,20 +1,6 @@
 /**
- * One receta (that consumed the droga) of the Historial as a row of the recetas
- * table. Two server components feed `shared/ui/fila-desplegable.tsx` (the only
- * client piece, which just holds the open/closed state):
- * `HistorialRecetaCeldas` renders the summary cells (Nº, preparada, paciente,
- * médico, consumido, estado) and `HistorialRecetaDetalle` renders the expanded
- * body: one line per partida consumed by that receta (lote, proveedor,
- * vencimiento, quantity) plus the link to the receta and, with `acceso.stock`,
- * to each partida.
- *
- * The summary cells carry no links on purpose (the whole row toggles on click);
- * the links live in the detail. Quantities are always the droga's unidad base,
- * converted for display only with the unit catalog the page loads under
- * `stock.ver` (an empty catalog leaves them unconverted). The paciente cell is
- * "—" when the session lacks `pacientes.gestionar` (the name is not even
- * fetched). Quantities are never summed across drogas: everything here is one
- * droga, one unidad base.
+ * Receta row and expanded detail for Historial. Summary cells carry no links because the whole row toggles on click;
+ * quantities are in the droga's unidad base (converted for display only when `stock.ver` loads the unit catalog).
  */
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -33,22 +19,19 @@ interface HistorialRecetaFilaProps {
   catalogo: CatalogoUnidades;
 }
 
-/** Total column count of the recetas table: toggle + Nº, Preparada, Paciente, Médico, Consumido, Estado. */
 export const COLUMNAS_TABLA_HISTORIAL = 7;
 
-/** Accessible name of a receta row (completes the toggle button's label). */
 export function etiquetaReceta(receta: RecetaHistorial): string {
   return `Receta Nº ${receta.numeroInterno}`;
 }
 
-/** The summary `<td>`s of a receta row, in the table's column order (after the toggle cell). */
 export function HistorialRecetaCeldas({ receta, droga, zonaHoraria, catalogo }: HistorialRecetaFilaProps) {
   const unidad = { id: droga.unidadBaseId, simbolo: droga.unidadBaseSimbolo };
   return (
     <>
       <td className="whitespace-nowrap px-3 py-2.5">
         <span className="block font-mono font-medium text-zinc-900">{receta.numeroInterno}</span>
-        {/* Phones: the Preparada column is hidden, its date travels here. */}
+        {/* Phones: Preparada column is hidden, so its date renders here. */}
         <span className="block font-mono text-xs text-zinc-500 tabular-nums md:hidden">{receta.preparadaEn ? formatFechaHora(receta.preparadaEn, zonaHoraria) : "—"}</span>
       </td>
       <td className="hidden whitespace-nowrap px-3 py-2.5 font-mono tabular-nums md:table-cell">{receta.preparadaEn ? formatFechaHora(receta.preparadaEn, zonaHoraria) : "—"}</td>
@@ -66,7 +49,6 @@ export function HistorialRecetaCeldas({ receta, droga, zonaHoraria, catalogo }: 
   );
 }
 
-/** The expanded body of a receta row. */
 export function HistorialRecetaDetalle({ receta, droga, acceso, catalogo }: HistorialRecetaFilaProps) {
   const unidad = { id: droga.unidadBaseId, simbolo: droga.unidadBaseSimbolo };
   return (

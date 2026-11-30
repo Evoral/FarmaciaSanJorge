@@ -1,14 +1,6 @@
 /**
- * Prisma-backed access to `fsj.droga` for M06 (FASE 4 point 4.2). Every
- * function runs inside an ALREADY OPEN tenant transaction (`tx`, handed in
- * by `shared/usecase.ts`) -- nothing here opens its own transaction. The DB
- * is authoritative for `es_controlada = (tipo_control <> 'NINGUNO')`, the
- * vigente-name uniqueness (accent/case-insensitive, partial -- migration
- * 0067; names vs synonyms: INV-DRG-002), and INV-F03 (never deleted) -- see
- * migrations 0007 and 0067. Name searches go through
- * `shared/db/busqueda-droga.ts` (name OR vigente synonym, accent-insensitive).
- * `tenantId` is an explicit, defense-in-depth filter on top of RLS
- * everywhere (same discipline as usuario-repository.ts).
+ * Prisma-backed access to `fsj.droga`. DB enforces `es_controlada = (tipo_control <> 'NINGUNO')`,
+ * vigente-name/synonym uniqueness (INV-DRG-002), and no-delete (INV-F03); `tenantId` is filtered explicitly alongside RLS.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import type { ClaseDroga as PrismaClaseDroga, TipoControl as PrismaTipoControl } from "@/generated/prisma/enums";
@@ -16,13 +8,9 @@ import { dec } from "@/shared/decimal";
 import { buscarDrogasPorTexto, listSinonimosVigentes } from "@/shared/db/busqueda-droga";
 import type { ConflictoNombreDroga } from "../domain/sinonimo";
 
-// ============================================================================
-// Stock (fsj.v_stock_droga, migration 0008/0025) -- read-only, NOT a Prisma
-// model (it's a plain SQL view). "NO HACER" (plan §9 M07): never sum
-// partida.cantidad_disponible in application code when this view exists.
-// ============================================================================
+// Stock (fsj.v_stock_droga): plain SQL view, not a Prisma model; never sum partida.cantidad_disponible in app code.
 
-/** drogaId -> its physical (`disponible`) and active (`activo`, migration 0111) stock. */
+/** drogaId -> physical (`disponible`) and active (`activo`) stock. */
 async function loadStockPorDroga(tx: Prisma.TransactionClient, tenantId: string): Promise<Map<string, { disponible: string; activo: string }>> {
   const rows = await tx.$queryRaw<{ droga_id: string; stock_disponible: string; stock_activo: string }[]>`
     SELECT droga_id, stock_disponible::text, stock_activo::text FROM fsj.v_stock_droga WHERE tenant_id = ${tenantId}::uuid
@@ -30,17 +18,12 @@ async function loadStockPorDroga(tx: Prisma.TransactionClient, tenantId: string)
   return new Map(rows.map((row) => [row.droga_id, { disponible: row.stock_disponible, activo: row.stock_activo }]));
 }
 
-// ============================================================================
-// Listing (4.2: search + soloControladas + bajoMinimo + soloVigentes + pagination)
-// ============================================================================
-
 export interface ListDrogasFilter {
   tenantId: string;
   search?: string;
   soloControladas?: boolean;
-  /** Migration 0063. */
   clase?: PrismaClaseDroga;
-  /** `true` = only drogas whose stock_activo < stock_minimo (the mínimo is in active terms, migration 0111). */
+  /** `true` = only drogas where `stock_activo < stock_minimo`. */
   bajoMinimo?: boolean;
   soloVigentes?: boolean;
   page: number;
@@ -57,13 +40,13 @@ export interface DrogaListItem {
   clase: PrismaClaseDroga;
   stockMinimo: string;
   stockDisponible: string;
-  /** Active stock (`stock_activo`, migration 0111): what the mínimo is compared with. */
+  /** Active stock (`stock_activo`), compared against `stock_minimo`. */
   stockActivo: string;
   fechaBaja: Date | null;
   motivoBaja: string | null;
   /** Vigente synonyms, as typed (openspec/specs/sinonimos-droga/spec.md). */
   sinonimos: string[];
-  /** The synonym the search matched through, when the name itself did not match. */
+  /** Synonym the search matched when the name itself did not. */
   sinonimoCoincidente: string | null;
 }
 
@@ -74,7 +57,6 @@ export interface ListDrogasResult {
   pageSize: number;
 }
 
-/** `coincidencias` = the search's matches (droga id -> matched synonym), `null` when there is no search. */
 function buildWhere(filter: ListDrogasFilter, coincidencias: Map<string, string | null> | null): Prisma.DrogaWhereInput {
   const where: Prisma.DrogaWhereInput = { tenantId: filter.tenantId };
 
@@ -88,17 +70,12 @@ function buildWhere(filter: ListDrogasFilter, coincidencias: Map<string, string 
 }
 
 /**
- * `bajoMinimo` cannot be expressed as a `fsj.droga` WHERE clause (stock lives
- * in a separate view, joined in JS below) -- so when it is requested, this
- * loads every row matching the OTHER filters (no DB-side pagination), joins
- * stock, filters, and paginates the resulting array in memory. Acceptable
- * for this internal tool's scale (a pharmacy's droga catalog: low hundreds
- * of rows at most) -- documented tradeoff rather than a dynamic raw-SQL
- * fragment builder for one filter combination.
+ * `bajoMinimo` cannot be filtered in Prisma because stock lives in `v_stock_droga`, so it loads matching rows, joins
+ * stock, and paginates in memory (acceptable at pharmacy catalog scale).
  */
 export async function listDrogas(tx: Prisma.TransactionClient, filter: ListDrogasFilter): Promise<ListDrogasResult> {
   const search = filter.search?.trim() ?? "";
-  // Name OR vigente synonym, accent-insensitive (openspec/specs/sinonimos-droga/spec.md); the other filters stay a Prisma WHERE.
+  // Name or vigente synonym, accent-insensitive (openspec/specs/sinonimos-droga/spec.md).
   const coincidencias = search.length > 0 ? await buscarDrogasPorTexto(tx, filter.tenantId, search) : null;
   const where = buildWhere(filter, coincidencias);
   const stock = await loadStockPorDroga(tx, filter.tenantId);
@@ -114,7 +91,7 @@ export async function listDrogas(tx: Prisma.TransactionClient, filter: ListDroga
       select: { id: true, nombre: true, unidadBaseId: true, esControlada: true, tipoControl: true, clase: true, stockMinimo: true, fechaBaja: true, motivoBaja: true, unidadBase: { select: { simbolo: true } } },
     });
     const withStock = rows
-      // The mínimo is in active terms (lotes-elaborados), like the stock alerts.
+      // Stock mínimo is compared against active stock (lotes-elaborados).
       .map((row) => ({ row, activo: dec(stock.get(row.id)?.activo ?? "0") }))
       .filter(({ row, activo }) => activo.lessThan(dec(row.stockMinimo.toString())));
 
@@ -178,10 +155,6 @@ export async function listDrogas(tx: Prisma.TransactionClient, filter: ListDroga
   };
 }
 
-// ============================================================================
-// Read for action handlers
-// ============================================================================
-
 export interface DrogaParaAccion {
   id: string;
   nombre: string;
@@ -191,11 +164,10 @@ export interface DrogaParaAccion {
   tipoControl: PrismaTipoControl;
   clase: PrismaClaseDroga;
   stockMinimo: string;
-  /** Migration 0120: the pesada always suggests a diluted lot. */
   sugerirDilucion: boolean;
-  /** Migration 0133: accepts U.I. in recetas and U.I./g partidas. */
+  /** Accepts U.I. in recetas and U.I./g partidas. */
   seDosificaEnUi: boolean;
-  /** Migration 0139: its partidas may declare potencia above 100 %. */
+  /** Its partidas may declare potencia above 100 %. */
   admiteConcentracion: boolean;
   fechaBaja: Date | null;
   motivoBaja: string | null;
@@ -211,14 +183,9 @@ export async function getDrogaParaAccion(tx: Prisma.TransactionClient, tenantId:
 }
 
 /**
- * Who already holds `nombre` in the SAME tenant, compared after
- * `fsj.normalizar_nombre` (accents/case/whitespace ignored): a vigente
- * droga other than `excludeId` (by its name), or a vigente synonym of ANY
- * droga (`excludeId`'s own included). `null` = free. Mirrors what the DB
- * enforces (migration 0067: uq_droga_nombre_normalizado_vigente,
- * uq_droga_alias_vigente, INV-DRG-002) so callers answer with a readable
- * message (`mensajeConflictoNombre`) before the DB would refuse. A name
- * held by a droga is reported as such first.
+ * Returns who holds `nombre` in the tenant via `fsj.normalizar_nombre` (vigente droga excluding `excludeId`, or any
+ * vigente synonym), prioritizing drogas first. Pre-DB check before DB constraints
+ * (`uq_droga_nombre_normalizado_vigente`, `uq_droga_alias_vigente`, INV-DRG-002) reject it.
  */
 export async function existeNombreVigente(tx: Prisma.TransactionClient, tenantId: string, nombre: string, excludeId?: string): Promise<ConflictoNombreDroga | null> {
   const excluir = excludeId ?? null;
@@ -248,13 +215,12 @@ export async function existeNombreVigente(tx: Prisma.TransactionClient, tenantId
     : { tipo: "sinonimo", drogaId: row.droga_id, drogaNombre: row.droga_nombre, sinonimo: row.sinonimo ?? "" };
 }
 
-/** DP-12 (conservative, task's binding decision): a droga with ANY partida cannot change esControlada/tipoControl/unidadBaseId. */
 export async function tieneAlgunaPartida(tx: Prisma.TransactionClient, tenantId: string, drogaId: string): Promise<boolean> {
   const row = await tx.partida.findFirst({ where: { tenantId, drogaId }, select: { id: true } });
   return row !== null;
 }
 
-/** Migration 0133: `se_dosifica_en_ui` cannot be unset while a U.I. partida has `cantidad_disponible > 0`. */
+/** `se_dosifica_en_ui` cannot be unset while a U.I. partida has `cantidad_disponible > 0`. */
 export async function tienePartidaUiConStock(tx: Prisma.TransactionClient, tenantId: string, drogaId: string): Promise<boolean> {
   const row = await tx.partida.findFirst({
     where: { tenantId, drogaId, actividadDeclarada: { not: null }, cantidadDisponible: { gt: 0 } },
@@ -263,7 +229,7 @@ export async function tienePartidaUiConStock(tx: Prisma.TransactionClient, tenan
   return row !== null;
 }
 
-/** Migration 0139: `admite_concentracion` cannot be unset while a partida above 100 % has `cantidad_disponible > 0`. */
+/** `admite_concentracion` cannot be unset while a partida above 100 % has `cantidad_disponible > 0`. */
 export async function tienePartidaConcentradaConStock(tx: Prisma.TransactionClient, tenantId: string, drogaId: string): Promise<boolean> {
   const row = await tx.partida.findFirst({
     where: { tenantId, drogaId, potenciaDeclarada: { gt: 100 }, cantidadDisponible: { gt: 0 } },
@@ -273,17 +239,8 @@ export async function tienePartidaConcentradaConStock(tx: Prisma.TransactionClie
 }
 
 /**
- * M1/M3 (review findings): locks the target droga row (`SELECT ... FOR
- * UPDATE`) BEFORE any caller reads its current state -- same discipline as
- * `modules/usuarios/infrastructure/admin-guard.ts`'s header comment
- * ("lock rows in one ordered statement, then decide from a FRESH read").
- * `editar-droga.ts` additionally relies on this for DP-12: once this
- * returns, migration 0028's `trg_droga_validar_clasificacion_inmutable`
- * guarantees no concurrent partida INSERT can commit against this droga
- * until this transaction ends (see that migration's lock-conflict
- * reasoning) -- so a `tieneAlgunaPartida` read taken AFTER this lock is
- * never stale. Returns `false` when no row matches (id not found, or not
- * visible to this tenant).
+ * Locks the droga row `FOR UPDATE` before reading its state so `tieneAlgunaPartida` is not stale under concurrent
+ * partida inserts (paired with DB trigger `trg_droga_validar_clasificacion_inmutable`).
  */
 export async function lockDrogaParaAccion(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
@@ -291,10 +248,6 @@ export async function lockDrogaParaAccion(tx: Prisma.TransactionClient, tenantId
   `;
   return rows.length === 1;
 }
-
-// ============================================================================
-// Writes
-// ============================================================================
 
 export interface NuevaDrogaInput {
   tenantId: string;
@@ -331,15 +284,11 @@ export interface EditarDrogaInput {
   id: string;
   nombre: string;
   stockMinimo: string;
-  /** Migration 0063: editable at any time (not part of DP-12's classification). */
   clase: PrismaClaseDroga;
-  /** Migration 0120: a preference, editable at any time; omitted = untouched. */
   sugerirDilucion?: boolean;
-  /** Migration 0133: editable while no U.I. partida has stock; omitted = untouched. */
   seDosificaEnUi?: boolean;
-  /** Migration 0139: editable while no partida above 100 % has stock; omitted = untouched. */
   admiteConcentracion?: boolean;
-  /** Present only when DP-12 allows the change (no partidas yet) -- see editar-droga.ts. */
+  /** Present only when classification is still mutable (no partidas yet). */
   clasificacion?: { unidadBaseId: string; esControlada: boolean; tipoControl: PrismaTipoControl };
 }
 
@@ -393,10 +342,6 @@ export async function cambiarBajaDroga(tx: Prisma.TransactionClient, input: Camb
   });
 }
 
-// ============================================================================
-// Unit picker (global catalog, vigentes only -- for the crear/editar droga form)
-// ============================================================================
-
 export interface UnidadOpcion {
   id: string;
   nombre: string;
@@ -424,20 +369,19 @@ export interface DrogaOpcion {
   id: string;
   nombre: string;
   unidadBaseId: string;
-  /** `tipo_magnitud` of the unidad base: lets a unit picker (e.g. `/partidas/ingresar`'s "Unidad de compra") offer only convertible units. */
+  /** `tipo_magnitud` of the unidad base, so unit pickers only offer convertible units. */
   tipoMagnitud: string;
   /** Símbolo of the unidad base: the unit a fórmula component's quantity is typed in. */
   unidadBaseSimbolo: string;
   clase: PrismaClaseDroga;
-  /** Migration 0133: true when recetas and partidas can use U.I. for this droga. */
+  /** True when recetas and partidas can use U.I. for this droga. */
   seDosificaEnUi: boolean;
-  /** Migration 0139: its partidas may declare potencia above 100 %. */
+  /** Its partidas may declare potencia above 100 %. */
   admiteConcentracion: boolean;
-  /** Vigente synonyms, as typed: client-filtered pickers search them too (openspec/specs/sinonimos-droga/spec.md). */
+  /** Vigente synonyms, as typed (openspec/specs/sinonimos-droga/spec.md). */
   sinonimos: string[];
 }
 
-/** Every vigente droga of the tenant, with its unidad base and synonyms -- feeds client-filtered pickers (no pagination, no stock join: see list-drogas-opciones.ts). */
 export async function listDrogasOpciones(tx: Prisma.TransactionClient, tenantId: string): Promise<DrogaOpcion[]> {
   const rows = await tx.droga.findMany({
     where: { tenantId, fechaBaja: null },
@@ -458,7 +402,7 @@ export async function listDrogasOpciones(tx: Prisma.TransactionClient, tenantId:
   }));
 }
 
-/** unidad id -> "gramo (g)", for audit rows. Global catalog (DP-39): no tenant filter; includes unidades given de baja. */
+/** unidad id -> "nombre (simbolo)" for audit rows; global catalog (no tenant filter, includes baja). */
 export async function getEtiquetasUnidades(tx: Prisma.TransactionClient, unidadIds: string[]): Promise<Map<string, string>> {
   const rows = await tx.unidadMedida.findMany({ where: { id: { in: [...new Set(unidadIds)] } }, select: { id: true, nombre: true, simbolo: true } });
   return new Map(rows.map((u) => [u.id, `${u.nombre} (${u.simbolo})`]));

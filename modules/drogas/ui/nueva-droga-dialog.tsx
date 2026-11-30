@@ -1,15 +1,9 @@
 "use client";
 
 /**
- * The alta de insumo of `/catalogos/drogas?nueva=1` in a dialog, for screens that need a droga that does not exist yet
- * without leaving them (e.g. a "sin asociar" row of a price list import). It is the SAME `DrogaForm`, so any change to
- * the alta shows up in both places; only the frame differs. On success the dialog closes and hands the created droga
- * to `onCreada` (the form raises the toast; the screen mounts the Toaster).
- *
- * Controlled by the caller (`abierta`); the form only mounts while open, so each opening starts from `nombreInicial`.
- * Native `<dialog>` + `showModal()` like modules/preparaciones/ui/ver-receta-pendiente-dialog.tsx: focus trap and
- * Escape come from the browser, a press-and-release on the backdrop closes it. Render it OUTSIDE any other `<form>`
- * (forms can not nest, and React would bubble this form's submit to the outer one).
+ * Dialog wrapper around `DrogaForm` for creating a droga from other screens without leaving them. Unmounts its
+ * content when closed so each opening resets to `nombreInicial`; must render outside any `<form>` to avoid nested-form
+ * submit bubbling.
  */
 import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
@@ -18,13 +12,9 @@ import type { DrogaCreada } from "./action-state";
 
 export interface NuevaDrogaDialogProps {
   abierta: boolean;
-  /** The name the alta starts with. */
   nombreInicial: string;
-  /** Vigente units for the unidad base (`listUnidadesVigentesParaDroga`). */
   unidades: UnidadOpcion[];
-  /** Optional line under the title, e.g. where the alta was opened from. */
   subtitulo?: string;
-  /** `contralorActivoParaDroga()`: a controlled alta asks for its saldo de apertura. */
   contralorActivo?: boolean;
   onCreada: (droga: DrogaCreada) => void;
   onCerrar: () => void;
@@ -46,7 +36,7 @@ export function NuevaDrogaDialog({ abierta, nombreInicial, unidades, subtitulo, 
     <dialog
       ref={dialogRef}
       aria-labelledby={tituloId}
-      // Escape (native) and every other way out end here: the caller's state follows.
+      // Native Escape and backdrop close both route through onClose to sync caller state.
       onClose={onCerrar}
       onPointerDown={(event) => {
         presionoFondoRef.current = event.target === event.currentTarget;

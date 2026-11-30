@@ -1,8 +1,6 @@
 /**
- * Whether the tenant's contralor digital is activo, for the droga form: with
- * it, a controlled droga's alta (or an edit that makes it controlled) asks for
- * the saldo de apertura of the manual libro (openspec/specs/existencia-inicial/spec.md
- * R12). One query per form, each with that form's permiso.
+ * Whether the tenant's contralor digital is activo: when true, creating or converting a controlled droga requires its
+ * manual libro saldo de apertura (openspec/specs/existencia-inicial/spec.md R12).
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
@@ -19,7 +17,7 @@ export async function contralorActivoParaDroga(): Promise<boolean> {
   return contralorActivoParaDrogaQuery.execute({});
 }
 
-/** The alta's twin of `contralorActivoParaDroga`: a role may hold `drogas.crear` without `drogas.editar`. */
+/** Alta twin of `contralorActivoParaDroga`: a role may hold `drogas.crear` without `drogas.editar`. */
 export const contralorActivoParaAltaDrogaQuery = defineQuery({
   name: "drogas.contralor-activo.alta",
   permiso: "drogas.crear",

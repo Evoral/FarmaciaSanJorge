@@ -1,17 +1,12 @@
 /**
- * Suggests the clase (migration 0063) of a product from its name -- the
- * droga form's default and the supplier invoice import's "Crear" action.
- * Keyword rules over the normalized text; it only SUGGESTS: the user
- * always sees and confirms the clase (lactose or microcrystalline
- * cellulose can be the active ingredient of a formula). Once a product is
- * in the catalog its clase comes from there, never from this.
+ * Suggests a product's `clase` from its name as a default; the user always confirms it (e.g. lactose can be an active
+ * ingredient). Once in the catalog, `clase` comes from the DB, never from here.
  */
 import { normalizarTexto } from "./normalizar";
 import type { ClaseDroga } from "./droga";
 
 export interface SugerenciaClase {
   clase: Exclude<ClaseDroga, "DROGA">;
-  /** The keyword that matched, as written in the rule ("capsula"), to show why. */
   motivo: string;
 }
 
@@ -51,7 +46,6 @@ const REGLAS: readonly { clase: SugerenciaClase["clase"]; palabras: readonly str
   },
 ];
 
-/** `null` = no rule matched: it is a DROGA as far as this can tell. */
 export function sugerirClase(nombre: string): SugerenciaClase | null {
   const texto = ` ${normalizarTexto(nombre).replace(/[^\p{L}\p{N}]+/gu, " ")} `;
   for (const regla of REGLAS) {

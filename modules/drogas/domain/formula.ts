@@ -1,7 +1,6 @@
 /**
- * A droga's fórmula (openspec/changes/lotes-elaborados, spec elaboracion-lote EL3): its components per
- * `cantidadReferencia` of the product, every quantity in its droga's unidad base. Pure. The database re-checks the one
- * level rule (migration 0111, INV-EL5).
+ * A droga's fórmula (openspec/changes/lotes-elaborados EL3): components per `cantidadReferencia` in each droga's
+ * unidad base. The DB re-checks the one-level rule (INV-EL5).
  */
 import { Decimal, dec } from "@/shared/decimal";
 import { DomainError } from "@/shared/errors";
@@ -39,11 +38,7 @@ export interface ValidarFormulaInput extends Formula {
   esComponenteDe: readonly string[];
 }
 
-/**
- * EL3 / INV-EL5: cantidadReferencia > 0, at least one component, each > 0, none repeated, never the droga itself nor a
- * droga with its own fórmula, and the droga is not itself a component of another fórmula. Throws `DomainError` with the
- * offending field(s): `cantidadReferencia`, `componentes`, `componente_<drogaId>`.
- */
+/** EL3 / INV-EL5: enforces one-level nesting and positive quantities; throws `DomainError` with the offending field(s). */
 export function validarFormula(input: ValidarFormulaInput): void {
   const referencia = dec(input.cantidadReferencia);
   if (!referencia.isFinite() || !referencia.greaterThan(0)) {

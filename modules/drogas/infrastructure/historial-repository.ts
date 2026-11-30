@@ -1,44 +1,8 @@
 /**
- * Prisma-backed reads for the droga "Historial" view
- * (openspec/specs/historial-droga/spec.md). Every function runs inside an ALREADY OPEN
- * tenant transaction (RLS-scoped) and filters by `tenantId` explicitly as well:
- * EVERY `FROM` and EVERY `JOIN` of the raw SQL carries its own `tenant_id`
- * (composite-key discipline). HEALTH-ADJACENT DATA (receta, paciente, Ley
- * 25.326): no function passes a paciente field or any free text to a logger.
- *
- * What counts as "the droga reached a receta": ONLY the consumed path,
- * `partida (droga) -> movimiento_stock EGRESO_PREPARACION -> preparacion ->
- * item_receta -> receta`. EGRESO_PREPARACION is written only when a
- * preparación is confirmed and descartar never touches stock, so those
- * movements are by themselves the complete and exact source (spec "Goal").
- * DB constraint (migration 0008): an EGRESO_PREPARACION always has a
- * preparacion_id.
- *
- * Read pattern (no N+1, whatever the page size):
- *   1. the droga (header + unidad base) and the tenant's zona horaria,
- *   2. the droga's partidas with at least one egreso (the filter's options),
- *   3. ONE count that answers both the unfiltered and the filtered total,
- *   4. ONE page of recetas (GROUP BY receta, SUM in SQL numeric, newest first),
- *   5. ONE detail statement over the page's receta ids (receta x partida),
- *   6. ONE paciente-names statement, ONLY when the caller says the session may
- *      see them (it is not fetched and then hidden).
- * Queries run sequentially: they share one interactive transaction (one
- * connection).
- *
- * The partida filter is never trusted: only requested ids that are in the
- * droga's option list reach the SQL, as ONE bound `uuid[]`; the statements
- * switch on `cardinality(...) = 0` instead of building SQL text. The filter
- * selects recetas (HAVING bool_or over the receta's movements); it never
- * trims what a receta shows (the detail statement does not receive it).
- *
- * Quantities are SQL `numeric` aggregates read as text: never summed in JS and
- * never across drogas (one droga = one unidad base here). Cross-module reads
- * (`fsj.movimiento_stock`, `fsj.preparacion`, `fsj.item_receta`, `fsj.receta`,
- * `fsj.medico`, `fsj.paciente`, `fsj.proveedor`) go against the shared schema,
- * same convention as modules/proveedores/infrastructure/trayectoria-repository.ts:
- * a module does not import another module's infrastructure layer. Raw SQL with
- * explicit columns for receta data because `schema.prisma` still declares
- * receta columns the shared DB dropped.
+ * Prisma-backed reads for the droga "Historial" (openspec/specs/historial-droga/spec.md). Health-adjacent data
+ * (Ley 25.326): never log paciente fields or free text. Uses raw SQL because `schema.prisma` declares dropped receta
+ * columns; `EGRESO_PREPARACION` (confirmed preparaciones only) is the exact consumption source, and `partidaIds` is
+ * validated against the droga's own partidas before reaching SQL.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { ETIQUETA_ELABORADO_EN_FARMACIA, ETIQUETA_SIN_PROVEEDOR } from "@/shared/labels/enum-labels";
@@ -53,7 +17,6 @@ import type {
   RecetaConsumoCruda,
 } from "../domain/historial";
 
-/** Which optional pieces to read: the subset of `AccesoHistorialDroga` that is about data (not links). */
 export type BloquesHistorialDroga = Pick<AccesoHistorialDroga, "pacientes">;
 
 export async function readDroga(tx: Prisma.TransactionClient, tenantId: string, drogaId: string): Promise<DrogaHistorial | null> {
@@ -65,12 +28,6 @@ export async function readDroga(tx: Prisma.TransactionClient, tenantId: string, 
   return { id: row.id, nombre: row.nombre, fechaBaja: row.fechaBaja, unidadBaseId: row.unidadBaseId, unidadBaseSimbolo: row.unidadBase.simbolo };
 }
 
-/**
- * The droga's partidas that have at least one EGRESO_PREPARACION, newest
- * ingreso first: the options of the "filtrar por partida" control. Enters by
- * `partida (tenant_id, droga_id)`, then one EXISTS per partida through
- * `movimiento_stock (tenant_id, partida_id, registrado_en DESC)`.
- */
 export async function readPartidasConConsumo(tx: Prisma.TransactionClient, tenantId: string, drogaId: string): Promise<PartidaOpcion[]> {
   const rows = await tx.$queryRaw<{ id: string; lote: string; fecha_vencimiento: Date | null; proveedor: string }[]>`
     SELECT p.id, p.lote, p.fecha_vencimiento, coalesce(pv.razon_social, CASE WHEN p.origen = 'ELABORACION_PROPIA' THEN ${ETIQUETA_ELABORADO_EN_FARMACIA} ELSE ${ETIQUETA_SIN_PROVEEDOR} END) AS proveedor
@@ -88,12 +45,6 @@ export async function readPartidasConConsumo(tx: Prisma.TransactionClient, tenan
   return rows.map((r) => ({ id: r.id, lote: r.lote, proveedor: r.proveedor, fechaVencimiento: r.fecha_vencimiento }));
 }
 
-/**
- * Distinct recetas that consumed the droga: `totalRecetas` ignores the filter,
- * `totalFiltradas` honours it (a receta matches when it consumed from ANY
- * selected partida; an empty filter matches everything). One pass, one group
- * per receta.
- */
 export async function countRecetas(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -119,13 +70,7 @@ export async function countRecetas(
   return { totalRecetas: r?.total_recetas ?? 0, totalFiltradas: r?.total_filtradas ?? 0 };
 }
 
-/**
- * One page of recetas, ONE row per receta: `consumido` is the SUM of this
- * droga's EGRESO_PREPARACION over ALL the receta's items and partidas (the
- * filter never trims it), `preparada_en` the latest confirmación among those
- * movements. Newest first; `numero_interno` (unique per tenant) is the stable
- * tie-break. `page` must already be clamped by the caller.
- */
+/** `consumido` sums all EGRESO_PREPARACION for the droga (untrimmed by the partida filter); `page` must already be clamped. */
 export async function readRecetasPagina(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -181,12 +126,7 @@ export async function readRecetasPagina(
   }));
 }
 
-/**
- * Detail for the page: what each receta consumed of THIS droga, per partida
- * (`SUM(cantidad)` grouped by receta x partida) with lote / proveedor /
- * vencimiento. Deliberately does NOT receive the partida filter: an expanded
- * receta always shows everything it consumed.
- */
+/** Deliberately omits the partida filter: an expanded receta always shows every partida it consumed. */
 export async function readPartidasConsumidas(tx: Prisma.TransactionClient, tenantId: string, drogaId: string, recetaIds: string[]): Promise<PartidaConsumidaCruda[]> {
   const rows = await tx.$queryRaw<
     { receta_id: string; partida_id: string; lote: string; fecha_vencimiento: Date | null; proveedor: string; cantidad: string }[]
@@ -217,7 +157,7 @@ export async function readPartidasConsumidas(tx: Prisma.TransactionClient, tenan
   }));
 }
 
-/** Names (only) of the pacientes of the page's recetas, in ONE statement. Read ONLY with `pacientes.gestionar`. */
+/** Read ONLY when `pacientes.gestionar` is granted. */
 export async function readPacientes(tx: Prisma.TransactionClient, tenantId: string, recetaIds: string[]): Promise<PacienteRecetaCrudo[]> {
   const rows = await tx.$queryRaw<{ receta_id: string; apellido: string; nombre: string }[]>`
     SELECT r.id AS receta_id, pa.apellido, pa.nombre
@@ -228,13 +168,6 @@ export async function readPacientes(tx: Prisma.TransactionClient, tenantId: stri
   return rows.map((r) => ({ recetaId: r.receta_id, apellido: r.apellido, nombre: r.nombre }));
 }
 
-/**
- * The raw Historial of one droga: header, options, one page of recetas and
- * the requested optional pieces. `null` when the droga does not exist in the
- * tenant. `page` is clamped to the last page of the FILTERED result.
- * `partidaIdsSolicitados` is the (already parsed) filter: ids that are not one
- * of the droga's option partidas are ignored.
- */
 export async function getHistorialDrogaCruda(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -249,10 +182,10 @@ export async function getHistorialDrogaCruda(
 
   const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { zonaHoraria: true } });
   const partidasDisponibles = await readPartidasConConsumo(tx, tenantId, drogaId);
-  // The requested ids are never trusted: only those that are one of the droga's own option partidas are applied.
+  // Trust boundary: ignore any requested partida id not belonging to this droga.
   const partidaIds = filtrarPartidasDeLaDroga(partidaIdsSolicitados, partidasDisponibles);
 
-  // No partida with an egreso means no receta at all: skip the heavy statements.
+  // No consumed partidas means no recetas; skip the remaining queries.
   const { totalRecetas, totalFiltradas } = partidasDisponibles.length === 0 ? { totalRecetas: 0, totalFiltradas: 0 } : await countRecetas(tx, tenantId, drogaId, partidaIds);
   const paginacion = calcularPaginacion(totalFiltradas, page, pageSize);
 

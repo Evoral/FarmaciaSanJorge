@@ -1,62 +1,8 @@
 /**
- * `editarDroga` (M06, FASE 4 point 4.2, DP-12 conservative rule). `nombre`
- * and `stockMinimo` are always editable. `unidadBaseId`/`esControlada`/
- * `tipoControl` (the "clasificación") are editable ONLY while the droga has
- * NO partida yet -- this task's binding, conservative resolution of the
- * still-open DP-12: once a partida exists, changing controlled status would
- * break the contralor ledger's continuity, so it is rejected outright with a
- * clear message instead of silently ignored (see domain/droga.ts's
- * `puedeCambiarClasificacion`). NOT a DB invariant (migration 0007 says
- * INV-DRG-001 is not enforced there) -- purely an [APP] check, re-verified
- * here against a FRESH `tieneAlgunaPartida` read every time (never trusted
- * from a stale form load).
- *
- * Optimistic concurrency: same compare-and-swap shape as
- * modules/usuarios/application/editar-usuario.ts.
- *
- * M1/M3 (review findings): the OLD version of this handler called
- * `tieneAlgunaPartida` against a plain, UNLOCKED read -- a partida inserted
- * by a concurrent transaction right after that check (but before this
- * transaction's UPDATE) would not be seen, letting the classification
- * change through despite DP-12. The fix has two layers:
- *   1. [DB, the real guarantee] migration 0028 adds
- *      `trg_droga_validar_clasificacion_inmutable`, which re-locks the
- *      droga row `FOR UPDATE` before checking for partidas -- see that
- *      migration's header for the full lock-conflict reasoning (FOR KEY
- *      SHARE vs FOR NO KEY UPDATE vs FOR UPDATE) proving this closes the
- *      race even if this application code has a bug.
- *   2. [APP, for a clean Spanish message] this handler now ALSO locks the
- *      row first (`lockDrogaParaAccion`) and re-reads it (`getDrogaParaAccion`,
- *      a FRESH statement) before deciding anything -- so its own
- *      `tieneAlgunaPartida` pre-check is correct under concurrency too, and
- *      a real race surfaces as this handler's own `DomainError` (friendly
- *      Spanish message) rather than falling through to the DB trigger's raw
- *      `INV-DRG-001` (still correct, just a less specific message).
- * Also fixes M3 for this command: a droga given de baja concurrently is
- * now detected (see the check right after the fresh read) instead of the
- * compare-and-swap silently ignoring fechaBaja/motivoBaja.
- *
- * The clasificación fields are OPTIONAL: when omitted (e.g. the form locks
- * them because the droga has partidas), the stored values are kept, taken
- * from the fresh locked read -- never from the client. `esControlada`, when
- * omitted, is derived from the effective `tipoControl` (same rule as
- * `tipoControlValido` / the DB CHECK).
- *
- * "Otros nombres" (openspec/specs/sinonimos-droga/spec.md) are saved with the rest of
- * the form, same rows as the alta: `sinonimos` is the full list as edited
- * (row `i` = form field `sinonimo-i`) and `sinonimosCargados` the ids of the
- * synonyms the form showed. Omitted = synonyms
- * untouched. A loaded synonym that was removed, blanked or retyped to another
- * name is given de baja; a new text is added (checked like `crearDroga`'s);
- * synonyms added by someone else after the form loaded are never removed.
- * Removals run before the name check, so the droga can be renamed to one of
- * its own synonyms in the same save. Each change is audited as its own
- * `droga_alias` row.
- *
- * Turning the droga controlled (or into another tipo de control) with the
- * contralor digital activo asks for `saldoAperturaContralor` and writes the
- * APERTURA in the new libro, same as the alta (openspec/specs/existencia-inicial/spec.md
- * R12) -- unless that libro already holds one for the droga.
+ * Updates a droga, its synonyms (openspec/specs/sinonimos-droga/spec.md), and its contralor APERTURA if newly
+ * controlled (openspec/specs/existencia-inicial/spec.md R12). Locks the row before reading so `tieneAlgunaPartida`
+ * is not stale under concurrency (also enforced by DB trigger `trg_droga_validar_clasificacion_inmutable`);
+ * `esControlada`/`tipoControl`/`unidadBaseId` are immutable once partidas exist to preserve contralor continuity.
  */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -102,20 +48,16 @@ const editarDrogaInput = z.object({
   unidadBaseId: uuid.optional(),
   esControlada: z.boolean().optional(),
   tipoControl: z.enum(TIPOS_CONTROL).optional(),
-  /** Migration 0063: omitted = keep the stored clase. */
   clase: z.enum(CLASES_DROGA).optional(),
   stockMinimo: nonNegativeDecimalString,
-  /** Migration 0120: a preference, not part of the version check; omitted = untouched. */
   sugerirDilucion: z.boolean().optional(),
-  /** Migration 0133: omitted = untouched. */
   seDosificaEnUi: z.boolean().optional(),
-  /** Migration 0139: omitted = untouched. */
   admiteConcentracion: z.boolean().optional(),
   sinonimos: z.array(z.string().max(SINONIMO_MAX_LARGO, `Como máximo ${SINONIMO_MAX_LARGO} caracteres.`)).max(50).optional(),
   sinonimosCargados: z.array(uuid).max(50).default([]),
-  /** Required only when the edit makes the droga controlled with the contralor activo (R12); ignored otherwise. */
+  /** Required only when the edit makes the droga controlled with the contralor activo (R12). */
   saldoAperturaContralor: nonNegativeDecimalString.optional(),
-  /** openspec/changes/lotes-elaborados EL3: the fórmula as edited, `null` = none; omitted = untouched. */
+  /** openspec/changes/lotes-elaborados EL3: `null` removes it; omitted = untouched. */
   formula: formulaInput.optional(),
   version: z.object({
     nombre: z.string(),
@@ -127,7 +69,6 @@ const editarDrogaInput = z.object({
   }),
 });
 
-/** PRE-parse shape -- see modules/unidades/application/crear-unidad.ts's `CrearUnidadInput` doc comment for why this is hand-written. */
 export interface EditarDrogaInput {
   id: string;
   nombre: string;
@@ -136,19 +77,12 @@ export interface EditarDrogaInput {
   tipoControl?: string;
   clase?: string;
   stockMinimo: string;
-  /** "Sugerir lote diluido" (migration 0120); omitted = untouched. */
   sugerirDilucion?: boolean;
-  /** "Se dosifica en U.I." (migration 0133); omitted = untouched. */
   seDosificaEnUi?: boolean;
-  /** "Admite concentración" (migration 0139); omitted = untouched. */
   admiteConcentracion?: boolean;
-  /** The "Otros nombres" rows as edited, positional (row `i` = field `sinonimo-i`); omitted = synonyms untouched. */
   sinonimos?: string[];
-  /** Ids of the synonyms the form showed when loaded. */
   sinonimosCargados?: string[];
-  /** The manual libro contralor's saldo (unidad base), see the alta. */
   saldoAperturaContralor?: string;
-  /** The fórmula as edited (`null` removes it); omitted = untouched. Saved in the same transaction. */
   formula?: FormulaInputCrudo | null;
   version: { nombre: string; unidadBaseId: string; esControlada: boolean; tipoControl: string; clase: string; stockMinimo: string };
 }
@@ -167,8 +101,7 @@ export const editarDrogaCommand = defineCommand({
     const actual = await getDrogaParaAccion(tx, session.tenantId, input.id);
     if (!actual) throw new NotFoundError("Droga no encontrada.");
 
-    // M3: a droga given de baja concurrently (after this edit's form was
-    // loaded, before it was submitted) is a conflict.
+    // Concurrent soft-delete after the form loaded is a conflict.
     if (actual.fechaBaja !== null) {
       throw new ConflictError(CONCURRENCY_MESSAGE);
     }
@@ -222,7 +155,7 @@ export const editarDrogaCommand = defineCommand({
     if (sinonimos) {
       const now = new Date();
       for (const quitado of sinonimos.quitar) {
-        // Already gone (removed concurrently): nothing to undo.
+        // Already removed concurrently.
         if (!(await quitarSinonimo(tx, session.tenantId, quitado.id, now))) continue;
         sinonimosQuitados.push(quitado.texto);
         await auditarSinonimo(quitado.id, TipoAccion.BAJA, {
@@ -232,8 +165,7 @@ export const editarDrogaCommand = defineCommand({
       }
     }
 
-    // Accent/case-insensitive, against other vigente drogas AND every vigente synonym, this droga's own included
-    // (openspec/specs/sinonimos-droga/spec.md). Only when the name changes: an untouched name never blocks other edits.
+    // Checked only when nombre changes; runs after removals so a droga can be renamed to one of its own synonyms.
     if (input.nombre !== actual.nombre) {
       const conflicto = await existeNombreVigente(tx, session.tenantId, input.nombre, input.id);
       if (conflicto) throw new ValidationError(mensajeConflictoNombre(conflicto, input.id), { fields: ["nombre"] });
@@ -308,7 +240,7 @@ export const editarDrogaCommand = defineCommand({
     if (input.formula !== undefined) await aplicarFormulaEnTx(tx, session, input.id, input.formula);
 
     const unidadBaseNueva = cambiaClasificacion ? unidadBaseId : actual.unidadBaseId;
-    // Readable names for the audit row, taken NOW: later renames must not rewrite history.
+    // Snapshot unit labels now so later unit renames do not rewrite audit history.
     const unidades = await getEtiquetasUnidades(tx, [actual.unidadBaseId, unidadBaseNueva]);
     const etiquetaUnidad = (id: string) => unidades.get(id) ?? null;
 
@@ -350,16 +282,12 @@ export const editarDrogaCommand = defineCommand({
 interface PlanSinonimos {
   quitar: { id: string; texto: string }[];
   agregar: { texto: string; aliasNormalizado: string; campo: string }[];
-  /** Vigente synonyms before / after the save, as typed, for the droga's audit row. */
+  /** Vigente synonyms before/after save, for the droga's audit row. */
   antes: string[];
   despues: string[];
 }
 
-/**
- * Turns the edited "Otros nombres" rows into removals and additions, rejecting (on the row's own field) a text that is
- * the droga's new name or repeats another row. A row matching a vigente synonym of this droga (its loaded one, or one
- * added meanwhile) keeps that synonym instead of adding a copy; loaded synonyms no row keeps are removed.
- */
+/** Diffs edited synonym rows against vigente synonyms; synonyms added concurrently by others are preserved. */
 async function planificarSinonimos(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -400,7 +328,6 @@ async function planificarSinonimos(
   };
 }
 
-/** Also returns the other names this save added and removed, as stored (for the success message). */
 export async function editarDroga(input: EditarDrogaInput): Promise<{ id: string; sinonimosAgregados: string[]; sinonimosQuitados: string[] }> {
   return editarDrogaCommand.execute(input);
 }

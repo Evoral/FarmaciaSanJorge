@@ -1,14 +1,7 @@
 /**
- * `darDeBajaDroga` (M06, FASE 4 point 4.2, INV-G01). Sets `fecha_baja` +
- * `motivo_baja` -- never deleted (INV-F03). A droga already de baja cannot
- * be given de baja again. Its vigente synonyms are removed in the same
- * transaction by the DB (migration 0067's trg_droga_baja_quita_sinonimos,
- * openspec/specs/sinonimos-droga/spec.md) -- a reactivation does not restore them.
- *
- * M3 (review finding): locks the target row FIRST (`lockDrogaParaAccion`)
- * and reads its current state with a FRESH statement only afterward -- see
- * modules/proveedores/application/dar-de-baja-proveedor.ts's doc comment
- * for the exact race this closes (same shape in every FASE 4 catalog).
+ * Soft-deletes a droga (`fecha_baja`, never deleted per INV-F03); a DB trigger removes its vigente synonyms in the
+ * same transaction (openspec/specs/sinonimos-droga/spec.md), and reactivation does not restore them. Locks the row
+ * first before reading state to prevent concurrent-baja races.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";

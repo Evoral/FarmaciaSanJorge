@@ -1,11 +1,8 @@
 "use client";
 
 /**
- * "Se elabora en la farmacia" (openspec/changes/lotes-elaborados EL3): the droga's fórmula inside its alta AND edit
- * form, saved with the rest of the form in the same transaction (`drogas.crear` / `drogas.editar`). Fields:
- * `formulaEnviada` (marker: the section was rendered enabled), `tieneFormula`, `cantidadReferencia` and one
- * `componente_<drogaId>` per component, in order -- the same names the command reports a rejected field by.
- * Quantities are typed in each droga's unidad base; the reference quantity in this droga's.
+ * "Se elabora en la farmacia" (openspec/changes/lotes-elaborados EL3): field names (`formulaEnviada`,
+ * `tieneFormula`, `cantidadReferencia`, `componente_<drogaId>`) must match the command's field errors.
  */
 import { useMemo, useState } from "react";
 import { Plus, X } from "lucide-react";
@@ -114,7 +111,7 @@ export function FormulaEditor({ opciones, inicial, drogaId, esComponenteDe, disa
               const id = `componente_${fila.drogaId}`;
               return (
                 <div key={fila.drogaId} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  {/* Own line when the form is narrow: the controls on its right take 216px. */}
+                  {/* Wraps to its own line on narrow forms because the controls take ~216px. */}
                   <label htmlFor={id} className="min-w-0 basis-full truncate text-[0.8125rem] text-zinc-800 @sm:basis-0 @sm:flex-1">
                     {fila.nombre}
                   </label>

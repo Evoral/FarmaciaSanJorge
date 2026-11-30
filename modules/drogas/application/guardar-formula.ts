@@ -1,13 +1,7 @@
 /**
- * A droga's fórmula (openspec/changes/lotes-elaborados EL3, INV-EL5): its components per `cantidadReferencia` of the
- * product, every quantity in its droga's unidad base. Saved with the droga's alta and edit form, in the SAME
- * transaction (`aplicarFormulaEnTx`, called by `drogas.crear` / `drogas.editar`), and audited as its own
- * `formula_elaboracion` row like a synonym is. `drogas.formula.guardar` / `drogas.formula.eliminar` run the same
- * helper on their own. The droga row is locked first, so two saves of the same fórmula serialize; the database
- * re-checks the one level rule.
- *
- * A fórmula an elaboración was precargada from can be edited (later elaborations use the new one; the lots already
- * made keep their real consumption in their movements) but never deleted: its FK keeps it.
+ * Saves or removes a droga's fórmula (openspec/changes/lotes-elaborados EL3, INV-EL5) inside the caller's tx, locking
+ * the droga row first to serialize concurrent saves. A fórmula already used by an elaboración can be edited (future
+ * elaborations use the new one) but never deleted (protected by FK).
  */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -29,7 +23,6 @@ import {
   type FormulaLeida,
 } from "../infrastructure/formula-repository";
 
-/** The fórmula as the droga commands take it; `null` = the droga has none (removes a stored one). */
 export const formulaInput = z
   .object({
     cantidadReferencia: positiveDecimalString,
@@ -39,7 +32,6 @@ export const formulaInput = z
 
 export type FormulaInput = z.output<typeof formulaInput>;
 
-/** PRE-parse shape (quantities as typed). */
 export interface FormulaInputCrudo {
   cantidadReferencia: string;
   componentes: { drogaId: string; cantidad: string }[];
@@ -49,11 +41,7 @@ function resumen(formula: FormulaLeida) {
   return { cantidadReferencia: formula.cantidadReferencia, componentes: formula.componentes.map((c) => ({ droga: c.drogaNombre, cantidad: c.cantidad })) };
 }
 
-/**
- * Saves (`formula` given) or removes (`null`) the fórmula of `drogaId` inside the caller's transaction, auditing it
- * as `formula_elaboracion`. Removing a fórmula that does not exist is a no-op. Throws `DomainError` with the
- * offending field (`cantidadReferencia`, `componentes`, `componente_<drogaId>`).
- */
+/** Saves or removes (`null`) the fórmula inside the caller's tx and audits it as `formula_elaboracion`; removing a non-existent one is a no-op. */
 export async function aplicarFormulaEnTx(tx: Prisma.TransactionClient, session: AuthenticatedSession, drogaId: string, formula: FormulaInput): Promise<void> {
   const tenantId = session.tenantId;
   if (!(await lockDrogaParaFormula(tx, tenantId, drogaId))) throw new NotFoundError("Droga no encontrada.");
@@ -128,7 +116,6 @@ export const guardarFormulaCommand = defineCommand({
   },
 });
 
-/** `formula: null` removes it. */
 export async function guardarFormula(input: { drogaId: string; formula: FormulaInputCrudo | null }): Promise<{ drogaId: string }> {
   return guardarFormulaCommand.execute(input);
 }

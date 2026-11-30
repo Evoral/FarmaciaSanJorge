@@ -1,8 +1,3 @@
-/**
- * `listDrogasParaMatching` -- returns active drogas with their synonyms and magnitude
- * for matching against external lists or Excel sheets (e.g. relevamiento de existencia inicial).
- * Gated on `stock.relevamiento.editar`.
- */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { defineQuery } from "@/shared/usecase";

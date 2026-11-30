@@ -1,16 +1,7 @@
 /**
- * `reactivarDroga` (M06, FASE 4 point 4.2, INV-G01). Mirror of
- * `dar-de-baja-droga.ts`: clears `fecha_baja`/`motivo_baja`. Unlike unidades
- * (FASE 4 point 4.1), plan §7's matrix DOES define a dedicated
- * `drogas.reactivar` permiso (seeded in migration 0002, granted to FAR/DT/ADM
- * same as the other droga actions) -- used directly here, no reuse needed.
- * While it was de baja its name may have been taken by another droga or a
- * synonym (openspec/specs/sinonimos-droga/spec.md): then it cannot come back under
- * that name -- checked here for a readable message, enforced by the DB
- * (migration 0067). Its own synonyms were removed with the baja and are NOT
- * restored.
- * Same M3 lock-then-fresh-read fix as dar-de-baja-droga.ts -- see that
- * file's doc comment.
+ * Reactivates a soft-deleted droga (INV-G01). Rejects if its name was taken by another vigente droga or synonym while
+ * de baja (openspec/specs/sinonimos-droga/spec.md); its own removed synonyms are not restored. Locks the row before
+ * reading state.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
