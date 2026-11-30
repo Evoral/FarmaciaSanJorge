@@ -77,6 +77,10 @@ The ESLint config enforces most of these rules. Full rationale: `docs/architectu
 
 - **Language**: business vocabulary in Spanish (modules, identifiers such as
   `calcularPrecioFinal`, UI copy). Code comments and technical docs in English.
+- **Comments explain why, never what or when.** Write one only for what the code cannot say: a hidden constraint,
+  a security/transaction reason, a business rule's source, a spec link. No history (phases, dates, `DP-`/`M0x`,
+  "reverted"), no caller lists, no restated AGENTS.md rules, no narration of the next line. Applied migrations are
+  never edited, not even their comments (Prisma checksums them).
 - **Forms keep user input on error.** Every Server Action form uses
   `shared/ui/use-form-submit.ts` (React 19 otherwise resets the form on every
   submit). Only reset on success; on error mark the offending field
