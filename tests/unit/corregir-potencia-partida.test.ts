@@ -84,7 +84,7 @@ describe("corregirPotenciaPartidaInput schema validation", () => {
     if (r2.success) expect(r2.data.potenciaDeclaradaNueva).toBeNull();
   });
 
-  it("rejects invalid percentages (<= 0 or > 100 or non-numeric)", () => {
+  it("rejects invalid percentages (<= 0 or > 1000 or non-numeric)", () => {
     expect(
       corregirPotenciaPartidaInput.safeParse({
         id: VALID_ID,
@@ -104,7 +104,7 @@ describe("corregirPotenciaPartidaInput schema validation", () => {
     expect(
       corregirPotenciaPartidaInput.safeParse({
         id: VALID_ID,
-        potenciaDeclaradaNueva: "100.5",
+        potenciaDeclaradaNueva: "1001",
         motivo: "Motivo",
       }).success,
     ).toBe(false);
@@ -116,6 +116,24 @@ describe("corregirPotenciaPartidaInput schema validation", () => {
         motivo: "Motivo",
       }).success,
     ).toBe(false);
+  });
+
+  it("accepts dry extract ratios above 100 up to 1000", () => {
+    const r300 = corregirPotenciaPartidaInput.safeParse({
+      id: VALID_ID,
+      potenciaDeclaradaNueva: "300",
+      motivo: "Extracto 3:1",
+    });
+    expect(r300.success).toBe(true);
+    if (r300.success) expect(r300.data.potenciaDeclaradaNueva).toBe("300");
+
+    const r1000 = corregirPotenciaPartidaInput.safeParse({
+      id: VALID_ID,
+      potenciaDeclaradaNueva: "1000",
+      motivo: "Extracto 10:1",
+    });
+    expect(r1000.success).toBe(true);
+    if (r1000.success) expect(r1000.data.potenciaDeclaradaNueva).toBe("1000");
   });
 
   it("rejects empty or whitespace-only motivo", () => {

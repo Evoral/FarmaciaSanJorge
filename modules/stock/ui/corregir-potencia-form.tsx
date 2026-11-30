@@ -5,6 +5,7 @@ import { corregirPotenciaPartidaAction } from "./actions";
 import { SimpleForm } from "@/shared/ui/simple-form";
 import { NumeroInput } from "@/shared/ui/numero-input";
 import { formatNumero } from "@/shared/format/cantidad";
+import { relacionExtractoIngresada, valorPotencia } from "@/shared/format/potencia";
 import { parsearActividadOValor } from "../domain/partida";
 
 export interface CorregirPotenciaFormProps {
@@ -15,6 +16,8 @@ export interface CorregirPotenciaFormProps {
 
 export function CorregirPotenciaForm({ partidaId, potenciaActual, actividadActual = null }: CorregirPotenciaFormProps) {
   const [actividadTexto, setActividadTexto] = useState("");
+  const [potenciaTexto, setPotenciaTexto] = useState("");
+  const relacionIngresada = relacionExtractoIngresada(potenciaTexto);
   const esUi = actividadActual !== null;
   const actividadParsed = esUi && actividadTexto.trim() ? parsearActividadOValor(actividadTexto) : null;
 
@@ -59,10 +62,12 @@ export function CorregirPotenciaForm({ partidaId, potenciaActual, actividadActua
             name="potenciaDeclaradaNueva"
             placeholder="100"
             aria-describedby="potenciaDeclaradaNueva-ayuda"
+            onValueChange={setPotenciaTexto}
             className="input font-mono"
           />
+          {relacionIngresada !== null ? <p className="field-help font-medium">Extracto {relacionIngresada}</p> : null}
           <p id="potenciaDeclaradaNueva-ayuda" className="field-help">
-            Actual: <span className="font-mono">{potenciaActual ? `${potenciaActual} %` : "No declarada (100 %)"}</span>. Dejar vacío o 100 para restablecer sin corrección.
+            Actual: <span className="font-mono">{potenciaActual ? valorPotencia(potenciaActual) : "No declarada (100 %)"}</span>. Dejar vacío o 100 para restablecer sin corrección. Un extracto 3:1 es 300.
           </p>
         </div>
       )}

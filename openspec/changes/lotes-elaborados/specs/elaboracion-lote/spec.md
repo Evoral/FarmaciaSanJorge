@@ -13,7 +13,7 @@ Elaborating a lot SHALL consume partidas of its components and create ONE partid
 
 ### Requirement: EL2 — Dilución
 
-A dilución SHALL produce a partida of the SAME droga as its principal component. Its `potencia_declarada` SHALL be the active consumed of that droga divided by the cantidad producida, x 100, rounded down. The active in the new partida MUST equal the active consumed (INV-EL2, tolerance 10^-4).
+A dilución SHALL produce a partida of the SAME droga as its principal component. Its `potencia_declarada` SHALL be the active consumed of that droga divided by the cantidad producida, x 100, rounded down. It MAY exceed 100 % (e.g. diluting an extract) but MUST NOT exceed the highest `potencia_declarada` (NULL = 100 %) among the consumed lots of that droga. The active in the new partida MUST equal the active consumed (INV-EL2, tolerance 10^-4).
 
 #### Scenario: Droga X at 1 %
 
@@ -26,6 +26,18 @@ A dilución SHALL produce a partida of the SAME droga as its principal component
 - **GIVEN** a partida of droga X at 1 %
 - **WHEN** 10 g of it and 90 g of lactosa are elaborated into 100 g
 - **THEN** the new partida of droga X declares 0,1 %
+
+#### Scenario: Dilución of an extract above 100 %
+
+- **GIVEN** a partida of a 3:1 extract (`potencia_declarada` 300 %) and an excipient
+- **WHEN** 50 g of the extract and 50 g of excipient are elaborated into 100 g
+- **THEN** the new partida declares `potencia_declarada` 150 %
+
+#### Scenario: Dilución more concentrated than consumed lots refused
+
+- **GIVEN** a partida of droga X at 100 %
+- **WHEN** 10 g of X are elaborated into a cantidad producida of 5 g (resulting potencia 200 %)
+- **THEN** the elaboration is refused with a domain error on `cantidadProducida`
 
 ### Requirement: EL3 — Fórmula
 

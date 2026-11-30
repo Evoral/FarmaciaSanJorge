@@ -8,7 +8,7 @@ import { ConflictError, DomainError, NotFoundError } from "@/shared/errors";
 import { uuid, nonEmptyString } from "@/shared/validation";
 import { interpretarNumero } from "@/shared/decimal/numero-ingresado";
 import { Decimal, dec } from "@/shared/decimal";
-import { actividadDeclaradaString } from "../domain/partida";
+import { actividadDeclaradaString, MENSAJE_POTENCIA_FUERA_DE_RANGO, POTENCIA_MAXIMA } from "../domain/partida";
 import {
   lockPartidaParaAccion,
   getPartidaParaAccion,
@@ -31,8 +31,8 @@ export const corregirPotenciaPartidaInput = z.object({
         return z.NEVER;
       }
       const parsed = new Decimal(numero.valor);
-      if (!parsed.isFinite() || !parsed.greaterThan(0) || parsed.greaterThan(100)) {
-        ctx.addIssue({ code: "custom", message: "La pureza debe ser mayor que 0 y como máximo 100 %." });
+      if (!parsed.isFinite() || !parsed.greaterThan(0) || parsed.greaterThan(POTENCIA_MAXIMA)) {
+        ctx.addIssue({ code: "custom", message: MENSAJE_POTENCIA_FUERA_DE_RANGO });
         return z.NEVER;
       }
       return parsed.equals(100) ? null : parsed.toString();

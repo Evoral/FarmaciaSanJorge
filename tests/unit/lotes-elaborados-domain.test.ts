@@ -106,6 +106,29 @@ describe("elaboracion-lote -- EL2 dilución", () => {
   it("refuses a cantidad producida below the active consumed (potencia > 100)", () => {
     expect(campos(() => validarElaboracion(dilucion({ cantidadProducida: "0.5", consumos: [consumo({})] })))).toEqual(["cantidadProducida"]);
   });
+
+  it("accepts diluting a 300 % extract lot to 150 %", () => {
+    const lote = validarElaboracion(
+      dilucion({
+        cantidadProducida: "20",
+        consumos: [consumo({ cantidad: "10", cantidadDisponible: "20", potenciaDeclarada: "300" }), { ...LACTOSA, cantidad: "10" }],
+      }),
+    );
+    expect(lote.potenciaDeclarada!.toString()).toBe("150");
+  });
+
+  it("refuses a dilución whose result exceeds the consumed lots' max potencia", () => {
+    expect(
+      campos(() =>
+        validarElaboracion(
+          dilucion({
+            cantidadProducida: "5",
+            consumos: [consumo({ cantidad: "10", cantidadDisponible: "20", potenciaDeclarada: "300" })],
+          }),
+        ),
+      ),
+    ).toEqual(["cantidadProducida"]);
+  });
 });
 
 describe("elaboracion-lote -- FORMULA lot", () => {

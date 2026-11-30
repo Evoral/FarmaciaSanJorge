@@ -188,8 +188,9 @@ export function validarElaboracion(input: ElaboracionInput): LoteElaborado {
           fields: ["cantidadProducida"],
         });
       }
-      if (potenciaDeclarada.greaterThan(CIEN)) {
-        throw new DomainError("La cantidad producida es menor que el principio activo consumido: revisá las cantidades.", {
+      const potenciaMaximaConsumida = Decimal.max(...consumosDroga.map((c) => potenciaOCien(c.potenciaDeclarada)));
+      if (potenciaDeclarada.greaterThan(potenciaMaximaConsumida)) {
+        throw new DomainError("La dilución no puede quedar más concentrada que los lotes que consume: revisá las cantidades.", {
           fields: ["cantidadProducida"],
         });
       }

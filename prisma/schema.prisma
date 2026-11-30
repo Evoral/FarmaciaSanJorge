@@ -862,7 +862,7 @@ model Partida {
   /// INV-S16/S17: read-only from the app's perspective -- see migration 0008.
   fechaApertura           DateTime?     @map("fecha_apertura") @db.Timestamptz(6)
   motivoAperturaAdicional String?       @map("motivo_apertura_adicional")
-  /// Migration 0058: the lot's declared purity, in percent (0 < p <= 100, partida_potencia_declarada_check). NULL = 100% (no correction). Column-level UPDATE grant (0111).
+  /// Migration 0058: the lot's declared purity, in percent (0 < p <= 1000, partida_potencia_declarada_check, 0138); above 100 it is an extract ratio (300 = 3:1). NULL = 100% (no correction). Column-level UPDATE grant (0111).
   potenciaDeclarada       Decimal?      @map("potencia_declarada") @db.Decimal
   /// Migration 0133: declared activity of the lot in U.I. per gram of physical lot (> 0). Exclusive with potenciaDeclarada; requires droga.seDosificaEnUi; kind (NULL vs NOT NULL) immutable after insert. Column-level UPDATE grant.
   actividadDeclarada      Decimal?      @map("actividad_declarada") @db.Decimal

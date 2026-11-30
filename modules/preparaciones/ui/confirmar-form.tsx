@@ -34,6 +34,7 @@ import { CircleAlert, Info, TriangleAlert } from "lucide-react";
 import { ToneBadge } from "@/shared/ui/status-badge";
 import { NumeroInput } from "@/shared/ui/numero-input";
 import { crearCatalogoUnidades, formatCantidadesFila, formatNumero, type CatalogoUnidades } from "@/shared/format/cantidad";
+import { formatPotencia } from "@/shared/format/potencia";
 import { formatVencimientoLote } from "@/shared/format/fecha";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";
 import { CoFirmaDt } from "@/shared/ui/co-firma-dt";
@@ -572,7 +573,7 @@ function PlanLinea({
                 {!linea.esEnraseManual && partida?.actividadDeclarada != null ? (
                   <ToneBadge tone="neutral">{formatNumero(partida.actividadDeclarada)} U.I./g</ToneBadge>
                 ) : partida?.potenciaDeclarada && !linea.esEnraseManual ? (
-                  <ToneBadge tone="neutral">Pureza {formatNumero(partida.potenciaDeclarada)} %</ToneBadge>
+                  <ToneBadge tone="neutral">{formatPotencia(partida.potenciaDeclarada)}</ToneBadge>
                 ) : null}
               </span>
             </li>
@@ -661,7 +662,7 @@ function ElegirLotes({
                   <ToneBadge tone="neutral">
                     {partida.actividadDeclarada != null
                       ? `${formatNumero(partida.actividadDeclarada)} U.I./g`
-                      : `Pureza ${partida.potenciaDeclarada ? formatNumero(partida.potenciaDeclarada) : "100"} %`}
+                      : formatPotencia(partida.potenciaDeclarada)}
                   </ToneBadge>
                   {partida.fechaApertura ? <ToneBadge tone="neutral">Abierta</ToneBadge> : null}
                   {vencimiento === "POR_VENCER" && partida.fechaVencimiento ? <ToneBadge tone="warn">{textoPorVencer(partida.fechaVencimiento, datos.jornadaActual)}</ToneBadge> : null}

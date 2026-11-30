@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { Decimal } from "decimal.js";
-import { esFechaVencimientoFutura, ajusteExcedeSaldo, esMotivoAjuste, MOTIVOS_AJUSTE, positiveDecimalString, nonNegativeDecimalString } from "@/modules/stock/domain/partida";
+import { esFechaVencimientoFutura, ajusteExcedeSaldo, esMotivoAjuste, MOTIVOS_AJUSTE, positiveDecimalString, nonNegativeDecimalString, potenciaDeclaradaString } from "@/modules/stock/domain/partida";
 
 describe("esFechaVencimientoFutura", () => {
   it("accepts a date strictly after the jornada", () => {
@@ -58,5 +58,14 @@ describe("nonNegativeDecimalString (5.5, partida.costo_unitario >= 0)", () => {
   });
   it.each(["0", "12.5"])("accepts %s", (value) => {
     expect(nonNegativeDecimalString.safeParse(value).success).toBe(true);
+  });
+});
+
+describe("potenciaDeclaradaString", () => {
+  it.each(["98", "100", "300", "1000"])("accepts %s", (value) => {
+    expect(potenciaDeclaradaString.safeParse(value).success).toBe(true);
+  });
+  it.each(["0", "-5", "1001", "abc", ""])("rejects %s", (value) => {
+    expect(potenciaDeclaradaString.safeParse(value).success).toBe(false);
   });
 });

@@ -93,7 +93,7 @@ export const generarPlantillaExistenciaInicialQuery = defineQuery({
       {
         campo: "Potencia",
         detalle:
-          "Porcentaje de potencia declarada (0 a 100). Opcional en drogas comunes; para drogas dosificadas en U.I., indicá Potencia (ej: 100 para gramos) o U.I./g.",
+          "Porcentaje de potencia declarada (0 a 1000; un extracto 3:1 es 300). Opcional en drogas comunes; para drogas dosificadas en U.I., indicá Potencia (ej: 100 para gramos) o U.I./g.",
       },
       {
         campo: "U.I./g",

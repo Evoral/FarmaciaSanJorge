@@ -18,6 +18,7 @@ import { uuid } from "@/shared/validation";
 import { dec } from "@/shared/decimal";
 import { convertirCantidad, mismaMagnitud } from "@/shared/decimal/convertir-unidad";
 import { formatNumero } from "@/shared/format/cantidad";
+import { valorPotencia } from "@/shared/format/potencia";
 import { getFichaParaImprimirEnTx, type FichaParaImprimir } from "@/modules/elaboracion/application/get-ficha-para-imprimir";
 import {
   renderFichaTecnicaPdf,
@@ -38,10 +39,10 @@ import {
 import type { LineaParaPantalla } from "../infrastructure/preparacion-repository";
 import { cargarPartidasPorDroga, esLineaPesable } from "./partidas-para-pesar";
 
-/** "100.000 U.I./g" for a U.I. lot, "98 %" for a lot below 100 %, `null` when the lot applies no correction. */
+/** "100.000 U.I./g" for a U.I. lot, "98 %" or "3:1 (300 %)" for a lot other than 100 %, `null` when the lot applies no correction. */
 export function textoFactorLote(potencia: string | null | undefined, actividad: string | null | undefined): string | null {
   if (actividad !== null && actividad !== undefined) return `${formatNumero(actividad)} U.I./g`;
-  if (potencia !== null && potencia !== undefined && dec(potencia).lessThan(POTENCIA_SIN_CORRECCION)) return `${formatNumero(potencia)} %`;
+  if (potencia !== null && potencia !== undefined && !dec(potencia).equals(POTENCIA_SIN_CORRECCION)) return valorPotencia(potencia);
   return null;
 }
 

@@ -11,7 +11,7 @@ A U.I. lot's U.I./g is corrected the same way (`openspec/specs/unidad-internacio
 
 ### Requirement: CP1 — Edición de pureza con motivo obligatorio
 
-The command `corregirPotenciaPartida` SHALL allow updating `potencia_declarada` on an existing partida of the tenant. It SHALL require the permission `stock.partida.potencia.corregir`, a valid percentage (`0 < p <= 100`, or empty to reset to no-correction / 100%), and a non-empty `motivo`.
+The command `corregirPotenciaPartida` SHALL allow updating `potencia_declarada` on an existing partida of the tenant. It SHALL require the permission `stock.partida.potencia.corregir`, a valid percentage (`0 < p <= 1000`, or empty to reset to no-correction / 100%), and a non-empty `motivo`. Values above 100% represent a dry extract ratio (e.g., `300` = 3:1 extract, where 1 g of extract carries 3 g of the prescribed droga; `1000` = 10:1 ceiling).
 
 #### Scenario: Corrección válida de pureza
 - **GIVEN** a user with the permission `stock.partida.potencia.corregir` and an existing partida with 100% purity
@@ -28,8 +28,13 @@ The command `corregirPotenciaPartida` SHALL allow updating `potencia_declarada` 
 - **WHEN** the user submits the form with an empty motivo
 - **THEN** the operation is rejected with a validation error on the `motivo` field
 
+#### Scenario: Corrección válida de extracto seco (> 100 %)
+- **GIVEN** a user with the permission `stock.partida.potencia.corregir` and an existing partida
+- **WHEN** the user submits a new potencia of 300% (3:1 dry extract) with a valid motivo
+- **THEN** the partida's `potencia_declarada` is updated to 300
+
 #### Scenario: Valor de pureza fuera de rango
-- **WHEN** the user submits a purity of 0%, negative, or greater than 100%
+- **WHEN** the user submits a purity of 0%, negative, or greater than 1000% (e.g., 1001%)
 - **THEN** the operation is rejected with a validation error on `potenciaDeclaradaNueva`
 
 ---
@@ -88,6 +93,11 @@ The page `/partidas/[id]` SHALL display a "Corregir pureza" panel in the sidebar
 - **GIVEN** an authenticated user with `stock.partida.potencia.corregir` opening `/partidas/[id]`
 - **WHEN** the page loads
 - **THEN** the "Corregir pureza" form is displayed with the current value as help text
+
+#### Scenario: Extract ratio echoed while typing
+- **GIVEN** an authenticated user typing in the new purity input
+- **WHEN** the user types `300` (above 100)
+- **THEN** the form echoes `Extracto 3:1` live below the input
 
 #### Scenario: Usuario sin permiso
 - **GIVEN** a user without `stock.partida.potencia.corregir`

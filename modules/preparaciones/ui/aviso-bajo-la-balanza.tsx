@@ -10,6 +10,7 @@
  */
 import { FlaskConical, Lightbulb, TriangleAlert } from "lucide-react";
 import { formatNumero } from "@/shared/format/cantidad";
+import { valorPotencia } from "@/shared/format/potencia";
 import { ElaborarLoteDialog } from "@/modules/stock/ui/elaborar-lote-dialog";
 import type { LineaPantalla } from "../application/datos-confirmacion";
 
@@ -49,7 +50,7 @@ export function AvisoBajoLaBalanza({ linea, sugerencia = false, elegidas, onUsar
               {p.actividadDeclarada != null
                 ? ` (${formatNumero(p.actividadDeclarada, 6)} U.I./g)`
                 : p.potenciaDeclarada !== null
-                  ? ` (${formatNumero(p.potenciaDeclarada, 6)} %)`
+                  ? ` (${valorPotencia(p.potenciaDeclarada)})`
                   : ""}
             </button>
           ))}

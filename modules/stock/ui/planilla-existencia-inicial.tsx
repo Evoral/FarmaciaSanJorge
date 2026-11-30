@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Combobox, filtrarOpciones, type ComboboxOption } from "@/shared/ui/combobox";
 import { NumeroInput } from "@/shared/ui/numero-input";
+import { relacionExtractoIngresada } from "@/shared/format/potencia";
 import { DateInput } from "@/shared/ui/date-input";
 import { ToneBadge } from "@/shared/ui/status-badge";
 import { toast } from "@/shared/ui/toast";
@@ -438,9 +439,7 @@ export function PlanillaExistenciaInicial({
         if (cantToAdd) {
           g.cantidadTotalBase = dec(g.cantidadTotalBase).plus(dec(cantToAdd)).toString();
         }
-      } catch {
-        // ignore format errors in summation preview
-      }
+      } catch {}
       if (f.costoUnitario && f.costoUnitario.trim() !== "") {
         g.sinCosto = false;
       }
@@ -1356,16 +1355,22 @@ function FilaPlanillaItem({
           {esDrogaUi ? "Pureza (%) o U.I." : "Pureza (%)"}
         </label>
         {!esDrogaUi ? (
-          <NumeroInput
-            name="potenciaDeclarada"
-            value={fila.potenciaDeclarada ?? ""}
-            placeholder="%"
-            disabled={!puedeEditar}
-            onValueChange={(val) => onUpdateFila({ potenciaDeclarada: val || null, actividadDeclarada: null })}
-            onBlur={triggerBlurSave}
-            onKeyDown={(e) => handleKeyDown(e, false)}
-            className="input input-sm font-mono text-right min-w-0 truncate"
-          />
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <NumeroInput
+              name="potenciaDeclarada"
+              value={fila.potenciaDeclarada ?? ""}
+              placeholder="%"
+              title="Un extracto 3:1 es 300"
+              disabled={!puedeEditar}
+              onValueChange={(val) => onUpdateFila({ potenciaDeclarada: val || null, actividadDeclarada: null })}
+              onBlur={triggerBlurSave}
+              onKeyDown={(e) => handleKeyDown(e, false)}
+              className="input input-sm font-mono text-right min-w-0 truncate"
+            />
+            {relacionExtractoIngresada(fila.potenciaDeclarada) !== null ? (
+              <span className="text-right text-xs text-zinc-500">Extracto {relacionExtractoIngresada(fila.potenciaDeclarada)}</span>
+            ) : null}
+          </div>
         ) : (
           <div className="flex flex-col gap-1 min-w-0">
             <select

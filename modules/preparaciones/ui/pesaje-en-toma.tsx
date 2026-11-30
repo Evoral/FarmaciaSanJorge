@@ -34,6 +34,7 @@ import { CircleAlert, FlaskConical, Info, Plus, Trash2, TriangleAlert, X } from 
 import { Decimal } from "@/shared/decimal";
 import { convertirCantidad } from "@/shared/decimal/convertir-unidad";
 import { formatNumero, formatStockEntero } from "@/shared/format/cantidad";
+import { formatPotencia } from "@/shared/format/potencia";
 import { formatVencimientoLote } from "@/shared/format/fecha";
 import { AYUDA_NUMERO, numeroParaInput } from "@/shared/decimal/numero-ingresado";
 import { NumeroInput } from "@/shared/ui/numero-input";
@@ -1071,7 +1072,7 @@ function etiquetaLote(p: LineaPantalla["partidasElegibles"][number], conPureza: 
     partes.push(
       p.actividadDeclarada != null
         ? `${formatNumero(p.actividadDeclarada)} U.I./g`
-        : `Pureza ${p.potenciaDeclarada ? formatNumero(p.potenciaDeclarada) : "100"} %`,
+        : formatPotencia(p.potenciaDeclarada),
     );
   }
   if (p.fechaApertura) partes.push("abierta");

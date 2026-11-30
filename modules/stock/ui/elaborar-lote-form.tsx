@@ -10,6 +10,7 @@ import { Combobox, type ComboboxOption } from "@/shared/ui/combobox";
 import { dec } from "@/shared/decimal";
 import { interpretarNumero, numeroParaInput } from "@/shared/decimal/numero-ingresado";
 import { formatNumero } from "@/shared/format/cantidad";
+import { formatPotencia } from "@/shared/format/potencia";
 import { formatVencimientoLote } from "@/shared/format/fecha";
 import { escalarFormula } from "@/modules/drogas/domain/formula";
 import {
@@ -536,8 +537,8 @@ function GrupoDeLotes({
                       {p.actividadDeclarada !== null
                         ? `${formatNumero(p.actividadDeclarada, 6)} U.I./g`
                         : p.potenciaDeclarada !== null
-                          ? `Pureza ${formatNumero(p.potenciaDeclarada, 6)} %`
-                          : "Pureza 100 %"}
+                          ? formatPotencia(p.potenciaDeclarada)
+                          : formatPotencia(null)}
                       {p.fechaApertura ? " · abierta" : ""}
                     </span>
                   </td>

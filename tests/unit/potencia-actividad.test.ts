@@ -93,4 +93,42 @@ describe("potencia tagged factor (5.1)", () => {
       valor: expect.anything(),
     });
   });
+
+  it("handles dry extract ratios (> 100 %) in fisicoParaActivo, tieneCorreccion and proponerRepartoActivo", () => {
+    expect(fisicoParaActivo("50", "300").toFixed()).toBe("16.6667");
+    expect(tieneCorreccion("300")).toBe(true);
+    expect(tieneCorreccion("100")).toBe(false);
+
+    const partidas: PartidaConPotencia[] = [
+      {
+        id: "lote-100",
+        cantidadDisponible: "30",
+        fechaVencimiento: "2027-01-01",
+        fechaApertura: "2026-11-01",
+        potenciaDeclarada: null,
+      },
+      {
+        id: "lote-300",
+        cantidadDisponible: "50",
+        fechaVencimiento: "2027-06-01",
+        fechaApertura: null,
+        potenciaDeclarada: "300",
+      },
+    ];
+
+    const res = proponerRepartoActivo(partidas, "60", "2026-11-24");
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.totalFisico.toFixed()).toBe("40");
+      expect(res.lineas).toHaveLength(2);
+      expect(res.lineas[0]!.partidaId).toBe("lote-100");
+      expect(res.lineas[0]!.cantidad.toFixed()).toBe("30");
+      expect(res.lineas[0]!.activo.toFixed()).toBe("30");
+      expect(res.lineas[0]!.potenciaAplicada?.toFixed()).toBe("100");
+      expect(res.lineas[1]!.partidaId).toBe("lote-300");
+      expect(res.lineas[1]!.cantidad.toFixed()).toBe("10");
+      expect(res.lineas[1]!.activo.toFixed()).toBe("30");
+      expect(res.lineas[1]!.potenciaAplicada?.toFixed()).toBe("300");
+    }
+  });
 });

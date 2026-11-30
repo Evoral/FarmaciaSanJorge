@@ -3,7 +3,7 @@
  * no Prisma.
  *
  * A lot declares either:
- *   - `PORCENTAJE` (`partida.potencia_declarada`, percent, NULL = 100%):
+ *   - `PORCENTAJE` (`partida.potencia_declarada`, percent, NULL = 100%; above 100 an extract ratio, 300 = 3:1):
  *       physical weight = active x 100 / potencia
  *       active          = physical x potencia / 100
  *   - `ACTIVIDAD` (`partida.actividad_declarada`, U.I. per gram of physical lot):
@@ -14,7 +14,7 @@
  * units. Manual-enrase lines get no correction (the caller does not use
  * this file for them).
  *
- * Rounding: a physical weight derived from a potencia below 100 or from an
+ * Rounding: a physical weight derived from a potencia other than 100 or from an
  * ACTIVIDAD factor is rounded UP to `DECIMALES_PESO_FISICO` decimals (never
  * under-dosing), capped at the partida's balance. A partida at 100% is never
  * rounded, so a split over partidas without declared purity is IDENTICAL to
@@ -74,11 +74,11 @@ export function potenciaEfectiva(potencia: Decimal | string | null | undefined):
   return potencia === null || potencia === undefined ? dec(POTENCIA_SIN_CORRECCION) : dec(potencia);
 }
 
-/** `true` when the factor actually applies a correction (ACTIVIDAD, or PORCENTAJE < 100%). */
+/** `true` when the factor actually applies a correction (ACTIVIDAD, or PORCENTAJE other than 100%: impure lot or extract). */
 export function tieneCorreccion(factor: FactorPotenciaInput): boolean {
   const f = normalizarFactor(factor);
   if (f.tipo === "ACTIVIDAD") return true;
-  return dec(f.valor).lessThan(POTENCIA_SIN_CORRECCION);
+  return !dec(f.valor).equals(POTENCIA_SIN_CORRECCION);
 }
 
 /**

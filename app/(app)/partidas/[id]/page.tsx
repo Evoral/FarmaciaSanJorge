@@ -29,6 +29,7 @@ import { CorregirCostoForm } from "@/modules/stock/ui/corregir-costo-form";
 import { CorregirPotenciaForm } from "@/modules/stock/ui/corregir-potencia-form";
 import { getCatalogoUnidades } from "@/modules/unidades/application/catalogo-unidades";
 import { formatCantidad, formatCantidadesFila, formatNumero } from "@/shared/format/cantidad";
+import { valorPotencia } from "@/shared/format/potencia";
 import { Cantidad } from "@/shared/ui/cantidad";
 import { TIPO_MOVIMIENTO_LABELS, etiquetaDe } from "@/shared/labels/enum-labels";
 import { PageHeader } from "@/shared/ui/page-header";
@@ -140,7 +141,7 @@ export default async function PartidaDetallePage({ params, searchParams }: Parti
                       partida.actividadDeclarada !== null
                         ? ` de ${formatNumero(partida.actividadDeclarada, 6)} U.I./g`
                         : partida.potenciaDeclarada !== null
-                          ? ` al ${formatNumero(partida.potenciaDeclarada, 6)} %`
+                          ? ` al ${valorPotencia(partida.potenciaDeclarada)}`
                           : ""
                     }`
                   : " · elaborado en la farmacia"
@@ -266,7 +267,7 @@ export default async function PartidaDetallePage({ params, searchParams }: Parti
                           {c.actividadDeclarada !== null
                             ? `${formatNumero(c.actividadDeclarada, 6)} U.I./g`
                             : c.potenciaDeclarada !== null
-                              ? `${formatNumero(c.potenciaDeclarada, 6)} %`
+                              ? valorPotencia(c.potenciaDeclarada)
                               : "100 %"}
                         </td>
                         <td className="whitespace-nowrap px-5 py-2.5 text-right font-mono tabular-nums">

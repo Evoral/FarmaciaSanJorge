@@ -122,4 +122,30 @@ describe("importarPlanillaExcel -- lot vencimiento normalization", () => {
       }),
     ]);
   });
+
+  it("accepts Potencia 300 and 1000 and rejects 1001", async () => {
+    leerHojaMock.mockReturnValue([
+      ["Droga", "Lote", "Vencimiento", "Cantidad", "Unidad", "Potencia"],
+      ["Paracetamol", "L1", "12/2027", 10, "g", 300],
+      ["Paracetamol", "L2", "12/2027", 10, "g", "1000"],
+      ["Paracetamol", "L3", "12/2027", 10, "g", 1001],
+    ]);
+
+    const res = await importarPlanillaExcelCommand.execute({ archivo: {} }, { session: SESSION });
+
+    expect(res.filasImportadas).toBe(3);
+    const filas = createFilasRelevamientoMock.mock.calls[0]?.[1] as unknown as Array<{
+      potenciaDeclarada: { toFixed: () => string } | null;
+    }>;
+    expect(filas[0]!.potenciaDeclarada?.toFixed()).toBe("300");
+    expect(filas[1]!.potenciaDeclarada?.toFixed()).toBe("1000");
+    expect(filas[2]!.potenciaDeclarada).toBeNull();
+    expect(res.noReconocidos).toEqual([
+      expect.objectContaining({
+        fila: 4,
+        columna: "Potencia",
+        valor: "1001",
+      }),
+    ]);
+  });
 });

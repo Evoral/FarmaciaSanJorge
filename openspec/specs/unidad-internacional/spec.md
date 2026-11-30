@@ -176,7 +176,7 @@ weighed.
 
 ### Requirement: UI11 — Ficha impresa desde la toma
 
-The ficha printed from the toma workspace SHALL print, for each línea corrected by its lot (U.I., or purity below
+The ficha printed from the toma workspace SHALL print, for each línea corrected by its lot (U.I., or potencia other than
 100 %), the mass to weigh from each lot with the lot's factor, and the prescribed amount as a secondary line. The lots
 are the preparación's movements, else its reservas, else the draft's chosen lots, else the automatic split. With no lot
 of the línea's kind it prints "Cantidad manual". The stored ficha does not change.
@@ -185,3 +185,8 @@ of the línea's kind it prints "Cantidad manual". The stored ficha does not chan
 - **GIVEN** a línea of 500.000 U.I. split as in UI6
 - **WHEN** the ficha is printed from the toma
 - **THEN** it reads "(500.000 U.I.)", then "Lote A (100.000 U.I./g) 3 g" and "Lote B (40.000 U.I./g) 5 g"
+
+#### Scenario: Extracto seco (> 100 %)
+- **GIVEN** a línea of 50 mg and a lot with `potencia_declarada` 300 (3:1 extract)
+- **WHEN** the ficha is printed from the toma
+- **THEN** it prints the physical mass to weigh with the factor `3:1 (300 %)` and `(50 mg)` as the prescribed secondary line

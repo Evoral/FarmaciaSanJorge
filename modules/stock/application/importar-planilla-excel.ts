@@ -13,7 +13,7 @@ import {
   MENSAJE_RELEVAMIENTO_CERRADO,
   MENSAJE_RELEVAMIENTO_UI_REQUERIDO,
 } from "../domain/existencia-inicial";
-import { parsearActividadOValor } from "../domain/partida";
+import { parsearActividadOValor, POTENCIA_MAXIMA } from "../domain/partida";
 import {
   lockTenantRelevamientoCompartido,
   relevamientoInicialAbierto,
@@ -382,7 +382,7 @@ export const importarPlanillaExcelCommand = defineCommand({
           if (
             Number.isFinite(rawPotencia) &&
             new Decimal(String(rawPotencia)).gte(0) &&
-            new Decimal(String(rawPotencia)).lte(100)
+            new Decimal(String(rawPotencia)).lte(POTENCIA_MAXIMA)
           ) {
             potenciaDeclarada = new Decimal(String(rawPotencia));
           } else {
@@ -390,21 +390,21 @@ export const importarPlanillaExcelCommand = defineCommand({
               fila: filaExcel,
               columna: "Potencia",
               valor: String(rawPotencia),
-              motivo: "La potencia debe estar entre 0 y 100",
+              motivo: `La potencia debe estar entre 0 y ${POTENCIA_MAXIMA}`,
             });
           }
         } else if (typeof rawPotencia === "string") {
           const textoPotencia = rawPotencia.trim();
           if (textoPotencia !== "") {
             const num = interpretarNumero(textoPotencia);
-            if (num.ok && dec(num.valor).gte(0) && dec(num.valor).lte(100)) {
+            if (num.ok && dec(num.valor).gte(0) && dec(num.valor).lte(POTENCIA_MAXIMA)) {
               potenciaDeclarada = dec(num.valor);
             } else {
               noReconocidos.push({
                 fila: filaExcel,
                 columna: "Potencia",
                 valor: textoPotencia,
-                motivo: num.ok ? "La potencia debe estar entre 0 y 100" : num.mensaje,
+                motivo: num.ok ? `La potencia debe estar entre 0 y ${POTENCIA_MAXIMA}` : num.mensaje,
               });
             }
           }

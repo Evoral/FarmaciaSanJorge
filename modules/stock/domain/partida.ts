@@ -57,7 +57,10 @@ export const nonNegativeDecimalString = z
     return parsed;
   });
 
-/** `partida.potencia_declarada` (migration 0058's `partida_potencia_declarada_check`): the lot's purity, in percent, 0 < p <= 100. */
+/** Above 100 the potencia is an extract ratio (300 % = 3:1); 1000 % (10:1) is the ceiling `partida_potencia_declarada_check` enforces (0138). */
+export const POTENCIA_MAXIMA = "1000";
+export const MENSAJE_POTENCIA_FUERA_DE_RANGO = "La pureza debe ser mayor que 0 y como máximo 1000 % (extracto 10:1).";
+
 export const potenciaDeclaradaString = z
   .string()
   .trim()
@@ -69,8 +72,8 @@ export const potenciaDeclaradaString = z
       return z.NEVER;
     }
     const parsed = new Decimal(numero.valor);
-    if (!parsed.isFinite() || !parsed.greaterThan(0) || parsed.greaterThan(100)) {
-      ctx.addIssue({ code: "custom", message: "La pureza debe ser mayor que 0 y como máximo 100 %." });
+    if (!parsed.isFinite() || !parsed.greaterThan(0) || parsed.greaterThan(POTENCIA_MAXIMA)) {
+      ctx.addIssue({ code: "custom", message: MENSAJE_POTENCIA_FUERA_DE_RANGO });
       return z.NEVER;
     }
     return parsed;

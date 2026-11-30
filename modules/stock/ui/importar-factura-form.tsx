@@ -8,6 +8,7 @@ import { formatearComprobante } from "../domain/importacion-factura-compra";
 import type { VistaPreviaFactura } from "../domain/importacion-factura-compra";
 import { SimpleForm } from "@/shared/ui/simple-form";
 import { NumeroInput } from "@/shared/ui/numero-input";
+import { relacionExtractoIngresada } from "@/shared/format/potencia";
 import { agregarYEnfocar, filaDeLista } from "@/shared/ui/enfocar-al-agregar";
 import { DateInput } from "@/shared/ui/date-input";
 import { Combobox, filtrarOpciones, type ComboboxOption } from "@/shared/ui/combobox";
@@ -549,8 +550,12 @@ export function ImportarFacturaForm({
                               name={`lineas.${i}.potenciaDeclarada`}
                               value={l.potenciaDeclarada}
                               onValueChange={(valor) => actualizar(i, { potenciaDeclarada: valor })}
+                              title="Un extracto 3:1 es 300"
                               className="input font-mono"
                             />
+                            {relacionExtractoIngresada(l.potenciaDeclarada) !== null ? (
+                              <p className="field-help font-medium">Extracto {relacionExtractoIngresada(l.potenciaDeclarada)}</p>
+                            ) : null}
                           </div>
                         );
                         if (!esDrogaUi) {
