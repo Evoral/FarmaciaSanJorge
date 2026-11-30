@@ -1,17 +1,6 @@
 "use client";
 
-/**
- * The Director Técnico's own actions on a DROGA partida (openspec/specs/reanalisis-partida/spec.md), on `/partidas/[id]`
- * and inline on each row of "Gestión DT › Vencimientos" (`/cierres/vencimientos`, `compacto` buttons).
- * The page renders them only for a DT vigente (titular or suplente); the commands re-check it, and so does the DB.
- * Each one asks for the DT's OWN password in the same form (no co-firma picker: the DT is the session's usuario).
- *   - `ReanalisisDialog`: "Registrar reanálisis" -- the new date (strictly after today), motivo and respaldo
- *     (optional). The original vencimiento is never overwritten; the reanálisis is added to the history.
- *   - `MarcarVencidaDialog`: "Marcar como vencida" -- a warning first: the WHOLE saldo is discounted (AJUSTE
- *     VENCIMIENTO) and the partida admits no more reanálisis.
- * Native `<dialog>` like modules/preparaciones/ui/reserva-acciones.tsx (no backdrop close: it would lose what was
- * entered); `SimpleForm` keeps every field on error and resets only on success.
- */
+/** openspec/specs/reanalisis-partida/spec.md */
 import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { CalendarClock, CircleAlert, PackageX, X } from "lucide-react";
 import { SimpleForm } from "@/shared/ui/simple-form";
@@ -28,11 +17,11 @@ interface MarcoDialogoProps {
   titulo: string;
   subtitulo: string;
   onCerrar: () => void;
-  /** The `<dialog>`'s close event (any way it closes). */
   onClose: () => void;
   children: ReactNode;
 }
 
+/** Native `<dialog>` without backdrop close so accidental clicks do not lose what the user entered. */
 function MarcoDialogo({ dialogRef, titulo, subtitulo, onCerrar, onClose, children }: MarcoDialogoProps) {
   const tituloId = useId();
   return (
@@ -66,7 +55,6 @@ function PasswordDt({ id }: { id: string }) {
   );
 }
 
-/** One day after `iso` (YYYY-MM-DD), for the date field's `min`. */
 function diaSiguiente(iso: string): string {
   const fecha = new Date(`${iso}T00:00:00Z`);
   fecha.setUTCDate(fecha.getUTCDate() + 1);

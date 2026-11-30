@@ -1,15 +1,9 @@
-/**
- * PDF layout for the stock valorizado export (FASE 13 point 13.2). Same
- * engine/tabular-listing-with-manual-page-breaks shape as
- * `modules/libro/infrastructure/libro-pdf.ts` -- `renderPdf` buffers the
- * whole document, pdfkit does not auto-paginate flowing content.
- */
 import { renderPdf } from "@/shared/pdf/pdf-document";
 import type { ValorizadoItem, ValorizadoSubtotal } from "./valorizado-repository";
 import { formatVencimientoLote } from "@/shared/format/fecha";
 
 const MARGIN = 40;
-const PAGE_HEIGHT = 842; // A4 in points
+const PAGE_HEIGHT = 842;
 const ROW_HEIGHT = 16;
 const COLS = [
   { label: "Droga", width: 140 },

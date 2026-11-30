@@ -1,10 +1,3 @@
-/**
- * `getCorreccionesRelevamiento` (openspec/changes/planilla-existencia-inicial R7).
- * Query `stock.ver`.
- * Returns every correction made during the relevamiento:
- * - Movement corrections (CORRECCION_INICIAL_SUMA and CORRECCION_INICIAL_RESTA)
- * - Data corrections (audited changes to lote, vencimiento, proveedor with correccion: "DATOS_INICIAL")
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 

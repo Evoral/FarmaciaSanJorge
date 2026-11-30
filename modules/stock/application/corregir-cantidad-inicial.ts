@@ -1,10 +1,3 @@
-/**
- * `corregirCantidadInicial` (openspec/changes/planilla-existencia-inicial R17).
- * Allows correcting the cantidad inicial of a partida de existencia inicial while the relevamiento is open.
- * Positive delta creates a CORRECCION_INICIAL_SUMA movement; negative delta creates a CORRECCION_INICIAL_RESTA movement.
- * Downward correction on a controlled droga requires the DT's co-firma (verificarCoFirmaDt).
- * Permiso: stock.partida.ingresar.
- */
 import { z } from "zod";
 import { defineCommand, TipoAccion, type ExecuteOptions } from "@/shared/usecase";
 import { dec, Decimal } from "@/shared/decimal";

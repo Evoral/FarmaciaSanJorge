@@ -1,8 +1,3 @@
-/**
- * `guardarFilaRelevamiento` (openspec/changes/planilla-existencia-inicial).
- * Saves a draft row of the planilla de existencia inicial (upsert by client id).
- * Permiso `stock.relevamiento.editar` (not PIN-configurable).
- */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
 import { DomainError, ValidationError } from "@/shared/errors";

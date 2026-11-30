@@ -1,25 +1,6 @@
 /**
- * `registrarReanalisisPartida` (openspec/specs/reanalisis-partida/spec.md, migration
- * 0074). The Director Técnico vigente re-analyses a DROGA partida (vencida,
- * por vencer or vigente) and records the new date -- the "fecha de
- * reanálisis" -- with an optional motivo and respaldo (certificado de
- * análisis / número de protocolo). The original `fecha_vencimiento` is never
- * touched: the reanálisis is an append-only row and the DB trigger moves the
- * partida's vencimiento VIGENTE, which every expiry check reads. A vencida
- * partida is usable again from that moment.
- *
- * Same "verify credentials in their own transaction, then a NON-exported
- * internal command" shape as `registrarAjusteStock` (FIX 4) and
- * `firmarCierre`: the exported entry point verifies the session DT's OWN
- * password (`verificarPasswordDtPartidaCommand`), and only on success runs
- * the internal command, which uses `session.usuario.id` as the DT -- never an
- * id from client input.
- *
- * Inside the internal command: lock the partida FIRST, then decide from a
- * fresh read (M3 discipline, as every partida write), re-check "DT vigente
- * today" for a clear message (the DB's INV-S22 trigger re-checks DT, droga,
- * saldo and date regardless), insert. Audited as CREAR on
- * `reanalisis_partida`, in the same transaction.
+ * openspec/specs/reanalisis-partida/spec.md.
+ * Internal command stays unexported so DT password verification always runs in its own tx first.
  */
 import { defineCommand, TipoAccion } from "@/shared/usecase";
 import type { ExecuteOptions } from "@/shared/usecase";
@@ -36,12 +17,9 @@ const reanalizarInternalInput = reanalisisCampos.extend({ partidaId: uuid });
 
 export interface RegistrarReanalisisInput {
   partidaId: string;
-  /** YYYY-MM-DD, strictly after the jornada. */
   fechaReanalisis: string;
   motivo?: string;
-  /** Certificado de análisis / número de protocolo. */
   respaldo?: string;
-  /** The session DT's OWN password. */
   password: string;
 }
 
@@ -49,7 +27,6 @@ function fechaIso(fecha: Date | null): string | null {
   return fecha ? fecha.toISOString().slice(0, 10) : null;
 }
 
-/** NOT exported -- reachable only through `registrarReanalisisPartida`, below. */
 const reanalizarPartidaInternalCommand = defineCommand({
   name: "stock.partida.reanalizar",
   permiso: "stock.ajuste.autorizar",

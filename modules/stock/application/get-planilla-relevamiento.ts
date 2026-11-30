@@ -1,9 +1,3 @@
-/**
- * `getPlanillaRelevamiento` (openspec/changes/planilla-existencia-inicial).
- * Query `stock.ver`.
- * Returns the planilla rows with their derived states, partidas already passed
- * (with "sin costo" = costo 0), counters, and Faltan cargar (R16).
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { dec, type Decimal } from "@/shared/decimal";
@@ -119,7 +113,6 @@ export const getPlanillaRelevamientoQuery = defineQuery({
       unidadesRaw.map((u) => [u.id, { simbolo: u.simbolo, tipoMagnitud: u.tipoMagnitud, factorABase: dec(u.factorABase) }]),
     );
 
-    // Index existing partidas by (drogaId, lote, proveedorId)
     const partidaIndex = new Map<string, PartidaExistenteContexto>();
     for (const p of partidasCoincidentes) {
       const clave = claveGrupo(p.droga_id, p.lote, p.proveedor_id);
@@ -136,7 +129,6 @@ export const getPlanillaRelevamientoQuery = defineQuery({
       });
     }
 
-    // Group rows by group key to evaluate sibling conflicts and "se_suma"
     const filasPorGrupo = new Map<string, FilaPlanillaInput[]>();
     for (const r of filasRaw) {
       if (r.droga_id && r.lote) {

@@ -1,8 +1,3 @@
-/**
- * `generarPlantillaExistenciaInicial`
- * Builds the downloadable Excel (.xlsx) template for importing planilla de existencia inicial (R21).
- * Gated on `stock.relevamiento.editar`.
- */
 import { z } from "zod";
 import ExcelJS from "exceljs";
 import { defineQuery } from "@/shared/usecase";
@@ -16,7 +11,6 @@ export const generarPlantillaExistenciaInicialQuery = defineQuery({
     workbook.creator = "Farmacia San Jorge";
     workbook.created = new Date();
 
-    // Sheet 1: Existencia inicial
     const sheetDatos = workbook.addWorksheet("Existencia inicial", {
       views: [{ state: "frozen", ySplit: 1 }],
     });
@@ -33,7 +27,7 @@ export const generarPlantillaExistenciaInicialQuery = defineQuery({
       { header: "Proveedor", key: "proveedor", width: 28 },
     ];
 
-    // Explicitly enforce text format on the Lote column so leading zeros (e.g. 00123) are kept
+    // Text format preserves leading zeros (e.g. 00123) in Lote.
     sheetDatos.getColumn("lote").numFmt = "@";
 
     const headerRow = sheetDatos.getRow(1);
@@ -45,7 +39,6 @@ export const generarPlantillaExistenciaInicialQuery = defineQuery({
     };
     headerRow.alignment = { vertical: "middle" };
 
-    // Example row
     const rowEjemplo = sheetDatos.addRow({
       droga: "Paracetamol",
       lote: "L1234",
@@ -58,7 +51,6 @@ export const generarPlantillaExistenciaInicialQuery = defineQuery({
     });
     rowEjemplo.getCell("lote").numFmt = "@";
 
-    // Sheet 2: Instrucciones
     const sheetInstrucciones = workbook.addWorksheet("Instrucciones");
     sheetInstrucciones.columns = [
       { header: "Campo / Regla", key: "campo", width: 26 },

@@ -1,40 +1,14 @@
 /**
- * Supplier invoice PDF parser (/partidas/ingresar, "Importar factura"). Pure:
- * positioned text items in (shared/pdf/extraer-texto-pdf.server.ts), a
- * draft out. Nothing here matches against the catalog -- that is
- * ../application/leer-factura-compra-pdf.ts's job.
- *
- * Layout (Droguería Saporiti, AFIP "Factura A"): a header with labelled
- * values ("Factura: 0006-00983051", "Fecha:", "C.U.I.T.:", the letra boxed
- * at the top centre), then a detail table where each product row
- *
- *   00369/010  CELULOSA MICROCRISTALINA PH 101 X 1   Kg  3.000  21,630.00  64,890.00
- *
- * is followed by one row per container of that product:
- *
- *   Desp.:23 001 IC04 211797 T  L:036110  Orig:INDIA  Envases:1,170/1,170
- *
- * The same lote repeats once per container, so rows are merged by lote.
- * The invoice gives the quantity per PRODUCT only: with a single lote it
- * is the lote's; with several it is split by container count and flagged
- * for the user to check. Then the totals block and, optionally,
- * "Faltantes:" (items ordered but not delivered -- never ingresados).
- *
- * Count units sold by the hundred or thousand ("Mi" = millar: 5.000 Mi at
- * 20,085.00 = 5 thousand capsules at 20,085.00 per thousand) are converted
- * to plain units ("u": 5000 at 20.085 each) and flagged, since the catalog
- * has no millar unit. Quantities and prices come out normalized ("5", not
- * "5.000", which reads as five thousand in Argentina).
- *
- * Numbers use "," for thousands and "." for decimals ("23,175.00",
- * "1.000" = one); the other convention ("23.175,00") is also accepted.
+ * Supplier invoice PDF parser (Droguería Saporiti, AFIP Factura A).
+ * Converts hundred/thousand count units ("Mi"/"Ci") to plain units ("u") since
+ * the catalog has no millar unit, and excludes "Faltantes:" (not delivered).
  */
 import Decimal from "decimal.js";
 import type { TextoPdf, TextoPdfItem } from "@/shared/pdf/extraer-texto-pdf.server";
 import { MAX_PDF_BYTES } from "@/modules/recetas/domain/archivo-receta-pdf";
 import { finDeMes } from "@/shared/time/vencimiento-lote";
 
-/** Same limit as the receta import: next.config.ts's Server Actions `bodySizeLimit` is sized for it. */
+/** Sized to match next.config.ts Server Actions `bodySizeLimit`. */
 export const MAX_FACTURA_PDF_BYTES = MAX_PDF_BYTES;
 export const MAX_FACTURA_PDF_PAGINAS = 10;
 
@@ -50,37 +24,27 @@ export const MENSAJES_ARCHIVO_FACTURA = {
 } as const;
 
 export interface LoteFacturaBorrador {
-  /** "" when the product row had no lote underneath (the user types it). */
   lote: string;
-  /** In the product's purchase unit, decimal string ("3.000"). */
   cantidad: string;
   despacho: string | null;
   paisOrigen: string | null;
-  /** ISO date, only when the supplier prints it ("Vto.:"/"Venc.:" in the lote row). */
   fechaVencimiento: string | null;
 }
 
 export interface ItemFacturaBorrador {
-  /** Supplier's product code ("00369/010"). */
   codigo: string;
-  /** As printed ("CELULOSA MICROCRISTALINA PH 101 X 1"). */
   descripcion: string;
-  /** Description without the trailing presentation ("X 1", "X 0.250") -- what is matched against the catalog. */
   drogaTexto: string;
   unidadTexto: string;
   cantidad: string;
-  /** Net (without IVA), per purchase unit. */
   precioUnitario: string;
   lotes: LoteFacturaBorrador[];
 }
 
 export interface BorradorFactura {
-  /** 11 digits, no dashes. */
   emisorCuit: string | null;
   letra: string | null;
-  /** Without leading zeros ("6"). */
   puntoVenta: string;
-  /** Without leading zeros ("983051"). */
   numero: string;
   fechaEmision: string;
   cae: string | null;
@@ -105,10 +69,8 @@ const MISMA_FILA_PT = 4;
 const RE_CODIGO_PRODUCTO = /^\d{3,6}\/\d{1,4}$/;
 const RE_FECHA = /^(\d{2})\/(\d{2})\/(\d{4})$/;
 const RE_PRESENTACION = /\s+X\s+[\d.,]+\s*$/i;
-/** Supplier marks printed after the description ("(*)", "**"). */
 const RE_MARCAS = /(\s+(\(\*+\)|\*+))+\s*$/;
 
-/** Count units priced per hundred / thousand -> factor to plain units ("u", migration 0006's UNIDAD). */
 const MULTIPLOS_UNIDAD: Readonly<Record<string, { factor: number; nombre: string }>> = {
   mi: { factor: 1000, nombre: "millar" },
   mil: { factor: 1000, nombre: "millar" },
@@ -117,7 +79,6 @@ const MULTIPLOS_UNIDAD: Readonly<Record<string, { factor: number; nombre: string
   ciento: { factor: 100, nombre: "ciento" },
 };
 
-/** "23,175.00" -> "23175.00"; "1.000" -> "1.000"; "23.175,00" -> "23175.00". `null` if it is not a number. */
 export function numeroFactura(texto: string): string | null {
   let t = texto.replace(/\s|\$/g, "");
   const coma = t.lastIndexOf(",");
@@ -139,7 +100,6 @@ function sinCerosIzquierda(digitos: string): string {
   return digitos.replace(/^0+(?=\d)/, "");
 }
 
-/** Items of one visual row, left to right. */
 type Fila = TextoPdfItem[];
 
 function agruparFilas(items: readonly TextoPdfItem[]): Fila[] {
@@ -153,7 +113,6 @@ function agruparFilas(items: readonly TextoPdfItem[]): Fila[] {
   return filas.map((fila) => fila.sort((a, b) => a.x - b.x));
 }
 
-/** The nearest item to the right of the first `etiqueta` (same row) that satisfies `valido`. */
 function valorADerecha(items: readonly TextoPdfItem[], etiqueta: (s: string) => boolean, valido: (s: string) => boolean): string | null {
   const label = items.filter((i) => etiqueta(i.str.trim())).sort((a, b) => a.y - b.y)[0];
   if (!label) return null;
@@ -163,7 +122,6 @@ function valorADerecha(items: readonly TextoPdfItem[], etiqueta: (s: string) => 
   return candidato ? candidato.str.trim() : null;
 }
 
-/** The rightmost number on the row of the first item matching `etiqueta` (totals block). */
 function importeDeFila(items: readonly TextoPdfItem[], etiqueta: (s: string) => boolean): string | null {
   const label = items.find((i) => etiqueta(i.str.trim()));
   if (!label) return null;
@@ -180,18 +138,15 @@ interface LoteLeido {
   fechaVencimiento: string | null;
 }
 
-/** "Desp.:23 001 IC04 163776 W L:307020 Orig:CHINA Envases:433/433" -> lote, despacho, origen. `null` if the row carries no "L:". */
 function leerFilaLote(texto: string): LoteLeido | null {
   const lote = /(?:^|\s)L(?:ote)?:\s*(\S+)/i.exec(texto);
   if (!lote) return null;
   const despacho = /Desp\.?:\s*(.*?)\s+L(?:ote)?:/i.exec(texto)?.[1]?.trim() || null;
   const origen = /Orig(?:en)?\.?:\s*(.*?)(?=\s+\w+\.?:|$)/i.exec(texto)?.[1]?.trim() || null;
-  // dd/mm/aaaa or mm/aaaa; either way the lot expires by month (shared/time/vencimiento-lote.ts).
   const vto = /V(?:to|enc)\.?:\s*(?:\d{2}\/)?(\d{2})\/(\d{4})/i.exec(texto);
   return { lote: lote[1]!, despacho, paisOrigen: origen, fechaVencimiento: vto ? finDeMes(`${vto[2]}-${vto[1]}`) : null };
 }
 
-/** Product row: code first, then description, unit, cantidad, precio, importe (the last three numeric). */
 function leerFilaProducto(fila: Fila, advertencias: AdvertenciaParserFactura[]): Omit<ItemFacturaBorrador, "lotes"> | null {
   // Marker-only tokens ("**") are a column of their own: never part of the description.
   const textos = fila.map((i) => i.str.trim()).filter((t) => !/^\*+$/.test(t));
@@ -224,7 +179,6 @@ function leerFilaProducto(fila: Fila, advertencias: AdvertenciaParserFactura[]):
   };
 }
 
-/** Splits `cantidad` among the lotes by container (row) count; the last lote takes the rounding remainder. */
 function repartirPorEnvases(cantidad: string, envases: readonly number[]): string[] {
   const total = envases.reduce((a, b) => a + b, 0);
   const decimales = Math.max(3, cantidad.split(".")[1]?.length ?? 0);

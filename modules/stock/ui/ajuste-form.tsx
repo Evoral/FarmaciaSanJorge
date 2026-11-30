@@ -1,27 +1,6 @@
 "use client";
 
-/**
- * `/stock/ajustes/nuevo` form (FASE 5 point 5.4, DP-08b RESUELTA). The DT
- * co-signature is built into this SAME form (co-firma en el mismo acto):
- * the operator fills in the ajuste, and the DT types THEIR OWN password
- * right below, in the same submit -- `registrarAjusteAction`
- * (modules/stock/ui/actions.ts) verifies it server-side before writing
- * anything.
- *
- * "Cantidad a descontar" is typed in the unit picked next to it (`unidadId`:
- * the practical units of the droga's magnitude, or just its unidad base when
- * that is not convertible); the server validates the unit and converts the
- * quantity to the unidad base (modules/stock/application/registrar-ajuste.ts).
- *
- * When preparaciones hold part of the saldo reserved (migration 0071,
- * openspec/specs/reserva-stock-preparacion/spec.md), the header shows the physical
- * saldo, the reserved part with its recetas and the free part -- the only one
- * an ajuste may consume (the server enforces it).
- *
- * Once saved it returns to the list the flow started from (`volverA`, posted
- * with the form; the action re-validates it against the allowlist of
- * modules/stock/domain/ajustes-listado.ts and answers the target).
- */
+/** openspec/specs/reserva-stock-preparacion/spec.md */
 import { useRouter } from "next/navigation";
 import { CoFirmaDt } from "@/shared/ui/co-firma-dt";
 import { NumeroInput } from "@/shared/ui/numero-input";
@@ -44,24 +23,15 @@ export interface AjusteFormProps {
   partidaId: string;
   drogaNombre: string;
   lote: string;
-  /**
-   * The balance as EXACT equivalences in practical units (see
-   * shared/format/cantidad.ts#equivalenciasPracticas), e.g. "500 g" and
-   * "500.000 mg": the user compares it with what they type, so it is never
-   * rounded. `secundario` is `null` for a non-convertible unidad base.
-   */
+  /** Exact equivalences so the user can compare with what they type without rounding. */
   saldoPrincipal: string;
   saldoSecundario: string | null;
-  /** Units `cantidad` may be entered in. A single entry renders as a fixed symbol, not a picker. */
   unidades: UnidadAjusteOpcion[];
-  /** Preselected unit: the one `saldoPrincipal` is expressed in. */
   unidadPorDefectoId: string;
   dts: DtOpcion[];
-  /** Part of the saldo reserved by preparaciones (already formatted), `null` when none. */
   reserva: { reservadoTexto: string; libreTexto: string; recetas: string[] } | null;
-  /** `true` when the OPERATOR is themselves a vigente DT -- INV-U06: they still type their own password, and both `registradoPorId`/`autorizadoPorId` end up holding the same id. */
+  /** Even when the operator is a vigente DT, they still type their own password. */
   operadorEsDt: boolean;
-  /** The list to return to once saved (already allowlisted by the page). */
   volverA?: RetornoAjuste;
 }
 

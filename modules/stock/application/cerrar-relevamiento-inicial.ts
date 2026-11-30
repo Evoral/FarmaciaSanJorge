@@ -1,13 +1,7 @@
 /**
- * Relevamiento inicial (openspec/specs/existencia-inicial/spec.md R6-R8).
- *
- * - `getRelevamientoInicialQuery`: the window's state, what was loaded per
- *   droga and, with the contralor digital activo, the controlled drogas whose
- *   contralor saldo differs from their physical stock.
- * - `cerrarRelevamientoInicial`: the DT vigente, themselves, confirming with
- *   their OWN password (same two-step as the reanálisis: the password check
- *   commits its own audit even when the close is refused). Irreversible
- *   (INV-S26). Refused while any controlled droga differs (R8).
+ * openspec/specs/existencia-inicial/spec.md (R6-R8).
+ * Password check runs in its own tx so failed-attempt audit commits even when
+ * close is refused; closing is irreversible.
  */
 import { z } from "zod";
 import { defineCommand, defineQuery, TipoAccion } from "@/shared/usecase";
@@ -37,11 +31,8 @@ export interface RelevamientoInicialResult {
   estado: EstadoRelevamientoInicial;
   cargadoPorDroga: ExistenciaInicialPorDroga[];
   contralorActivo: boolean;
-  /** Only with the contralor activo (R8); empty = the close is not blocked by it. */
   diferenciasControladas: SaldoControlada[];
-  /** The session's usuario is the DT vigente today: the only one who sees the close action. */
   puedeCerrar: boolean;
-  /** IANA zone of the pharmacy (timestamptz values are shown as its calendar day). */
   zonaHoraria: string;
 }
 
@@ -68,7 +59,6 @@ export async function getRelevamientoInicial(): Promise<RelevamientoInicialResul
   return getRelevamientoInicialQuery.execute({});
 }
 
-/** Whether the "Existencia inicial" tab should be shown on /partidas (spec R5: open OR has partidas). */
 export const debeMostrarTabExistenciaInicialQuery = defineQuery({
   name: "stock.relevamiento_inicial.mostrar_tab",
   permiso: "stock.ver",

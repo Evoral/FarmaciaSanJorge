@@ -1,12 +1,4 @@
-/**
- * `listPartidas` (`/partidas`, openspec/specs/historial-partidas/spec.md).
- * Read-only, `stock.ver`. Every partida of the tenant across all drogas
- * (insumos included), agotadas included by default -- it is a history.
- * Filters (droga, proveedor, lote, N° factura, fecha de ingreso range, solo con saldo,
- * solo vencidas) combine with AND; newest ingreso first. Plus the jornada and
- * the alert window, so each partida shows its expiry estado on its
- * vencimiento VIGENTE (same as `listPartidasDroga`).
- */
+/** openspec/specs/historial-partidas/spec.md */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { fechaIso, uuid } from "@/shared/validation";
@@ -38,12 +30,9 @@ const listPartidasInput = z
 export type ListPartidasInput = z.input<typeof listPartidasInput>;
 
 export interface ListPartidasResultado extends ListPartidasHistorialResult {
-  /** partidaId -> DILUCION / FORMULA, for the page's elaborated lots (migration 0111). */
   tiposElaboracion: Record<string, TipoElaboracion>;
-  /** YYYY-MM-DD. */
   jornadaActual: string;
   diasAlertaVencimiento: number;
-  /** Filtered by one droga: its exact stock (físico and activo), unrounded; `null` otherwise. */
   stockDroga: StockDeDroga | null;
 }
 

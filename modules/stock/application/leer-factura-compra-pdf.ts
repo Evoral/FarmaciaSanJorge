@@ -1,16 +1,3 @@
-/**
- * `leerFacturaCompraPdf` -- first step of the supplier invoice import
- * (/partidas/ingresar), mirroring modules/recetas/application/leer-receta-pdf.ts:
- * permiso -> trust boundary -> extraction -> parser -> match. Returns the
- * preview the form is prefilled with; NOTHING is written and the PDF only
- * lives in memory for the duration of this call (the audit row belongs to
- * the confirmation, `stock.factura.importar`).
- *
- * Match: proveedor by the issuer's CUIT; each item's droga by remembered
- * alias, then by name (modules/recetas/domain/importacion-receta.ts's
- * `resolverDroga`, same rules as the receta import); the purchase unit by
- * símbolo/código. Whatever does not match is left for the user to pick.
- */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { defineQuery } from "@/shared/usecase";
@@ -32,7 +19,7 @@ import {
 
 export type { VistaPreviaFactura };
 
-/** `archivo` is checked by `validarArchivoPdf`, not by zod, so every step keeps its own message and order. */
+/** Validated via `validarArchivoPdf`, not zod, to preserve step-specific error messages. */
 const leerFacturaCompraPdfInput = z.object({ archivo: z.unknown() });
 
 async function construirVistaPrevia(

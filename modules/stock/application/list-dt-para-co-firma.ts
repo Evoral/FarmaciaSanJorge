@@ -1,11 +1,4 @@
-/**
- * `listDtParaCoFirma` (M07, FASE 5 point 5.3). Feeds the DT picker on the
- * ajuste form. Gated on `stock.ajuste.registrar` (FAR, DT -- plan §7) --
- * deliberately NOT `dt.designar` (ADM only,
- * `modules/directores-tecnicos/application/list-usuarios-elegibles.ts`'s
- * own permiso): the operator who needs to pick a DT to co-sign an ajuste is
- * the same FAR/DT who can register one, never necessarily an ADM.
- */
+/** Gated on `stock.ajuste.registrar` (not `dt.designar`) because the operator picking a DT is FAR/DT, not ADM. */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { defineQuery } from "@/shared/usecase";
@@ -23,7 +16,6 @@ export async function listDtParaCoFirma(): Promise<DtParaCoFirma[]> {
   return listDtParaCoFirmaQuery.execute({});
 }
 
-/** The same list inside the caller's transaction: the toma workspace's "Registrar pérdida" reads it under its own permiso (`preparaciones.confirmar`). */
 export async function listDtParaCoFirmaEnTx(tx: Prisma.TransactionClient, tenantId: string): Promise<DtParaCoFirma[]> {
   return listDtVigentesParaCoFirma(tx, tenantId);
 }

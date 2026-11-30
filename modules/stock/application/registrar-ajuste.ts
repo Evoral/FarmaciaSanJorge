@@ -1,58 +1,7 @@
 /**
- * `registrarAjusteStock` (M07, FASE 5 point 5.4, DP-21b RESUELTA). FAR/DT
- * (plan §7: `stock.ajuste.registrar`). Every AJUSTE SUBTRACTS -- there is
- * no positive-adjustment code path anywhere in this stack (a surplus is a
- * NEW partida, per DP-21b and migration 0008's own header).
- *
- * FIX 4 (jd-fix-agent, 2026-09-23): the co-firma verification USED TO live
- * only in `modules/stock/ui/actions.ts` (call `verificarCoFirmaDt` first,
- * and only on `{ ok: true }` call this module's exported command with the
- * verified id) -- a convention enforced by comments, not by the type
- * system. Any OTHER caller of the exported command could pass ANY
- * `autorizadoPorId` UUID with no co-firma check at all. The internal
- * `defineCommand` instance below (`registrarAjusteInternalCommand`) is
- * therefore NEVER exported -- `registrarAjusteStock`, below, is the ONLY
- * entry point this module exposes, and it takes DT CREDENTIALS
- * (`dtUsuarioId`/`dtPassword`), not a pre-verified id: it runs
- * `verificarCoFirmaDtCommand` itself (own transaction, so a rejected
- * co-signature is still audited/counted even though the ajuste never
- * runs), and only calls the internal command with the id THAT
- * verification returned. Same restructuring applied in lockstep to
- * `modules/libro/application/anular-asiento.ts` / `rectificar-asiento.ts`.
- * This command still re-validates the DT's vigency itself
- * (`lockPartidaParaAccion` + the DB's own INV-U05 trigger fire regardless)
- * as defense in depth -- a stale `autorizadoPorId` from a slow request can
- * never silently succeed.
- *
- * Lock-before-read (M3 discipline, this codebase's recurring concurrency
- * bug family -- see modules/usuarios/infrastructure/admin-guard.ts's header
- * comment): `lockPartidaParaAccion` runs FIRST, and the balance check below
- * reads the partida via a FRESH statement AFTER the lock, never from a
- * pre-lock read -- two concurrent ajustes on the same partida serialize
- * instead of both approving against the same stale balance.
- *
- * Unit of the entered quantity: `unidadId` (optional, defaults to the
- * droga's unidad base) must pass `rechazoUnidadAjuste`
- * (modules/stock/domain/partida.ts) and is converted to the unidad base
- * via `fsj.convertir` (same as ingresar-partida.ts) AFTER the lock + fresh
- * read and BEFORE the saldo check, so the check and the stored AJUSTE
- * movement are always in the unidad base. Only the saldo-exceeded message
- * and the audit row also carry the quantity as entered.
- *
- * Reservas de stock (migration 0071, openspec/specs/reserva-stock-preparacion/spec.md):
- * an ajuste can only consume the FREE part of the partida -- saldo físico
- * minus what preparaciones INICIADA reserved. Otherwise it is refused with
- * the reserved amount and the recetas holding it (release or modify the
- * reserva first, or register the loss from the preparación itself). The
- * reservas are read AFTER the partida lock; a reserva is only ever written
- * under that same lock, so the check can not race with a new one.
- *
- * `registrarAjusteEnTx` (the checks + INSERT, inside the caller's
- * transaction) is also run by the toma workspace's "Registrar pérdida"
- * (modules/preparaciones/application/registrar-perdida-reserva.ts), which
- * links the movimiento to its preparación and may consume that preparación's
- * OWN reserva. Its `autorizadoPorId` MUST come from a co-firma verification
- * in the same request (FIX 4 above) -- that caller verifies it the same way.
+ * Every AJUSTE subtracts (a surplus is a new partida). Internal command stays
+ * unexported so DT co-signature always runs in its own tx first; lock-before-read
+ * serializes concurrent ajustes and reservas (openspec/specs/reserva-stock-preparacion/spec.md).
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -80,19 +29,16 @@ import { verificarCoFirmaDtCommand } from "./verificar-co-firma-dt";
 const registrarAjusteInternalInput = z.object({
   partidaId: uuid,
   cantidad: positiveDecimalString,
-  /** Unit `cantidad` is entered in; omitted = the droga's unidad base. */
   unidadId: uuid.optional(),
   motivoAjuste: z.enum(MOTIVOS_AJUSTE),
   observacion: nonEmptyString,
-  /** The id `verificarCoFirmaDtCommand` returned -- NEVER trust this from raw client input, see this module's doc comment. Set ONLY by `registrarAjusteStock`, below. */
+  /** Set only by `registrarAjusteStock` after DT co-signature verification. */
   autorizadoPorId: uuid,
 });
 
-/** Public input: DT CREDENTIALS, not a pre-verified id -- see this module's doc comment (FIX 4). */
 export interface RegistrarAjusteInput {
   partidaId: string;
   cantidad: string;
-  /** Unit `cantidad` is entered in; omitted = the droga's unidad base. */
   unidadId?: string;
   motivoAjuste: (typeof MOTIVOS_AJUSTE)[number];
   observacion: string;
@@ -106,7 +52,7 @@ const MENSAJES_RECHAZO_UNIDAD: Record<RechazoUnidadAjuste, (simbolo: string, sim
   NO_HABILITADA: (simbolo) => `La unidad ${simbolo} no está habilitada para ajustes de esta droga. Elegí una de las unidades ofrecidas.`,
 };
 
-/** NOT exported -- see this module's doc comment (FIX 4). The only way to reach this is through `registrarAjusteStock`, below. */
+/** Unexported: reachable only through `registrarAjusteStock`. */
 const registrarAjusteInternalCommand = defineCommand({
   name: "stock.ajuste.registrar",
   permiso: "stock.ajuste.registrar",
@@ -128,7 +74,7 @@ export interface AjusteEnTxInput {
   unidadId?: string;
   motivoAjuste: (typeof MOTIVOS_AJUSTE)[number];
   observacion: string;
-  /** MUST come from a co-firma verification in the same request -- see this module's doc comment (FIX 4). */
+  /** Must come from a co-firma verified in the same request, never from client input. */
   autorizadoPorId: string;
   /** A pérdida during this preparación: links the movimiento to it and lets it consume the preparación's OWN reserva. */
   preparacionId?: string;
@@ -231,13 +177,8 @@ export async function registrarAjusteEnTx(
 }
 
 /**
- * The ONLY exported entry point for registrar-ajuste (FIX 4 -- see module
- * doc comment). Verifies the DT's co-firma FIRST (its own transaction,
- * `verificarCoFirmaDtCommand` -- rate-limited, audits failures), and ONLY
- * on success calls the internal command with the id THAT verification
- * returned. `options` exists solely so unit tests can inject a session
- * (`shared/usecase.ts#resolveSession` only honours it under
- * `NODE_ENV=test`) -- production callers (Server Actions) never pass it.
+ * Verifies the DT's co-firma in its own tx first (rate-limited, audits failures)
+ * and passes the verified DT id to the internal command.
  */
 export async function registrarAjusteStock(input: RegistrarAjusteInput, options?: ExecuteOptions): Promise<{ id: string }> {
   const coFirma = await verificarCoFirmaDtCommand.execute({ dtUsuarioId: input.dtUsuarioId, password: input.dtPassword }, options);

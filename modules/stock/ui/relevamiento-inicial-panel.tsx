@@ -1,13 +1,6 @@
 "use client";
 
-/**
- * Relevamiento inicial on /partidas/existencia-inicial (openspec/specs/existencia-inicial/spec.md
- * R5-R8, openspec/changes/planilla-existencia-inicial): whether existencia inicial can still be loaded
- * and until when, what was loaded per droga, the controlled drogas whose libro contralor does not
- * match their stock, and -- for the DT vigente only -- "Cerrar relevamiento" with their own password.
- * When closed, shows what was loaded read-only (who closed it and when, or when the plazo ended)
- * with no close control.
- */
+/** openspec/specs/existencia-inicial/spec.md */
 import { SimpleForm } from "@/shared/ui/simple-form";
 import { formatFecha, formatFechaIso, formatVencimientoLote } from "@/shared/format/fecha";
 import { formatCantidadExacta } from "@/shared/format/cantidad";
@@ -20,7 +13,6 @@ export interface RelevamientoInicialPanelProps {
   abierto: boolean;
   cerradoEn: Date | null;
   cerradoPor: string | null;
-  /** `YYYY-MM-DD`, `null` while no cierre diario is signed. */
   fechaLimite: string | null;
   cargadoPorDroga: readonly { drogaId: string; drogaNombre: string; partidas: number }[];
   contralorActivo: boolean;

@@ -1,34 +1,6 @@
 "use client";
 
-/**
- * Supplier invoice import form (/partidas/ingresar): the preview read from the
- * PDF, editable, one block per lote -- each becomes a partida on
- * confirmation (`importarFacturaCompraAction`, one transaction). What the
- * invoice does not carry (vencimiento, pureza, vale) is typed here; droga,
- * unidad and proveedor come matched when possible and are picked otherwise.
- *
- * Every value lives in React state and is sent as one JSON field, so an
- * error never loses what was typed (SimpleForm only resets on success).
- * The visible controls are named `lineas.<i>.<campo>`, matching the
- * `fields` the server's per-row errors carry, so the right one is marked.
- * Picking a droga for one lote applies it to the other lotes of the same
- * product; "Recordar" saves the invoice's text as an alias of that droga.
- * A droga picked (or matched) through a synonym shows that synonym with the
- * canonical name as a quiet hint -- display only: the partida is keyed by
- * droga_id alone (openspec/specs/sinonimos-droga/spec.md, "Nombre elegido al cargar").
- *
- * Insumos (migration 0063): a product missing from the catalog can be
- * created right here ("Crear «…»"): the SAME alta as /catalogos/drogas, in
- * its dialog (modules/drogas/ui/nueva-droga-dialog.tsx, rendered outside
- * this form), with the clase suggested from its name. Any lote can be marked "No
- * ingresar al stock" -- it is simply not sent; the invoice is still
- * recorded whole.
- *
- * Manual mode (`manual`, no PDF): the same form starts empty -- the invoice
- * header is typed once and lotes are added with "Agregar lote" (and removed
- * with "Quitar"); everything is saved as one comprobante, exactly as an
- * imported invoice. Prices are per unidad de compra in both modes.
- */
+/** openspec/specs/sinonimos-droga/spec.md ("Nombre elegido al cargar"): synonym is display-only, partida is keyed by droga_id. */
 import { useMemo, useState } from "react";
 import { Plus, Trash2, TriangleAlert } from "lucide-react";
 import { importarFacturaCompraAction } from "./actions";
@@ -57,20 +29,14 @@ export interface OpcionSimple {
   label: string;
 }
 
-/** A droga or a unit, with the `tipo_magnitud` that pairs them. */
 export interface OpcionConMagnitud extends OpcionSimple {
   tipoMagnitud: string;
-  /** Drogas only (migration 0063): DROGA | EXCIPIENTE | MATERIAL. */
   clase?: string;
-  /** Drogas only (migration 0133): accepts U.I. intake. */
   seDosificaEnUi?: boolean;
-  /** Units only: "kg", "mL"... */
   simbolo?: string;
-  /** Drogas only: vigente synonyms, also searched by the picker (openspec/specs/sinonimos-droga/spec.md). */
   sinonimos?: string[];
 }
 
-/** The starting point of a manual invoice: empty header, no lote (the form starts with one blank lote). */
 export const VISTA_PREVIA_MANUAL: VistaPreviaFactura = {
   comprobante: { emisorCuit: null, letra: null, puntoVenta: "", numero: "", fechaEmision: "", cae: null, subtotal: null, iva: null, total: null },
   proveedor: null,
@@ -85,7 +51,6 @@ interface LineaEditable {
   unidadTexto: string;
   despacho: string | null;
   paisOrigen: string | null;
-  /** The droga came matched from the PDF (no alias to remember). */
   matcheada: boolean;
   droga: ComboboxOption | null;
   unidadCompraId: string;
@@ -98,13 +63,11 @@ interface LineaEditable {
   actividadDeclarada: string;
   numeroValeAdquisicion: string;
   recordar: boolean;
-  /** "No ingresar al stock": the lote is not sent. */
   omitir: boolean;
 }
 
 let siguienteLoteManual = 0;
 
-/** A blank lote of a manual invoice. Its own `codigo`, so picking its droga never touches another lote; nothing to remember as an alias. */
 function loteManual(): LineaEditable {
   siguienteLoteManual += 1;
   return {
@@ -147,7 +110,6 @@ export interface ImportarFacturaFormProps {
   unidadesAltaDroga: UnidadOpcion[];
   /** `contralorActivoParaAltaDroga()`: a controlled alta asks for its saldo de apertura. */
   contralorActivo: boolean;
-  /** Typed by hand (no PDF): see the module doc comment. */
   manual?: boolean;
   onImportada: () => void;
 }
@@ -734,7 +696,7 @@ export function ImportarFacturaForm({
           ) : null}
         </fieldset>
       </SimpleForm>
-      {/* Outside the invoice's own <form>: the alta is a form of its own. */}
+      {/* Rendered outside the invoice <form> because <form> elements cannot nest. */}
       {puedeCrearProducto ? (
         <NuevaDrogaDialog
           abierta={alta !== null}

@@ -1,6 +1,5 @@
 "use client";
 
-/** `/partidas/[id]`'s "corregir pureza / actividad" form. The page provides the surrounding panel. */
 import { useState } from "react";
 import { corregirPotenciaPartidaAction } from "./actions";
 import { SimpleForm } from "@/shared/ui/simple-form";

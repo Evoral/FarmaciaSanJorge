@@ -1,19 +1,10 @@
-/**
- * `/stock/ajustes` list filters (pure, no I/O): parsing of the page's GET
- * params into the normalized filters the query takes, and back into the
- * query string its pagination links carry. Anything invalid is dropped
- * (treated as "no filter") instead of failing the page, same as every other
- * list page in this app.
- */
 import { filtroFechaIso } from "@/shared/validation";
 import { esMotivoAjuste, type MotivoAjuste } from "./partida";
 
 export interface FiltrosAjustes {
   q?: string;
   motivo?: MotivoAjuste;
-  /** YYYY-MM-DD jornada, inclusive. */
   desde?: string;
-  /** YYYY-MM-DD jornada, inclusive. */
   hasta?: string;
 }
 
@@ -27,7 +18,6 @@ export function parseFiltrosAjustes(params: ParamsAjustes): FiltrosAjustes {
   return { q, motivo, desde, hasta };
 }
 
-/** An inverted range (`desde` after `hasta`); ISO dates compare correctly as strings. */
 export function rangoAjustesInvalido(filtros: FiltrosAjustes): boolean {
   return Boolean(filtros.desde && filtros.hasta && filtros.desde > filtros.hasta);
 }
@@ -36,11 +26,6 @@ export function hayFiltrosAjustes(filtros: FiltrosAjustes): boolean {
   return Boolean(filtros.q || filtros.motivo || filtros.desde || filtros.hasta);
 }
 
-/**
- * The normalized filters as a query string, plus `page` when given. Never
- * carries one-shot flags such as `registrado` (the success banner), so a
- * pagination link never re-shows it.
- */
 export function ajustesSearchParams(filtros: FiltrosAjustes, page?: number): URLSearchParams {
   const qs = new URLSearchParams();
   if (filtros.q) qs.set("q", filtros.q);
@@ -51,11 +36,7 @@ export function ajustesSearchParams(filtros: FiltrosAjustes, page?: number): URL
   return qs;
 }
 
-/**
- * Where the "Registrar ajuste" flow (`/stock/ajustes/nuevo`) returns: the list it was started from, carried by
- * `?volverA=` through every step and posted with the form. An explicit allowlist -- any other value falls back to
- * `/stock/ajustes`, so the param can never redirect anywhere else (no open redirect).
- */
+/** Explicit allowlist to prevent open redirects via `?volverA=`. */
 export const RETORNOS_AJUSTE = ["/stock/ajustes"] as const;
 export type RetornoAjuste = (typeof RETORNOS_AJUSTE)[number];
 export const RETORNO_AJUSTE_DEFAULT: RetornoAjuste = "/stock/ajustes";
@@ -65,12 +46,10 @@ export function retornoAjuste(valor: unknown): RetornoAjuste {
   return RETORNOS_AJUSTE.find((retorno) => retorno === valor) ?? RETORNO_AJUSTE_DEFAULT;
 }
 
-/** The list after a successful registration: `?registrado=1` makes it show the success notice. */
 export function retornoAjusteRegistrado(retorno: RetornoAjuste): string {
   return `${retorno}?registrado=1`;
 }
 
-/** `href` (a step of the flow) carrying the return param; omitted for the default, so those URLs are unchanged. */
 export function conRetornoAjuste(href: string, retorno: RetornoAjuste): string {
   if (retorno === RETORNO_AJUSTE_DEFAULT) return href;
   const [path, query = ""] = href.split("?", 2) as [string, string?];

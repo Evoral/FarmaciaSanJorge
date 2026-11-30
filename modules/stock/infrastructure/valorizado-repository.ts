@@ -1,29 +1,14 @@
 /**
- * Prisma-backed access to the stock valorizado report (FASE 13 point
- * 13.2). Per-partida rows AND the per-droga/grand-total aggregates are all
- * computed in SQL with Postgres `numeric` (never summed/multiplied in JS
- * as a float) -- `p.cantidad_disponible * p.costo_unitario`, cast to
- * `text` before crossing into JS, same "numeric columns cast to text in
- * the query itself" discipline as `modules/stock/infrastructure/partida-repository.ts`.
- *
- * "Vencidas" excludes/includes against the TENANT's own jornada
- * (`fsj.jornada_actual`, migration 0018/0025's fix), never `CURRENT_DATE`
- * or a JS `Date` default -- see this file's gotcha comment on `jornadaActualTenant`.
- *
- * The value is ALWAYS the physical saldo's (`cantidad_disponible`). What
- * preparaciones INICIADA reserved of it (fsj.reserva_stock, migration 0071)
- * is an informational column only: reserved stock is still the pharmacy's.
+ * Value is always physical saldo (`cantidad_disponible`); `cantidad_reservada`
+ * is informational only and never subtracted from `valor`.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { drogaCoincideSql } from "@/shared/db/busqueda-droga";
 
 export interface ValorizadoFilter {
   tenantId: string;
-  /** Droga name or vigente synonym substring, accent-insensitive (shared/db/busqueda-droga.ts), same UX as `listStockDrogas`'s `search` -- not a raw droga id input in the UI. */
   search?: string;
-  /** `false` excludes partidas whose vencimiento VIGENTE (`fecha_vencimiento_vigente`, migration 0074) is before the tenant's current jornada. */
   incluirVencidas: boolean;
-  /** `true` restricts to partidas with `cantidad_disponible > 0`. */
   soloConSaldo: boolean;
 }
 
@@ -32,16 +17,12 @@ export interface ValorizadoItem {
   drogaId: string;
   drogaNombre: string;
   lote: string;
-  /** The vencimiento VIGENTE (migration 0074: the latest reanálisis, else the original date), YYYY-MM-DD; null = does not expire (0064). */
   fechaVencimiento: string | null;
   cantidadDisponible: string;
-  /** Of `cantidadDisponible`, what preparaciones INICIADA reserved (informational, never subtracted from `valor`). */
   cantidadReservada: string;
-  /** The droga unidad base (`cantidadDisponible` is recorded in it). */
   unidadId: string;
   unidadSimbolo: string;
   costoUnitario: string;
-  /** `cantidad_disponible * costo_unitario`, computed in SQL -- see module doc comment. */
   valor: string;
 }
 

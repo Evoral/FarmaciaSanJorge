@@ -1,6 +1,5 @@
 "use server";
 
-/** Server Actions for `/stock/**` (FASE 5). */
 import { revalidatePath } from "next/cache";
 import { registrarAjusteStock } from "@/modules/stock/application/registrar-ajuste";
 import { corregirCostoPartida } from "@/modules/stock/application/corregir-costo-partida";
@@ -38,7 +37,6 @@ function fromError(error: unknown, fallback: string): StockActionState {
   return actionError(error, fallback);
 }
 
-/** Reads a supplier invoice PDF into the import preview -- writes nothing (the file is read in memory and discarded). */
 export async function leerFacturaCompraPdfAction(_prevState: LeerFacturaPdfState, formData: FormData): Promise<LeerFacturaPdfState> {
   try {
     const vistaPrevia = await leerFacturaCompraPdf(formData.get("archivo"));
@@ -61,16 +59,7 @@ export async function importarFacturaCompraAction(_prevState: StockActionState, 
   });
 }
 
-/**
- * FIX 4 (jd-fix-agent, 2026-09-23): `registrarAjusteStock` itself now runs
- * the DT co-firma verification (own transaction, rate-limited, audits
- * failures) BEFORE doing anything else -- this Server Action only forwards
- * the raw form fields, it does NOT verify anything itself. See
- * `modules/stock/application/registrar-ajuste.ts`'s module doc comment for
- * why this moved out of the UI layer (an exported command that trusted a
- * pre-verified id could be called directly by ANY other caller, bypassing
- * co-firma entirely).
- */
+/** Forwards raw form fields; `registrarAjusteStock` runs DT co-firma verification itself before writing. */
 export async function registrarAjusteAction(_prevState: StockActionState, formData: FormData): Promise<StockActionState> {
   return conOperador(formData, async (): Promise<StockActionState> => {
     // Allowlisted (`retornoAjuste`): an unknown value falls back to /stock/ajustes, never an arbitrary redirect.

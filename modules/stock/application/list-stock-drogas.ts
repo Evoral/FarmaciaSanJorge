@@ -1,10 +1,3 @@
-/**
- * `listStockDrogas` (M07, FASE 5 point 5.2). Read-only, `stock.ver` (plan
- * §7: granted to every role). Stock always comes from `fsj.v_stock_droga`
- * -- see `modules/stock/infrastructure/partida-repository.ts`'s module doc
- * comment ("NO HACER": never sum in application code). Every filter,
- * the order and the pagination run in SQL; filters combine with AND.
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { ORDENES_STOCK_DROGAS } from "../domain/partida";
@@ -30,7 +23,6 @@ export const listStockDrogasQuery = defineQuery({
   permiso: "stock.ver",
   input: listStockDrogasInput,
   handler: async ({ tx, session, input }) => {
-    // Same window as the "por vencer" alert (alertas-stock.ts); only read when that filter is on.
     const diasAlertaVencimiento = input.conPartidasPorVencer ? await getDiasAlertaVencimiento(tx, session.tenantId) : 0;
     return listStockDrogasRepo(tx, {
       tenantId: session.tenantId,

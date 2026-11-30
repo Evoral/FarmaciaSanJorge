@@ -50,20 +50,17 @@ export const pasarGrupoAStockCommand = defineCommand({
     reason: "Audited manually as CREAR (new partida) or MODIFICAR (correccion inicial suma) per Spec R5",
   },
   handler: async ({ tx, session, input }) => {
-    // 1. Lock tenant relevamiento compartido and ensure window is open
     await lockTenantRelevamientoCompartido(tx, session.tenantId);
     const abierto = await relevamientoInicialAbierto(tx, session.tenantId);
     if (!abierto) {
       throw new DomainError(MENSAJE_RELEVAMIENTO_CERRADO);
     }
 
-    // 2. Lock the group's rows
     const filas = await lockFilasRelevamiento(tx, session.tenantId, input.filaIds);
     if (filas.length !== input.filaIds.length) {
       throw new DomainError("Las filas ya fueron pasadas a stock o eliminadas.");
     }
 
-    // 3. Ensure all rows belong to the same group: droga, lote, proveedor
     const primera = filas[0]!;
     if (!primera.droga_id) {
       throw new DomainError("La fila no tiene droga asignada.");
@@ -86,7 +83,6 @@ export const pasarGrupoAStockCommand = defineCommand({
       }
     }
 
-    // 4. Retrieve droga and verify it is active
     const droga = await getDrogaParaIngreso(tx, session.tenantId, primera.droga_id);
     if (!droga) throw new NotFoundError("Droga no encontrada.");
     if (droga.fechaBaja !== null) {

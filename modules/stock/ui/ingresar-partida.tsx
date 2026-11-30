@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * `/partidas/ingresar`: "Importar factura" plus the invoice form. Without a PDF
- * the form is empty (manual mode: the invoice is typed by hand, lote by
- * lote); a read invoice swaps it for the same form prefilled with the
- * preview, and discarding it -- or confirming it -- goes back to the manual
- * one. Each new reading remounts the form (`key`), so no state from a
- * previous PDF survives. Same shape as modules/recetas/ui/nueva-receta.tsx.
- */
 import { useState } from "react";
 import { ImportarFacturaPdf } from "./importar-factura-pdf";
 import { ImportarFacturaForm, VISTA_PREVIA_MANUAL, type ImportarFacturaFormProps } from "./importar-factura-form";

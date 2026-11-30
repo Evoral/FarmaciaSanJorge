@@ -1,11 +1,5 @@
 "use server";
 
-/**
- * Read-only droga suggestions for the `/reportes/stock-valorizado` search: a thin wrapper over the existing
- * `reporteValorizado` query (same `stock.valorizado.ver` permiso, checked by the query itself; same droga-name search;
- * no writes, no export audit). It reads one page of matching partidas and keeps each droga once, so it only suggests
- * drogas the report can actually show.
- */
 import { reporteValorizado } from "@/modules/stock/application/reporte-valorizado";
 import type { SugerenciaNavegable } from "@/shared/ui/buscador-navegable";
 

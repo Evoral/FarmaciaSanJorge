@@ -1,19 +1,6 @@
 "use client";
 
-/**
- * "Elaborar lote" in a dialog (openspec/changes/lotes-elaborados): opened from Partidas' "Elaborar lote", a partida's
- * "Diluir" and the pesaje's "Crear dilución" for a dose below the balance, so the user never leaves the screen they
- * work on. Same native `<dialog>` + `showModal()` approach as
- * modules/preparaciones/ui/continuar-preparacion-dialog.tsx; opened for a droga, it reads its lots first
- * (`datosParaElaborarAction`, fresh stock on every opening).
- *
- * Rendered in a portal: the pesaje's trigger sits inside another form, and a `<form>` can not nest. React still
- * bubbles events through the component tree, so the dialog stops the submit before it reaches that outer form.
- *
- * Once elaborated, the dialog stays open on the result and OFFERS the lot's etiqueta ("Imprimir etiqueta", the same
- * size-and-position dialog as a preparado's): printing is the user's choice, never automatic. Closing it hands the
- * new partida on (`onElaborado`, or the page refreshes); "Ver lote" opens it.
- */
+/** Rendered in a portal because the pesaje trigger sits inside another form, and `<form>` elements cannot nest. */
 import { useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -28,20 +15,15 @@ import { datosParaElaborarAction, opcionesEtiquetaLoteAction } from "./actions";
 type Contenido =
   | { status: "listo"; inicial: ElaborarLoteFormProps["inicial"] }
   | { status: "error"; message: string }
-  /** `impresion`: the print dialog's data; `null` when the session may not print. */
   | { status: "elaborado"; partidaId: string; message: string | undefined; impresion: { tamanos: EtiquetaTamano[]; hoja: HojaEtiqueta } | null };
 
 export interface ElaborarLoteDialogProps {
-  /** The trigger button: its text, icon, classes and tooltip. */
   label: string;
   icon: ReactNode;
   className: string;
   title?: string;
-  /** Opened for a droga to dilute (a partida's "Diluir", the pesaje): its lots are loaded on opening. */
   drogaId?: string;
-  /** The lot whose quantity gets the focus (a partida's "Diluir"). */
   partidaId?: string;
-  /** When the dialog closes after the lot is elaborated. By default, the page refreshes. */
   onElaborado?: (partidaId: string) => void;
 }
 
@@ -52,9 +34,7 @@ export function ElaborarLoteDialog({ label, icon, className, title, drogaId, par
   const aperturaRef = useRef(0);
   const tituloId = useId();
   const [abierto, setAbierto] = useState(false);
-  /** `null` while the droga's lots load. */
   const [contenido, setContenido] = useState<Contenido | null>(null);
-  /** The partida elaborated in this opening, handed on when the dialog closes. */
   const elaboradaRef = useRef<string | null>(null);
 
   async function abrir() {
@@ -93,7 +73,6 @@ export function ElaborarLoteDialog({ label, icon, className, title, drogaId, par
                 if (el && !el.open) el.showModal();
               }}
               aria-labelledby={tituloId}
-              // Escape or `close()`: the next opening starts over with fresh data.
               onClose={() => {
                 aperturaRef.current++;
                 setAbierto(false);

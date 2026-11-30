@@ -1,26 +1,5 @@
 "use client";
 
-/**
- * "Elaborar lote" (openspec/changes/lotes-elaborados, EL1-EL8): a dilución of a droga or a lot of a droga elaborated
- * from its materias primas. The user picks the droga to produce; the form loads its fórmula and the eligible lots of
- * every droga involved (`datosParaElaborarAction`): the droga itself for a dilución, the fórmula's components for a
- * lot, plus any droga the user adds (the excipiente of a dilución). Each lot gets a quantity (`cantidad_<partidaId>`,
- * PHYSICAL, in its droga's unidad base); "Precargar con la fórmula" fills them in consumption order. An added droga
- * can be removed again.
- *
- * The cantidad producida defaults to the sum of what is used when every lot used is in the produced droga's unidad
- * base (a dilución in lactosa: droga + excipiente); the user corrects it when something was lost. With components in
- * other units (a solid in a liquid) it can not be summed and is typed.
- *
- * Shown live, from the same pure functions the command validates with: the dilución's concentration, the lot's cost
- * per unit (only with `stock.valorizado.ver`: the lots come without costo otherwise) and its vencimiento, not chosen:
- * the earliest of the active drugs it consumes (EL5). The lot's name for its etiqueta is suggested from the droga and,
- * for a dilución, its proportion ("Clonazepam 1:100"); once typed, the user's name stays.
- *
- * Every mass is shown and typed in mg, with its grams in grey below (as on the ficha técnica); each quantity reaches
- * the command in its droga's unidad base through a hidden input (`CantidadEnFormulario`). Everything typed survives an
- * error (`SimpleForm`); on success it hands the new partida to its dialog (./elaborar-lote-dialog.tsx).
- */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CircleAlert, Plus, Wand2, X } from "lucide-react";
 import { SimpleForm } from "@/shared/ui/simple-form";
@@ -55,28 +34,22 @@ type Tipo = "DILUCION" | "FORMULA";
 const TOAST_SCOPE = "elaborar-lote";
 
 export interface ElaborarLoteFormProps {
-  /** Opened for a droga (a partida's "Diluir", the pesaje's "crear dilución"): its data, already loaded. */
   inicial: { datos: DatosParaElaborar; tipo: Tipo; partidaId: string | null } | null;
-  /** After a success: the new partida and the success message. */
   onElaborado: (partidaId: string, message: string | undefined) => void;
-  /** E.g. the dialog's "Cancelar" (`type="button"`), next to the submit. */
   extraActions?: ReactNode;
 }
 
-/** The typed quantity as a canonical decimal string, `null` when blank or not a positive number. */
 function cantidadValida(texto: string | undefined): string | null {
   if (!texto || texto.trim() === "") return null;
   const numero = interpretarNumero(texto);
   return numero.ok && dec(numero.valor).greaterThan(0) ? numero.valor : null;
 }
 
-/** "= 0,5 g" under a mass shown in mg; `null` for any other unit or an empty value. */
 function enGramos(valorFormulario: string | null, simbolo: string): string | null {
   if (!valorFormulario || simboloEnFormulario(simbolo) !== "mg") return null;
   return `= ${formatNumero(dec(valorFormulario).dividedBy(1000))} g`;
 }
 
-/** A quantity of unidad base `simbolo` as the form shows it: "500 mg". */
 function textoEnFormulario(valorBase: string, simbolo: string): string {
   return `${formatNumero(aUnidadDeFormulario(valorBase, simbolo))} ${simboloEnFormulario(simbolo)}`;
 }

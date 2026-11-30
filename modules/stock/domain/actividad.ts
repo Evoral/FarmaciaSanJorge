@@ -1,22 +1,9 @@
-/**
- * Pure value object for a partida's declared activity (U.I. per gram of physical lot).
- * Migration 0133 (`partida.actividad_declarada`), openspec/specs/unidad-internacional/spec.md (UI4).
- *
- * Parses certificate expressions like:
- *   - "1000 U.I. cada 10 g"   -> 100 U.I./g
- *   - "10 g cada 1000 U.I."   -> 100 U.I./g
- *   - "500 U.I. cada 500 mg"  -> 1000 U.I./g
- *   - "100 U.I./g"            -> 100 U.I./g
- *
- * All arithmetic uses `Decimal` (decimal.js); numeric strings go through `interpretarNumero`
- * so es-AR comma decimals and ambiguous thousands dots follow the repo's number-input spec.
- */
+/** Declared activity (U.I./g), openspec/specs/unidad-internacional/spec.md (UI4). */
 import { Decimal, dec } from "@/shared/decimal";
 import { interpretarNumero } from "@/shared/decimal/numero-ingresado";
 
 export type CodigoUnidadMasaActividad = "MICROGRAMO" | "MILIGRAMO" | "GRAMO" | "KILOGRAMO";
 
-/** Factor to convert 1 unit of mass into GRAMO (`fsj.unidad_medida.factor_a_base` for MASA). */
 export const FACTOR_MASA_A_GRAMO: Readonly<Record<CodigoUnidadMasaActividad, string>> = {
   MICROGRAMO: "0.000001",
   MILIGRAMO: "0.001",
@@ -47,10 +34,6 @@ export type ParsearActividadResultado =
   | { ok: true; uiPorGramo: Decimal }
   | { ok: false; mensaje: string };
 
-/**
- * Computes U.I. per gram from `(ui, masa, unidadMasa)`.
- * Rejects non-positive values (`RangeError`).
- */
 export function actividadDesdeRelacion(
   ui: Decimal | string,
   masa: Decimal | string,
@@ -65,10 +48,6 @@ export function actividadDesdeRelacion(
   return uiDec.dividedBy(masaEnGramos);
 }
 
-/**
- * Inverse of `actividadDesdeRelacion`: U.I. contained in `masa` of `unidadMasa`
- * for a lot with `uiPorGramo` U.I./g.
- */
 export function uiEnMasa(
   uiPorGramo: Decimal | string,
   masa: Decimal | string,
@@ -101,17 +80,12 @@ function resolverUnidadMasa(simbolo: string): CodigoUnidadMasaActividad | null {
   return ALIAS_MASA[simbolo.trim().toLowerCase()] ?? null;
 }
 
-/**
- * Parses `"X U.I. cada Y <masa>"`, `"Y <masa> cada X U.I."`, or `"X U.I. / Y <masa>"` / `"X U.I./g"`
- * into U.I. per gram (`Decimal`).
- */
 export function parsearActividad(texto: string): ParsearActividadResultado {
   const limpio = texto.trim();
   if (!limpio) {
     return { ok: false, mensaje: "Ingresá la actividad (ej. 1000 U.I. cada 10 g)." };
   }
 
-  // Split by "cada" (case-insensitive) or "/"
   const partesCada = limpio.split(/\s+cada\s+/i);
   const partesBarra = partesCada.length === 2 ? null : limpio.split(/\s*\/\s*/);
   const partes = partesCada.length === 2 ? partesCada : partesBarra;
@@ -125,7 +99,6 @@ export function parsearActividad(texto: string): ParsearActividadResultado {
 
   const [izq, der] = [partes[0]!.trim(), partes[1]!.trim()];
 
-  // Case 1: "<X> U.I." on left, "<Y> <masa>" (or "<masa>" when using "/") on right
   const mUiIzq = izq.match(TOKEN_UI);
   if (mUiIzq) {
     const uiRes = parsearNumeroPositivo(mUiIzq[1]!);
@@ -142,7 +115,6 @@ export function parsearActividad(texto: string): ParsearActividadResultado {
       return { ok: true, uiPorGramo: actividadDesdeRelacion(uiRes.valor, masaRes.valor, unidad) };
     }
 
-    // Allow "100 U.I./g" (implicit 1 when separated by "/")
     if (partesBarra) {
       const mSoloUnidad = der.match(SOLO_MASA_SIN_NUMERO);
       if (mSoloUnidad) {
@@ -156,7 +128,6 @@ export function parsearActividad(texto: string): ParsearActividadResultado {
     return { ok: false, mensaje: 'Indicá la masa con su unidad (ej. "10 g" o "500 mg").' };
   }
 
-  // Case 2: "<Y> <masa>" on left, "<X> U.I." on right (only with "cada")
   const mUiDer = der.match(TOKEN_UI);
   const mMasaIzq = izq.match(TOKEN_MASA);
   if (partesCada.length === 2 && mUiDer && mMasaIzq) {

@@ -1,9 +1,3 @@
-/**
- * `corregirDatosPartidaInicial` (openspec/changes/planilla-existencia-inicial R18).
- * Allows correcting lote, fecha de vencimiento and proveedor of an UNUSED partida de existencia inicial
- * while the relevamiento is open.
- * Permiso: stock.partida.ingresar.
- */
 import { z } from "zod";
 import { defineCommand, TipoAccion, type ExecuteOptions } from "@/shared/usecase";
 import { fechaVencimientoLote, nonEmptyString, uuid } from "@/shared/validation";

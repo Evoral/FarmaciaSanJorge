@@ -1,10 +1,4 @@
-/**
- * `listPartidasDroga` (M07, FASE 5 point 5.2). Read-only, `stock.ver`.
- * Partidas of ONE droga with their balances -- for `/stock/drogas/[id]` (or
- * the droga's stock detail panel). Plus the jornada and the alert window,
- * so each partida shows its expiry estado on its vencimiento VIGENTE
- * (openspec/specs/reanalisis-partida/spec.md).
- */
+/** openspec/specs/reanalisis-partida/spec.md */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";
@@ -22,7 +16,6 @@ const listPartidasDrogaInput = z.object({
 export type ListPartidasDrogaInput = z.infer<typeof listPartidasDrogaInput>;
 
 export interface ListPartidasDrogaResultado extends ListPartidasDrogaResult {
-  /** YYYY-MM-DD. */
   jornadaActual: string;
   diasAlertaVencimiento: number;
 }

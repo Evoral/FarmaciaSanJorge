@@ -1,14 +1,10 @@
-/**
- * Persistence of "Elaborar lote" (migration 0111, openspec/changes/lotes-elaborados). The produced partida, its
- * `elaboracion_lote`, its INGRESO_ELABORACION and the EGRESO_ELABORACION of every consumed partida are written in the
- * caller's transaction; the deferred triggers (INV-STK-002/S25, INV-EL1..EL4) check the whole at commit.
- */
+/** Deferred DB triggers re-check the whole elaboration at commit. */
 import { Prisma } from "@/generated/prisma/client";
 import type { TipoElaboracion } from "@/generated/prisma/enums";
 import { jornadaDe } from "@/shared/time/jornada";
 import type { DatosEtiquetaLote } from "../domain/etiqueta-lote";
 
-/** Locks every partida in `partidaIds`, in id order (the order every multi-partida writer uses), in ONE statement. Returns the locked ids. */
+/** Locks in `id` order to prevent deadlocks with other multi-partida writers. */
 export async function lockPartidasParaElaborar(tx: Prisma.TransactionClient, tenantId: string, partidaIds: readonly string[]): Promise<string[]> {
   if (partidaIds.length === 0) return [];
   const rows = await tx.$queryRaw<{ id: string }[]>`
@@ -172,26 +168,18 @@ export interface NuevoLoteElaboradoInput {
   drogaId: string;
   formulaId: string | null;
   lote: string;
-  /** The produced droga's unidad base. */
   cantidadProducida: string;
   costoUnitario: string;
   potenciaDeclarada: string | null;
   actividadDeclarada?: string | null;
-  /** `YYYY-MM-DD`; `null` = does not expire (an insumo only, migration 0064). */
   fechaVencimiento: string | null;
   nombre: string;
   aspecto: string | null;
   observacion: string | null;
   usuarioId: string;
-  /** PHYSICAL quantities, each droga's unidad base. */
   consumos: readonly { partidaId: string; cantidad: string }[];
 }
 
-/**
- * INSERT the produced partida (origen ELABORACION_PROPIA, no proveedor), its `elaboracion_lote`, its
- * INGRESO_ELABORACION and one EGRESO_ELABORACION per consumed partida. The movimiento trigger moves every balance
- * (INV-S01/S04) and opens the consumed partidas (INV-S16).
- */
 export async function insertLoteElaborado(tx: Prisma.TransactionClient, input: NuevoLoteElaboradoInput): Promise<{ partidaId: string; elaboracionLoteId: string }> {
   const partida = await tx.partida.create({
     data: {

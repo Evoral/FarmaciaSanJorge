@@ -1,18 +1,14 @@
 /**
- * Existencia inicial / relevamiento inicial (openspec/specs/existencia-inicial/spec.md,
- * migration 0100, change openspec/changes/planilla-existencia-inicial/).
- * Pure: the window itself is computed in SQL
- * (`fsj.relevamiento_inicial_abierto`, the same function INV-S24 uses), so the
- * app and the DB can never disagree on it; this file holds what the UI, the
- * planilla and the use cases decide on top of it.
+ * Existencia inicial (openspec/specs/existencia-inicial/spec.md).
+ * Window is computed in SQL (`fsj.relevamiento_inicial_abierto`) so app and DB cannot disagree.
  */
 import { dec, Decimal } from "@/shared/decimal";
 import { formatFechaIso } from "@/shared/format/fecha";
 
-/** `dias_relevamiento_inicial` default -- same fallback as `fsj.relevamiento_inicial_fecha_limite`. */
+/** Same fallback as `fsj.relevamiento_inicial_fecha_limite`. */
 export const DIAS_RELEVAMIENTO_INICIAL_DEFAULT = "30";
 
-/** Ceiling of `dias_relevamiento_inicial` (three months): existencia inicial is an onboarding door, not a standing one. Same cap in `fsj.relevamiento_inicial_fecha_limite`. */
+/** Onboarding door ceiling; same cap in `fsj.relevamiento_inicial_fecha_limite`. */
 export const DIAS_RELEVAMIENTO_INICIAL_MAX = 90;
 
 export const MENSAJE_RELEVAMIENTO_CERRADO =
@@ -23,32 +19,22 @@ export const MENSAJE_RELEVAMIENTO_UI_REQUERIDO =
 
 export interface EstadoRelevamientoInicial {
   abierto: boolean;
-  /** When the DT closed it, `null` when it was not closed by the DT (still open, or past its plazo). */
   cerradoEn: Date | null;
   cerradoPor: string | null;
-  /** Last jornada of the plazo (YYYY-MM-DD), `null` while no cierre diario is signed. */
   fechaLimite: string | null;
 }
 
-/** One controlled droga at the close: its contralor saldo against its physical stock (spec R8). */
 export interface SaldoControlada {
   drogaId: string;
   drogaNombre: string;
   unidadSimbolo: string;
-  /** Latest vigente asiento's `saldo_posterior` in its open libro; `null` = no APERTURA yet. */
   saldoContralor: string | null;
-  /** Sum of `cantidad_disponible` of all its partidas. */
   stockFisico: string;
 }
 
-/** The controlled drogas whose contralor saldo (no APERTURA = 0) differs from their physical stock. */
 export function diferenciasControladas(saldos: readonly SaldoControlada[]): SaldoControlada[] {
   return saldos.filter((s) => !dec(s.saldoContralor ?? "0").equals(dec(s.stockFisico)));
 }
-
-// ============================================================================
-// Planilla de existencia inicial: pure domain (R13, R14, R15)
-// ============================================================================
 
 export interface FilaPlanillaInput {
   id: string;
@@ -93,10 +79,6 @@ export interface EstadoFilaResultado {
   motivo?: string;
 }
 
-/**
- * Checks which required field is missing from a row (R3, R14).
- * Returns null if the row has all required data.
- */
 export function campoFaltanteFila(
   fila: FilaPlanillaInput,
   droga?: DrogaContexto | null,
@@ -127,7 +109,6 @@ export function campoFaltanteFila(
       return { campo: "unidad", motivo: "La unidad no tiene factor de conversión o es de otra magnitud" };
     }
   }
-  // Fecha de vencimiento is required for clase DROGA, optional for insumos (R3)
   if (droga && droga.clase === "DROGA" && (!fila.fechaVencimiento || fila.fechaVencimiento.trim() === "")) {
     return { campo: "vencimiento", motivo: "Falta la fecha de vencimiento" };
   }
@@ -158,11 +139,6 @@ export function claveGrupo(drogaId: string, lote: string, proveedorId: string | 
   return `${drogaId}::${lote.trim()}::${proveedorId ?? ""}`;
 }
 
-/**
- * Evaluates conflicts for a group of rows against other rows in the group and against
- * any existing partida in stock (R15).
- * A blank potencia or costo is not a difference.
- */
 export function conflictosGrupo(
   filas: readonly FilaPlanillaInput[],
   partidaExistente?: PartidaExistenteContexto | null,
@@ -183,7 +159,6 @@ export function conflictosGrupo(
 
     const vp = partidaExistente.fechaVencimiento?.trim() || null;
 
-    // Compare with existing partida
     for (const f of filas) {
       const vf = f.fechaVencimiento?.trim() || null;
       if (vf !== vp) {
@@ -231,7 +206,6 @@ export function conflictosGrupo(
     }
   }
 
-  // Compare rows within the group with each other
   for (let i = 0; i < filas.length; i++) {
     for (let j = i + 1; j < filas.length; j++) {
       const f1 = filas[i]!;
@@ -285,13 +259,6 @@ export function conflictosGrupo(
   return conflictos;
 }
 
-/**
- * Determines the state of a single row in the planilla (R14):
- * - lista: complete and ready to pass
- * - incompleta: missing a required field (names what is missing)
- * - se_suma: complete and sums to another row or to a partida already in stock
- * - en_conflicto: complete but conflicts with sibling rows or existing partida
- */
 export function estadoFila(
   fila: FilaPlanillaInput,
   contexto: {
@@ -337,10 +304,6 @@ export function estadoFila(
   };
 }
 
-// ============================================================================
-// Corrections: pure domain (R17, R18)
-// ============================================================================
-
 export type TipoDeltaCorreccion = "SUMA" | "RESTA" | null;
 
 export interface DeltaCorreccionResultado {
@@ -348,11 +311,6 @@ export interface DeltaCorreccionResultado {
   cantidad: Decimal;
 }
 
-/**
- * Computes the delta between current initial quantity and corrected initial quantity (R17).
- * Returns { tipo: "SUMA" | "RESTA" | null, cantidad: Decimal }.
- * Uses decimal.js, never JS numbers.
- */
 export function deltaCorreccion(
   cantidadInicialActual: string | Decimal,
   cantidadCorrecta: string | Decimal,
@@ -387,14 +345,6 @@ export interface PartidaUsoContexto {
   tieneReanalisis: boolean;
 }
 
-/**
- * An existencia inicial partida is unused (R18) only while:
- * - fecha_apertura IS NULL
- * - no movimiento_stock other than INGRESO_INICIAL, CORRECCION_INICIAL_SUMA, CORRECCION_INICIAL_RESTA
- * - no active reserva_stock in an INICIADA preparación
- * - no reanalisis_partida records
- * Once used, its lote, vencimiento and proveedor are frozen.
- */
 export function esPartidaNoUsada(contexto: PartidaUsoContexto): boolean {
   if (contexto.fechaApertura !== null && contexto.fechaApertura !== undefined) return false;
   if (contexto.tieneMovimientosNoIniciales) return false;

@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * "Importar factura" (/partidas/ingresar): uploads the supplier invoice PDF to
- * `leerFacturaCompraPdfAction` (the file is read in memory and discarded,
- * nothing is saved) and hands the preview to the parent, which swaps the
- * manual form for the import form. Same interaction as the receta import
- * (modules/recetas/ui/importar-receta-pdf.tsx): reading starts as soon as a
- * file is picked. The size pre-check is only for a clearer message.
- */
 import { useActionState, useEffect, useId, useState, type ChangeEvent } from "react";
 import { AlertCircle, FileText, Upload, X } from "lucide-react";
 import { leerFacturaCompraPdfAction } from "./actions";

@@ -1,6 +1,5 @@
 "use client";
 
-/** `/partidas/[id]`'s "corregir costo" form (FASE 5 point 5.5, DT/ADM). The page provides the surrounding panel. */
 import { corregirCostoPartidaAction } from "./actions";
 import { SimpleForm } from "@/shared/ui/simple-form";
 import { CostoPorUnidadField, type UnidadCosto } from "./costo-por-unidad-field";
@@ -9,7 +8,6 @@ export interface CorregirCostoFormProps {
   partidaId: string;
   costoUnitarioActual: string;
   unidadBaseId: string;
-  /** Vigente units of the droga's magnitude. */
   unidades: readonly UnidadCosto[];
 }
 

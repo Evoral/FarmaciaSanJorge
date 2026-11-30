@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * The "costo unitario nuevo" of a costo correction, typed per a unit of the
- * user's choice (the price of a kg, as on the invoice) instead of per the
- * droga's unidad base. Submits `costoUnitarioNuevo` + `unidadId`;
- * `corregirCostoPartida` converts with `fsj.convertir`. The line under the
- * inputs previews the stored value per unidad base with the catalog's
- * factors, so a price typed in the wrong unit is visible before saving.
- */
 import { useId, useState } from "react";
 import { NumeroInput } from "@/shared/ui/numero-input";
 import { interpretarNumero, numeroParaInput } from "@/shared/decimal/numero-ingresado";
@@ -17,15 +9,12 @@ import { formatearCostoUnitario } from "@/shared/format/monto";
 export interface UnidadCosto {
   id: string;
   simbolo: string;
-  /** Factor to the magnitude's base unit (fsj.unidad_medida.factor_a_base). */
   factorABase: string;
 }
 
 export interface CostoPorUnidadFieldProps {
-  /** Units of the droga's magnitude, vigentes. Must include the unidad base. */
   unidades: readonly UnidadCosto[];
   unidadBaseId: string;
-  /** Current costo per unidad base, shown as the starting value. */
   costoActual: string;
 }
 

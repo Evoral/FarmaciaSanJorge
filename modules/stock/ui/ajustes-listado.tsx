@@ -1,13 +1,3 @@
-/**
- * The registered ajustes/mermas (AJUSTE movements, M07), newest first, with search (droga or lote), motivo and
- * jornada range filters, all combined with AND and applied in SQL (`listAjustes`). "Registrar ajuste" opens the
- * creation flow (`/stock/ajustes/nuevo`), which comes back to this same list (`?volverA=`, allowlisted) with
- * `?registrado=1`; that one-shot flag is never carried by the filter or pagination links.
- *
- * Server Component mounted on `/stock/ajustes` (formerly also on a "Gestión DT" tab): each
- * route only hands its own path (every filter, pagination and "Limpiar filtros" link stays on it), its breadcrumbs
- * and, for a tabbed section, its tab nav. The route is guarded on `stock.ver`, the permiso `listAjustes` requires.
- */
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronRight, CircleAlert, CircleCheck, ClipboardList, SearchX, SlidersHorizontal, X } from "lucide-react";
@@ -31,14 +21,10 @@ import { ToneBadge } from "@/shared/ui/status-badge";
 const PAGE_SIZE = 20;
 
 export interface AjustesListadoProps {
-  /** The route's search params, already awaited. */
   params: ParamsAjustes & { page?: string; registrado?: string };
-  /** The route this list is mounted on: one of `RETORNOS_AJUSTE`. */
   basePath: string;
   breadcrumbs: Breadcrumb[];
-  /** Page title; defaults to "Ajustes". */
   title?: string;
-  /** Rendered right under the header: a tabbed section's tab nav. */
   tabs?: ReactNode;
 }
 
@@ -46,7 +32,6 @@ function formatFechaHora(fecha: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("es-AR", { timeZone, dateStyle: "short", timeStyle: "short" }).format(fecha);
 }
 
-/** `2026-09-01` -> `01/09/2026` (filters are already validated ISO dates). */
 function isoToDisplay(value: string): string {
   const [y, m, d] = value.split("-");
   return `${d}/${m}/${y}`;

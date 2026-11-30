@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Droga filter of `/reportes/kardex`: an AUTOCOMPLETE over the existing stock droga search (`buscarDrogasStockAction`,
- * same `stock.ver` permiso as the kardex). Picking a droga sets the page's `drogaId` param (the same uuid the old
- * free-text "Droga (ID)" field took); clearing the box removes it. The other filters stay in the URL.
- * Also the droga filter of `/partidas` (same `drogaId` param, same permiso).
- */
 import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Combobox } from "@/shared/ui/combobox";
@@ -13,9 +7,7 @@ import { hrefConParam } from "@/shared/ui/href-con-param";
 import { buscarDrogasStockAction } from "./buscar-drogas-stock-action";
 
 export interface KardexDrogaFiltroProps {
-  /** The kardex URL with its current filters. */
   href: string;
-  /** The droga currently filtered, when known. */
   seleccion: { id: string; nombre: string } | null;
 }
 

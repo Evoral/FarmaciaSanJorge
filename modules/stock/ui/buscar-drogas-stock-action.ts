@@ -1,11 +1,6 @@
 "use server";
 
-/**
- * Read-only droga search for the stock autocompletes (`/stock`, `/stock/ajustes`, the "Registrar ajuste" droga step).
- * A thin wrapper over the existing `listStockDrogas` query: same `stock.ver` permiso (checked by the query itself),
- * same search (name or vigente synonym, accent-insensitive -- openspec/specs/sinonimos-droga/spec.md), no writes. The available stock comes formatted with the same readable unit as the `/stock` table.
- * Drogas are not personal data, but the term still travels as a POST argument, never a URL.
- */
+/** openspec/specs/sinonimos-droga/spec.md. Search term travels as a POST argument, never a URL. */
 import { listStockDrogas } from "@/modules/stock/application/list-stock-drogas";
 import { getCatalogoUnidades } from "@/modules/unidades/application/catalogo-unidades";
 import { formatCantidad } from "@/shared/format/cantidad";
@@ -16,9 +11,7 @@ const MAX_LARGO_BUSQUEDA = 100;
 export interface DrogaStockSugerencia {
   drogaId: string;
   drogaNombre: string;
-  /** Available stock, already formatted (e.g. "1,25 kg"). */
   disponible: string;
-  /** The synonym the search matched through, when the name itself did not match (shown as a quiet hint). */
   sinonimo: string | null;
 }
 

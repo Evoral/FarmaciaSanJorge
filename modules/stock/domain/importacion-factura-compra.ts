@@ -1,7 +1,3 @@
-/**
- * Supplier invoice import (/partidas/ingresar): what the read step hands to
- * the form (one editable row per lote) and the shared messages. Pure.
- */
 import type { ViaMatchDroga } from "@/modules/recetas/domain/importacion-receta";
 import type { AdvertenciaParserFactura, BorradorFactura } from "./factura-compra-pdf-parser";
 
@@ -12,11 +8,9 @@ export interface AdvertenciaFactura {
   mensaje: string;
 }
 
-/** One lote of one invoice item -- one partida on confirmation. */
 export interface LineaFacturaVistaPrevia {
   codigo: string;
   descripcion: string;
-  /** What the catalog was searched with; offered as "recordar equivalencia" when the user picks the droga by hand. */
   drogaTexto: string;
   drogaId: string | null;
   drogaNombre: string | null;
@@ -24,7 +18,6 @@ export interface LineaFacturaVistaPrevia {
   unidadTexto: string;
   unidadCompraId: string | null;
   cantidad: string;
-  /** Net, per unidad de compra. */
   precioUnitario: string;
   lote: string;
   despacho: string | null;
@@ -33,14 +26,12 @@ export interface LineaFacturaVistaPrevia {
 }
 
 export interface VistaPreviaFactura {
-  /** Header only -- the items are flattened into `lineas`. */
   comprobante: Omit<BorradorFactura, "items">;
   proveedor: { id: string; razonSocial: string } | null;
   lineas: LineaFacturaVistaPrevia[];
   advertencias: AdvertenciaFactura[];
 }
 
-/** "A 0006-00983051" -- the printed form of the invoice number. */
 export function formatearComprobante(letra: string | null, puntoVenta: string, numero: string): string {
   return `${letra ? `${letra} ` : ""}${puntoVenta.padStart(4, "0")}-${numero.padStart(8, "0")}`;
 }

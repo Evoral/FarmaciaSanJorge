@@ -1,8 +1,6 @@
 /**
- * Relevamiento inicial (openspec/specs/existencia-inicial/spec.md, migration 0100).
- * The window is read from `fsj.relevamiento_inicial_abierto` /
- * `fsj.relevamiento_inicial_fecha_limite`, the functions INV-S24 enforces
- * with -- never recomputed here.
+ * openspec/specs/existencia-inicial/spec.md.
+ * Window is read from `fsj.relevamiento_inicial_abierto` / `fecha_limite` (never recomputed in JS).
  */
 import type { Prisma } from "@/generated/prisma/client";
 import type { EstadoRelevamientoInicial, SaldoControlada } from "../domain/existencia-inicial";

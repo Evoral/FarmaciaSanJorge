@@ -1,18 +1,4 @@
-/**
- * Prisma-backed access supporting `verificar-co-firma-dt.ts` (FASE 5 point
- * 5.3, DP-08b RESUELTA). Reads `fsj.usuario` directly (not through
- * `modules/auth/infrastructure` or `modules/directores-tecnicos/infrastructure`)
- * because a module cannot reach into another module's infrastructure layer
- * -- see modules/usuarios/infrastructure/admin-guard.ts's header comment
- * and modules/directores-tecnicos/infrastructure/designacion-repository.ts's
- * `getUsuarioParaDesignar` (same pattern, same justification).
- *
- * Rate limiting reuses `usuario.intentos_fallidos`/`bloqueado_hasta` --
- * the SAME columns/policy (`AUTH_POLICY.maxFailedLoginAttempts`/
- * `lockoutMinutes`) as login -- see verificar-co-firma-dt.ts's module doc
- * comment for why this is a deliberate, documented choice rather than a new
- * counter.
- */
+/** Reads `fsj.usuario` directly because module boundaries prevent importing `modules/auth` or `modules/directores-tecnicos` infrastructure. */
 import type { Prisma } from "@/generated/prisma/client";
 
 export interface DtCandidato {
@@ -24,7 +10,7 @@ export interface DtCandidato {
   debeCambiarPassword: boolean;
 }
 
-/** Looks up `dtUsuarioId` IN `tenantId` ONLY -- a client-supplied id for another tenant's usuario resolves to `null`, indistinguishable from "does not exist" (same non-enumeration discipline as `resolveLoginByEmail`). */
+/** Scoped to `tenantId` so a cross-tenant id is indistinguishable from "does not exist". */
 export async function resolveDtCandidato(tx: Prisma.TransactionClient, tenantId: string, dtUsuarioId: string): Promise<DtCandidato | null> {
   const row = await tx.usuario.findUnique({
     where: { id: dtUsuarioId, tenantId },
@@ -41,7 +27,7 @@ export async function resolveDtCandidato(tx: Prisma.TransactionClient, tenantId:
   };
 }
 
-/** `fsj.es_dt_vigente(usuario, fecha)` (migration 0005/INV-U05) evaluated at the tenant's CURRENT jornada -- mirrors `fsj.movimiento_stock_validar_ajuste`'s own check, so the app-level decision and the DB's final backstop use the exact same rule. */
+/** Mirrors `fsj.movimiento_stock_validar_ajuste`'s `es_dt_vigente` check at the tenant's current jornada. */
 export async function esDtVigenteHoy(tx: Prisma.TransactionClient, tenantId: string, dtUsuarioId: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ vigente: boolean }[]>`
     SELECT fsj.es_dt_vigente(${dtUsuarioId}::uuid, fsj.jornada_actual(${tenantId}::uuid)) AS vigente

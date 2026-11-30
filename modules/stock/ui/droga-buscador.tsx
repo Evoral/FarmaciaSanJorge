@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Droga autocomplete for the stock screens, over `buscarDrogasStockAction` (stock.ver). Suggestions show the available
- * stock. It only filters the screen's list (`alBuscar`): Enter, the last row ("Buscar “x” en la lista") or a suggestion
- * (by its name) -- free text (a lote, part of a name) works the same; the droga is opened from the list. Clearing the
- * box removes that search.
- */
 import { Search } from "lucide-react";
 import { useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -14,9 +8,7 @@ import { hrefConParam } from "@/shared/ui/href-con-param";
 import { buscarDrogasStockAction } from "./buscar-drogas-stock-action";
 
 export interface DrogaBuscadorDestino {
-  /** Path (and fixed query) to navigate to. */
   href: string;
-  /** Query param that receives the value. */
   param: string;
 }
 
@@ -25,9 +17,7 @@ export interface DrogaBuscadorProps {
   label: string;
   hideLabel?: boolean;
   placeholder: string;
-  /** Where the typed text goes as the list's search. */
   alBuscar: DrogaBuscadorDestino & { texto: string; textoSinBusqueda: string };
-  /** The list's current search, shown in the box (clearing it removes the search). */
   busquedaActual?: string;
 }
 

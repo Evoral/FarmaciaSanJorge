@@ -1,15 +1,4 @@
-/**
- * Prisma-backed access to `fsj.partida` / `fsj.movimiento_stock` /
- * `fsj.v_stock_droga` for M07 (FASE 5). Every function runs inside an
- * ALREADY OPEN tenant transaction (`tx`, handed in by `shared/usecase.ts`)
- * -- nothing here opens its own transaction. `tenantId` is an explicit,
- * defense-in-depth filter on top of RLS everywhere (same discipline as
- * every other repository in this codebase -- see
- * modules/proveedores/infrastructure/proveedor-repository.ts).
- *
- * "NO HACER" (plan §9 M07): stock is NEVER summed in application code --
- * every stock read here goes through `fsj.v_stock_droga`.
- */
+/** Stock reads use `fsj.v_stock_droga` (never summed in app code). */
 import { Prisma } from "@/generated/prisma/client";
 import type { OrigenPartida, TipoMovimiento, MotivoAjuste as PrismaMotivoAjuste } from "@/generated/prisma/enums";
 import { DomainError } from "@/shared/errors";
@@ -19,11 +8,6 @@ import { drogaCoincideSql, sinonimoCoincidenteSql } from "@/shared/db/busqueda-d
 import { ETIQUETA_ELABORADO_EN_FARMACIA, ETIQUETA_SIN_PROVEEDOR, etiquetaSinProveedor } from "@/shared/labels/enum-labels";
 import type { BusquedaFactura } from "../domain/busqueda-factura";
 
-// ============================================================================
-// jornada helper (fsj.jornada_actual(tenantId)) -- see migration 0014.
-// Every business-date decision in this module (vencimiento futuro, ventana
-// de alerta, vencidas) goes through this, never `new Date()`.
-// ============================================================================
 export async function jornadaActualTenant(tx: Prisma.TransactionClient, tenantId: string): Promise<string> {
   const rows = await tx.$queryRaw<{ jornada: string }[]>`
     SELECT fsj.jornada_actual(${tenantId}::uuid)::text AS jornada
@@ -646,7 +630,7 @@ export async function getProveedorParaIngreso(tx: Prisma.TransactionClient, tena
   return tx.proveedor.findUnique({ where: { id: proveedorId, tenantId }, select: { id: true, razonSocial: true, fechaBaja: true } });
 }
 
-/** "gramo (g)" -- readable unidad name for audit rows (global catalog, DP-39). `null` if it does not exist. */
+/** Readable unidad name for audit rows (global catalog). `null` if it does not exist. */
 export async function getEtiquetaUnidad(tx: Prisma.TransactionClient, unidadId: string): Promise<string | null> {
   const unidad = await tx.unidadMedida.findUnique({ where: { id: unidadId }, select: { nombre: true, simbolo: true } });
   return unidad ? `${unidad.nombre} (${unidad.simbolo})` : null;
@@ -661,7 +645,7 @@ export interface UnidadParaConversion {
   fechaBaja: Date | null;
 }
 
-/** unidad id -> its row, for the given ids (global catalog, DP-39: no tenant filter; bajas included). Missing ids are absent from the map. */
+/** Global catalog (no tenant filter; bajas included). Missing ids are absent from the map. */
 export async function getUnidadesParaConversion(tx: Prisma.TransactionClient, unidadIds: readonly string[]): Promise<Map<string, UnidadParaConversion>> {
   const rows = await tx.unidadMedida.findMany({
     where: { id: { in: [...new Set(unidadIds)] } },
@@ -823,11 +807,7 @@ export async function insertAsientoContralorStock(tx: Prisma.TransactionClient, 
   });
 }
 
-// ============================================================================
-// 5.4: ajustes/mermas (AJUSTE movement -- DP-21b, always subtracts).
-// `autorizadoPorId` is ALWAYS the id returned by `verificarCoFirmaDt`,
-// never client input trusted at face value -- see verificar-co-firma-dt.ts.
-// ============================================================================
+// AJUSTE always subtracts; `autorizadoPorId` must come from `verificarCoFirmaDt`, never raw client input.
 
 export interface NuevoAjusteInput {
   tenantId: string;
@@ -1397,10 +1377,7 @@ export interface AlertaPorVencer {
   reanalizada: boolean;
 }
 
-/**
- * An expired partida that STILL has balance. `esDroga` = blocked until the DT acts (reanálisis or "marcar como
- * vencida", openspec/specs/reanalisis-partida/spec.md); an insumo's suggests a VENCIMIENTO ajuste (plan §9 M07 historia 6).
- */
+/** Expired partida with balance: `esDroga` blocks until DT acts (openspec/specs/reanalisis-partida/spec.md); insumos suggest a VENCIMIENTO ajuste. */
 export type AlertaVencidaConSaldo = AlertaPorVencer;
 
 interface AlertaVencimientoRow {
@@ -1583,15 +1560,7 @@ export async function listReanalisisDePartida(tx: Prisma.TransactionClient, tena
   }));
 }
 
-/**
- * `dias_alerta_vencimiento_partida` `parametro` row (DP-14), with a
- * defensive fallback to `DIAS_ALERTA_VENCIMIENTO_PARTIDA_DEFAULT` when the
- * tenant has no row yet -- same "defensive fallback" discipline as
- * `modules/parametros/application/list-parametros.ts`. Reads `fsj.parametro`
- * directly (not through `modules/parametros/infrastructure`) because
- * modules cannot reach into another module's infrastructure layer -- see
- * modules/usuarios/infrastructure/admin-guard.ts's header comment.
- */
+/** Reads `fsj.parametro` directly due to module boundaries, falling back to `DIAS_ALERTA_VENCIMIENTO_PARTIDA_DEFAULT` if absent. */
 export async function getDiasAlertaVencimiento(tx: Prisma.TransactionClient, tenantId: string): Promise<number> {
   const row = await tx.parametro.findUnique({
     where: { tenantId_clave: { tenantId, clave: "dias_alerta_vencimiento_partida" } },

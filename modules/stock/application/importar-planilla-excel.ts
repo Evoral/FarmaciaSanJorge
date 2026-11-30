@@ -1,10 +1,3 @@
-/**
- * `importarPlanillaExcel` (openspec/changes/planilla-existencia-inicial R21).
- * Imports draft rows into the planilla de existencia inicial from an .xlsx spreadsheet.
- * Matches drogas by name or synonym, unidades by symbol/code, proveedores by CUIT or razón social.
- * Permiso `stock.relevamiento.editar` (not PIN-configurable).
- * Audited: `relevamiento_fila`, CREAR.
- */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
 import { DomainError, ValidationError } from "@/shared/errors";

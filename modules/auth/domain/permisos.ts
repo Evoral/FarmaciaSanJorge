@@ -124,7 +124,7 @@ export const PERMISO_CATALOGO = {
   "reportes.usuarios": "consulta",
   "reportes.auditoria": "consulta",
   "auditoria.ver": "consulta",
-  // Chat de ayuda (openspec/specs/chat-ayuda/spec.md).
+  // Chat de ayuda (openspec/changes/chat-ayuda/specs/chat-ayuda/spec.md, not archived yet).
   "ayuda.consultar": "consulta",
 } as const satisfies Readonly<Record<string, CategoriaPermiso>>;
 

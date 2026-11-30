@@ -1,22 +1,6 @@
 /**
- * `corregirCostoPartida` (M07, FASE 5 point 5.5, DP-13 RESUELTA per plan
- * §7: DT/ADM). Motivo required, audited with old and new values.
- * `costo_unitario` is not referenced by any historical snapshot/cotización
- * in this codebase (M08 reglas de precio are versioned independently, plan
- * §9 M08 INV-PR-001) -- correcting it here never rewrites a past
- * calculation.
- *
- * Lock-before-read (same M3 discipline as `registrar-ajuste.ts`):
- * `lockPartidaParaAccion` first, then a FRESH read, then an optimistic
- * `updateMany` keyed on the OLD value (mirrors
- * `modules/proveedores/infrastructure/proveedor-repository.ts#updateProveedorDatos`)
- * -- belt AND suspenders against two concurrent corrections racing.
- *
- * `unidadId` (optional, the unidad base when absent) is the unit the costo
- * was typed per -- the price of a kg, as on the invoice. It must be vigente
- * and of the droga's magnitude, and the costo is divided by the same
- * `fsj.convertir` factor as `registrarPartidaCompra`'s porUnidadCompra
- * (6 decimals). The audit keeps what was typed and in which unit.
+ * `costo_unitario` is not referenced by any historical snapshot; lock-before-read
+ * plus optimistic `updateMany` keyed on the old value prevents concurrent races.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -43,7 +27,6 @@ const corregirCostoPartidaInput = z.object({
 export interface CorregirCostoPartidaInput {
   id: string;
   costoUnitarioNuevo: string;
-  /** Unit the costo was typed per; the droga's unidad base when absent. */
   unidadId?: string;
   motivo: string;
 }

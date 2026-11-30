@@ -1,10 +1,3 @@
-/**
- * `stock.lote.datos-para-elaborar` (openspec/changes/lotes-elaborados): what the "Elaborar lote" form needs for a
- * produced droga -- its fórmula (if any), the eligible partidas of every droga involved (the produced one for a
- * dilución, the fórmula's components, plus `drogaIds` the user added, e.g. the excipiente of a dilución) in
- * consumption order (abiertas first, then FEFO), the suggested lote code and whether the contralor is active (EL6).
- * Read-only. Each partida's costo only with `stock.valorizado.ver`, like the partida listings.
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { can } from "@/shared/auth/authorize";
@@ -28,16 +21,14 @@ const datosParaElaborarInput = z.object({
 });
 
 export interface PartidaElegibleParaElaborar extends Omit<PartidaParaElaborar, "costoUnitario"> {
-  /** `null` without `stock.valorizado.ver`. */
   costoUnitario: string | null;
 }
 
 export interface DatosParaElaborar {
   droga: DrogaProducida;
   formula: FormulaLeida | null;
-  /** drogaId -> its eligible partidas, in consumption order. A droga without any is present with `[]`. */
   partidasPorDroga: Record<string, PartidaElegibleParaElaborar[]>;
-  /** EL9: the code each tipo would get now. Shown only: the command assigns it at commit (another elaboration may take it first). */
+  /** Shown only; the command assigns the code at commit under a per-tenant lock. */
   proximoLote: Record<TipoElaboracion, string>;
   jornada: string;
   contralorActivo: boolean;

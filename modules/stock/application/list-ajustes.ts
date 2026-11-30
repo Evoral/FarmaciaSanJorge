@@ -1,11 +1,3 @@
-/**
- * `listAjustes` (M07, `/stock/ajustes`). Read-only, `stock.ver` -- the same
- * permiso that already exposes these AJUSTE movements through the partida
- * kardex (`kardex-movimientos.ts`) and the kardex report, so this list adds
- * no new visibility. Newest first; the search (droga name or lote), motivo
- * and jornada range filters, the order and the pagination all run in SQL
- * (`partida-repository.ts#listAjustesSql`).
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { fechaIso } from "@/shared/validation";

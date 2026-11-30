@@ -1,13 +1,6 @@
 /**
- * `corregirPotenciaPartida` (openspec/specs/corregir-potencia-partida/spec.md).
- * Allows correcting the declared purity (`potencia_declarada`, percent) of an existing
- * lot. Affects ONLY future preparations; past consumptions already took an immutable
- * snapshot (`movimiento_stock.potencia_aplicada`) and remain unaffected.
- *
- * Motivo required, audited with old and new values.
- * Blocked if the partida has active reservations (`cantidadReservada > 0`) in an
- * in-progress preparation (`INICIADA`).
- * Lock-before-read (`lockPartidaParaAccion`) + optimistic concurrency check.
+ * openspec/specs/corregir-potencia-partida/spec.md.
+ * Affects only future preparations; past consumptions keep `movimiento_stock.potencia_aplicada`.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -26,11 +19,6 @@ import {
 
 export const corregirPotenciaPartidaInput = z.object({
   id: uuid,
-  /**
-   * New declared purity (percent).
-   * Empty string, undefined, or "100" maps to null (100% / sin corrección).
-   * Valid range: 0 < p <= 100.
-   */
   potenciaDeclaradaNueva: z
     .string()
     .trim()
@@ -49,7 +37,6 @@ export const corregirPotenciaPartidaInput = z.object({
       }
       return parsed.equals(100) ? null : parsed.toString();
     }),
-  /** New declared activity (U.I./g) for a U.I. lot (> 0). Accepts number or "X U.I. cada Y g". */
   actividadDeclaradaNueva: actividadDeclaradaString.optional(),
   motivo: nonEmptyString,
 });
@@ -76,7 +63,6 @@ export const corregirPotenciaPartidaCommand = defineCommand({
     const esUi = partida.actividadDeclarada != null;
     const campoObjetivo = esUi ? "actividadDeclaradaNueva" : "potenciaDeclaradaNueva";
 
-    // Guard: cannot correct purity/activity if the partida is currently reserved in an in-progress preparation
     const reservado = await getReservadoEnPreparacion(tx, session.tenantId, input.id);
     if (dec(reservado.cantidad).greaterThan(0)) {
       throw new DomainError(

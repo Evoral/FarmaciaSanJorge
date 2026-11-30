@@ -1,13 +1,3 @@
-/**
- * `alertasStock` (M07, FASE 5 point 5.7). Read-only, `stock.ver`. Three
- * independent alerts (plan §9 M07 historia 6):
- *   - drogas whose ACTIVE stock is below `stock_minimo` (`stock_activo` of `fsj.v_stock_droga`, never summed).
- *   - partidas expiring within `dias_alerta_vencimiento_partida` days of
- *     the tenant's jornada (DP-14).
- *   - already-expired partidas that still carry a balance -- suggests a
- *     VENCIMIENTO ajuste (5.4).
- * `resumenBajoMinimo` is the app-wide banner count of the first one.
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import {

@@ -1,7 +1,3 @@
-/**
- * Repository for planilla de existencia inicial (`fsj.relevamiento_fila`, migration 0124).
- * Every function runs inside an open tenant transaction.
- */
 import type { Prisma } from "@/generated/prisma/client";
 import type { Decimal } from "@/shared/decimal";
 import { mapPartidaActividadDbError } from "./partida-repository";

@@ -1,29 +1,6 @@
 /**
- * `ingresarPartida` (M07, FASE 5 point 5.1). FAR/DT (plan §7:
- * `stock.partida.ingresar`). Registers a purchase batch: the partida INSERT
- * and its mandatory INGRESO_COMPRA movement happen in the SAME transaction
- * -- migration 0008's deferred constraint trigger (INV-STK-002) requires
- * exactly that by commit time, so there is nothing extra to orchestrate
- * here beyond calling `insertPartidaConIngreso` once.
- *
- * `cantidadCompra` is entered in whatever unit the pharmacy buys in
- * (`unidadCompraId`) and converted to the droga's unidad base via
- * `fsj.convertir` (migration 0006, INV-M01) BEFORE the INSERT -- never
- * ad-hoc arithmetic (task instruction). The purchase unit is checked FIRST
- * (exists, vigente, same `tipo_magnitud` as the unidad base) so the user
- * gets a clear Spanish message on `unidadCompraId` instead of INV-M01's.
- * `costoUnitario` is entered directly
- * per unidad base (`fsj.partida.costo_unitario`'s own definition, plan §9
- * M07), so it needs no conversion.
- *
- * The rules live in `registrarPartidaCompra`, shared with the supplier
- * invoice import (./importar-factura-compra.ts, one call per lote): there
- * the cost comes per unidad de compra (the invoice's price) and is divided
- * by the same `fsj.convertir` factor, and `campo` prefixes each error's
- * field with the lote's row so the right input is marked. The existencia
- * inicial alta (./pasar-grupo-a-stock.ts, openspec/specs/existencia-inicial/spec.md)
- * runs the same rules with `origen: "EXISTENCIA_INICIAL"`: proveedor
- * optional, no vale, INGRESO_INICIAL, only while the relevamiento is open.
+ * Deferred DB constraint requires partida + INGRESO movement in the same tx.
+ * openspec/specs/existencia-inicial/spec.md
  */
 import { z } from "zod";
 import Decimal from "decimal.js";
@@ -62,17 +39,13 @@ const ingresarPartidaInput = z.object({
   drogaId: uuid,
   proveedorId: uuid,
   lote: nonEmptyString,
-  /** Migration 0064: optional for an insumo (does not expire); required for a DROGA -- checked in `registrarPartidaCompra`. */
   fechaVencimiento: fechaVencimientoLote.optional(),
   cantidadCompra: positiveDecimalString,
   unidadCompraId: uuid,
   costoUnitario: nonNegativeDecimalString,
   numeroValeAdquisicion: z.string().trim().min(1).optional(),
-  /** Required explicit choice ("GRAMOS" | "UI") when `droga.seDosificaEnUi` is true. */
   tipoIngreso: z.enum(TIPOS_INGRESO_PARTIDA).optional(),
-  /** Migration 0058: the lot's purity (%). Optional: empty = 100 %. */
   potenciaDeclarada: potenciaDeclaradaString.optional(),
-  /** Migration 0133: declared activity (U.I./g). Mandatory when `tipoIngreso === "UI"`. */
   actividadDeclarada: actividadDeclaradaString.optional(),
 });
 
@@ -90,35 +63,24 @@ export interface IngresarPartidaInput {
   actividadDeclarada?: string;
 }
 
-/** One purchase lote, every value already validated by the caller's zod schema (decimals as strings). */
 export interface PartidaCompraInput {
-  /** Default COMPRA. EXISTENCIA_INICIAL: proveedor optional, no vale, INGRESO_INICIAL (migration 0100). */
   origen?: "COMPRA" | "EXISTENCIA_INICIAL";
   drogaId: string;
-  /** Required for a COMPRA; `null` only for an EXISTENCIA_INICIAL. */
   proveedorId: string | null;
   lote: string;
-  /** Absent = does not expire: only for an insumo (droga.clase <> DROGA, migration 0064). */
   fechaVencimiento?: string;
   cantidadCompra: string;
   unidadCompraId: string;
-  /** Per unidad base (manual alta) or per unidad de compra (invoice price, converted here). */
   costo: { porUnidadBase: string } | { porUnidadCompra: string };
   numeroValeAdquisicion?: string;
   tipoIngreso?: TipoIngresoPartida;
   potenciaDeclarada?: string;
   actividadDeclarada?: string;
-  /** Migration 0062 -- invoice import only. */
   comprobanteCompraId?: string;
   despachoImportacion?: string | null;
   paisOrigen?: string | null;
 }
 
-/**
- * Validates and inserts one partida with its ingreso movement (INGRESO_COMPRA, or INGRESO_INICIAL for an existencia inicial);
- * returns its id and the audit `valorNuevo`. `campo` maps a field name to
- * the form's control name (errors point at it).
- */
 export async function registrarPartidaCompra(
   tx: Prisma.TransactionClient,
   session: AuthenticatedSession,

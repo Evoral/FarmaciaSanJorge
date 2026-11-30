@@ -1,12 +1,3 @@
-/**
- * `exportarKardexXlsx` -- FASE 13 point 13.2 (M16). The kardex query itself
- * (`kardexMovimientos`, `stock.ver`) already exists and is consumed by
- * `/partidas/[id]`'s per-partida panel, but there is no
- * droga/tipo/date-filterable REPORT page or export. This file adds the
- * audited XLSX export on top of the SAME query/repository, walking pages
- * internally (same "separate audited defineCommand, called right after
- * the read resolves" shape D6 established for the libro recetario export).
- */
 import { z } from "zod";
 import { defineQuery, defineCommand, TipoAccion } from "@/shared/usecase";
 import { fechaIso, uuid } from "@/shared/validation";
@@ -15,7 +6,6 @@ import type { KardexItem } from "../infrastructure/partida-repository";
 
 export type { KardexItem };
 
-/** Hard ceiling on exported rows -- same discipline/value as `modules/libro/application/exportar-libro.ts#MAX_EXPORT_ROWS`. */
 export const MAX_EXPORT_ROWS = 5000;
 const EXPORT_PAGE_SIZE = 500;
 

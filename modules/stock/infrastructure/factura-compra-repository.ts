@@ -1,11 +1,3 @@
-/**
- * Prisma access for the supplier invoice import (migration 0062,
- * fsj.comprobante_compra) -- ../application/leer-factura-compra-pdf.ts and
- * ../application/importar-factura-compra.ts. The droga/alias/unidad
- * lookups mirror modules/recetas/infrastructure/importacion-repository.ts
- * (same tables, same "vigentes only" rule); modules never share
- * infrastructure.
- */
 import type { Prisma } from "@/generated/prisma/client";
 import type { AliasDroga, DrogaCandidata, UnidadCandidata } from "@/modules/recetas/domain/importacion-receta";
 
@@ -16,7 +8,6 @@ export interface ComprobanteClave {
   numero: string;
 }
 
-/** When the invoice was already imported (its registradoEn), else `null`. */
 export async function buscarComprobanteImportado(tx: Prisma.TransactionClient, tenantId: string, clave: ComprobanteClave): Promise<Date | null> {
   const row = await tx.comprobanteCompra.findFirst({ where: { tenantId, ...clave }, select: { registradoEn: true } });
   return row?.registradoEn ?? null;
@@ -28,7 +19,7 @@ export interface ProveedorParaImportacion {
   fechaBaja: Date | null;
 }
 
-/** `cuit`: the 11 digits, as stored (migration 0028). Bajas included, so the preview can say so. */
+/** Includes bajas so the import preview can warn the user. */
 export async function buscarProveedorPorCuit(tx: Prisma.TransactionClient, tenantId: string, cuit: string): Promise<ProveedorParaImportacion | null> {
   return tx.proveedor.findFirst({ where: { tenantId, cuit }, select: { id: true, razonSocial: true, fechaBaja: true } });
 }
@@ -39,7 +30,7 @@ export interface NuevoComprobanteInput {
   letra: string;
   puntoVenta: string;
   numero: string;
-  fechaEmision: string; // YYYY-MM-DD
+  fechaEmision: string;
   cae: string | null;
   subtotal: string | null;
   iva: string | null;

@@ -1,8 +1,3 @@
-/**
- * `quitarFilaRelevamiento` (openspec/changes/planilla-existencia-inicial).
- * Removes a draft row from the planilla de existencia inicial.
- * Permiso `stock.relevamiento.editar` (not PIN-configurable).
- */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";

@@ -1,12 +1,3 @@
-/**
- * `imprimirEtiquetaLotePdf` (openspec/changes/lotes-elaborados; user decision 2026-11-02): the etiqueta of a lot
- * elaborated in the farmacia, the ONLY entry point `app/api/partidas/[id]/etiqueta/pdf/route.ts` uses. Printed right
- * after elaborating (the partida's screen opens its print dialog) and any time later from that screen. Nothing is
- * persisted: a reprint reads the lot as it is now (its vencimiento follows its drugs' reanálisis, EL5).
- *
- * The size and the cell of the sheet are resolved exactly as for a preparado's etiqueta (hoja-etiquetas R7, the same
- * `resolverColocacion`), and the PDF is drawn by the same engine (`renderEtiquetaLotePdf`).
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { NotFoundError } from "@/shared/errors";

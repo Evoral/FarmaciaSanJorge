@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Planilla de relevamiento de existencia inicial (openspec/changes/planilla-existencia-inicial R5, R13-R16).
- * Renders the draft planilla rows, keyboard navigation (agregarYEnfocar + data-fila),
- * save-on-blur with field error marking, native <dialog> confirmation for Pasar a stock under conOperador,
- * what already passed (read-only in delivery 2), and Faltan cargar.
- */
 import {
   useState,
   useRef,
@@ -141,17 +135,13 @@ export function PlanillaExistenciaInicial({
     setPartidaACorregir(null);
   }
 
-  // Track ids created locally and not yet saved successfully
   const locallyCreatedUnsavedRef = useRef<Set<string>>(new Set());
 
-  // Track ids of rows with unsaved edits and their revision number
   const dirtyRowIdsRef = useRef<Set<string>>(new Set());
   const editVersionRef = useRef<Map<string, number>>(new Map());
 
-  // Per-row save serialization queue
   const saveQueuesRef = useRef<Map<string, Promise<unknown>>>(new Map());
 
-  // Per-row error message for fieldless save errors or remove errors
   const [rowErrors, setRowErrors] = useState<Map<string, string>>(new Map());
 
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -164,7 +154,6 @@ export function PlanillaExistenciaInicial({
   const [aperturaImport, setAperturaImport] = useState(0);
   const [ultimoResultadoImport, setUltimoResultadoImport] = useState<ImportarPlanillaExcelResultado | null>(null);
 
-  // Merge server refresh with local state
   if (initialFilas !== prevInitialFilas) {
     setPrevInitialFilas(initialFilas);
     const localMap = new Map(filas.map((f) => [f.id, f]));
@@ -173,7 +162,6 @@ export function PlanillaExistenciaInicial({
     const merged: FilaPlanillaConEstado[] = initialFilas.map((serverRow) => {
       const localRow = localMap.get(serverRow.id);
       if (localRow && dirtyRowIdsRef.current.has(serverRow.id)) {
-        // Dirty row: keeps its local field values, takes server's estado and display names
         return {
           ...serverRow,
           drogaId: localRow.drogaId,
@@ -204,11 +192,9 @@ export function PlanillaExistenciaInicial({
               : (localRow.unidadSimbolo ?? serverRow.unidadSimbolo),
         };
       }
-      // Clean row: takes server row
       return serverRow;
     });
 
-    // Only locally created and not yet saved rows survive when absent from the server list
     for (const localRow of filas) {
       if (!serverMap.has(localRow.id) && locallyCreatedUnsavedRef.current.has(localRow.id)) {
         merged.push(localRow);
@@ -407,7 +393,6 @@ export function PlanillaExistenciaInicial({
     [filas],
   );
 
-  // Grouping for Pasar a stock confirmation preview
   const gruposPreview = useMemo(() => {
     const map = new Map<
       string,
@@ -498,7 +483,6 @@ export function PlanillaExistenciaInicial({
 
   return (
     <div className="flex flex-col gap-8">
-      {/* Planilla section (only when abierto) */}
       {abierto ? (
         <section className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-4">
@@ -596,7 +580,6 @@ export function PlanillaExistenciaInicial({
           ) : null}
 
           <div className="@container w-full">
-            {/* Desktop grid header (visible above @3xl, fits 768px container) */}
             <div
               className={`hidden @3xl:grid ${GRID_COLS_CLASS} items-center gap-2 pb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500 border-b border-zinc-200 dark:border-zinc-800`}
             >

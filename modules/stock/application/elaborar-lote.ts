@@ -1,22 +1,7 @@
 /**
- * `stock.lote.elaborar` (openspec/changes/lotes-elaborados, EL1-EL8). Consumes partidas of the components and creates
- * ONE partida with origen ELABORACION_PROPIA:
- *
- *   - DILUCION: a partida of the SAME droga, with the computed potencia (the purity engine weighs from it unchanged);
- *   - FORMULA: a partida of another droga, optionally precargada from its fórmula (`formulaId`).
- *
- * Order (M3 discipline): lock every consumed partida (id order, the same as the confirmación), THEN read their free
- * balance (a reserva is only written under the same lock), validate (`validarElaboracion`), insert. The database
- * re-checks the whole at commit (migration 0111, INV-EL1..EL4, INV-S10, INV-S25).
- *
- * Controlled drogas are not limited while the contralor is off (user decision 2026-10-29). Once it is active, INV-L08
- * requires an asiento for every movement of a controlled droga and the elaboración asientos are not defined yet:
- * refused here with a clear message instead of the raw INV-L08 error (EL6).
- *
- * Quantities: each consumo in its droga's unidad base, the cantidad producida in the produced droga's unidad base.
- *
- * The lote code is assigned here, never typed (EL9): `DIL-`/`ELA-`, the jornada and the next number of the tipo, under
- * a per-tenant lock so two elaborations never take the same number.
+ * Locks consumed partidas before reading free balance (reservas use the same lock);
+ * elaboration seats for controlled drogas are not defined yet, so active contralor
+ * rejects them cleanly before INV-L08.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -39,7 +24,6 @@ const elaborarLoteInput = z.object({
   drogaProducidaId: uuid,
   formulaId: uuid.optional(),
   cantidadProducida: positiveDecimalString,
-  /** Printed on the lot's etiqueta (migration 0115). */
   nombre: z.string().trim().min(1, "Indicá el nombre del lote.").max(NOMBRE_LOTE_MAX, `El nombre admite hasta ${NOMBRE_LOTE_MAX} caracteres.`),
   aspecto: z.string().trim().max(NOMBRE_LOTE_MAX, `El aspecto admite hasta ${NOMBRE_LOTE_MAX} caracteres.`).optional(),
   observacion: z.string().trim().max(500).optional(),

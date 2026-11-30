@@ -1,30 +1,3 @@
-/**
- * `importarFacturaCompra` -- confirmation of a supplier invoice import
- * (/partidas/ingresar). Permiso `stock.partida.ingresar`. ONE transaction,
- * all or nothing:
- *
- *   1. the invoice is checked again for a previous import (UNIQUE
- *      (tenant, proveedor, letra, punto_venta, numero), migration 0062) and
- *      inserted as fsj.comprobante_compra;
- *   2. one partida + INGRESO_COMPRA per row (lote), through the SAME rules
- *      as the manual alta (`registrarPartidaCompra`, ./ingresar-partida.ts):
- *      the invoice's price is per unidad de compra and is converted there;
- *   3. the droga aliases the user chose to remember (same table and rules
- *      as the receta import's "recordar esta equivalencia").
- *
- * The client only sends back the preview plus the user's edits (droga,
- * unidad, cantidad, precio, lote, vencimiento, pureza, vale); everything is
- * validated again here. Errors on a row point at that row's control
- * (`lineas.<i>.<campo>`).
- *
- * The same command saves an invoice typed by hand (`origen: "manual"`, no
- * PDF): only the audit context differs.
- *
- * Audit: one row per created entity (comprobante, each partida, each
- * alias), recorded with `audit.record` in the same transaction -- the
- * pipeline's built-in audit writes exactly one, so this command opts out
- * (as modules/recetas/application/importar-receta.ts does).
- */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -58,7 +31,6 @@ const importeOpcional = nonNegativeDecimalString.nullish().transform((v) => (v =
 const lineaInput = z.object({
   drogaId: uuid,
   lote: nonEmptyString,
-  /** Optional for an insumo (migration 0064) -- checked in `registrarPartidaCompra`. */
   fechaVencimiento: fechaVencimientoLote.optional(),
   cantidadCompra: positiveDecimalString,
   unidadCompraId: uuid,
@@ -76,8 +48,7 @@ const importarFacturaCompraInput = z.object({
   proveedorId: uuid,
   letra: z.enum(["A", "B", "C", "M"]),
   puntoVenta: z.string().trim().regex(/^\d{1,5}$/, "Punto de venta inválido.").transform((v) => v.replace(/^0+(?=\d)/, "")),
-  // The supplier's own number, any length or shape (migration 0128); an all-digit one loses its leading zeros so the
-  // UNIQUE key still catches "00012345" vs "12345".
+  // Strip leading zeros on all-digit numbers so UNIQUE still catches "00012345" vs "12345".
   numero: z
     .string()
     .trim()
@@ -93,7 +64,6 @@ const importarFacturaCompraInput = z.object({
   equivalencias: z.array(z.object({ aliasTexto: z.string().trim().min(1).max(200), drogaId: uuid })).default([]),
 });
 
-/** What the form sends (decimals as strings, optional fields possibly absent). */
 export type ImportarFacturaCompraWireInput = z.input<typeof importarFacturaCompraInput>;
 
 export const importarFacturaCompraCommand = defineCommand({
@@ -113,7 +83,7 @@ export const importarFacturaCompraCommand = defineCommand({
     const registradoEn = await buscarComprobanteImportado(tx, session.tenantId, clave);
     if (registradoEn) throw new DomainError(mensajeFacturaYaImportada(comprobante, registradoEn));
 
-    // Two rows for the same (droga, lote) would collide on partida's UNIQUE: point at the second one.
+    // Avoid colliding on partida's UNIQUE (droga, lote) with a clear per-row error.
     const vistos = new Set<string>();
     input.lineas.forEach((linea, i) => {
       const clave = `${linea.drogaId}|${linea.lote}`;

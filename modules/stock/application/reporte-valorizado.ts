@@ -1,19 +1,4 @@
-/**
- * `reporteValorizado` -- FASE 13 point 13.2 (M16). Stock valorizado por
- * partida, "valorizado al costo actual de cada partida" (no cost history
- * exists -- a single `costo_unitario` per partida, corrected in place by
- * `modules/stock/application/corregir-costo-partida.ts` -- so this report
- * is a snapshot, never a historical value). Gated on `stock.valorizado.ver`
- * (migration 0043, ADMINISTRADOR/DIRECTOR_TECNICO/FARMACEUTICO only).
- *
- * Export (XLSX/PDF) follows the SAME "separate audited defineCommand,
- * called right after the read resolves" shape D6 established for the
- * libro recetario export (`modules/libro/application/exportar-libro.ts`) --
- * `TipoAccion.EXPORTAR`, entidad "stock_valorizado_reporte" (entidadId is
- * the tenant itself). No patient/paciente data exists in this report at
- * all, so the audit payload risk that pattern guards against does not
- * even apply here -- it is followed anyway for consistency.
- */
+/** Snapshot at each partida's current `costo_unitario` (no cost history exists). */
 import { z } from "zod";
 import { defineQuery, defineCommand, TipoAccion } from "@/shared/usecase";
 import { sumarValores } from "../domain/valorizado";
@@ -27,7 +12,6 @@ import type { ValorizadoItem, ValorizadoSubtotal, ValorizadoFilter } from "../in
 
 export type { ValorizadoItem, ValorizadoSubtotal };
 
-/** Hard ceiling on exported rows -- same discipline/value as `modules/libro/application/exportar-libro.ts#MAX_EXPORT_ROWS`. */
 export const MAX_EXPORT_ROWS = 5000;
 const EXPORT_PAGE_SIZE = 500;
 
@@ -56,7 +40,6 @@ export interface ReporteValorizadoResultado {
   page: number;
   pageSize: number;
   subtotales: ValorizadoSubtotal[];
-  /** Sum of `subtotales`, via exact Decimal addition (`sumarValores`) -- see `modules/stock/domain/valorizado.ts`'s doc comment on why this counts as "computed with numeric, no float" even though the addition itself runs in JS. */
   granTotal: string;
 }
 
@@ -125,7 +108,7 @@ const registrarExportacionValorizadoInput = z.object({
   truncated: z.boolean(),
 });
 
-/** Metadata-only audit write -- filter summary + row count + truncated flag, NEVER the actual exported rows (same discipline as `exportar-libro.ts`'s D6 pattern, even though this report has no patient data to protect). */
+/** Metadata-only audit (never exported rows). */
 const registrarExportacionValorizadoCommand = defineCommand({
   name: "stock.valorizado.exportar.auditar",
   permiso: "stock.valorizado.ver",
@@ -154,12 +137,6 @@ export async function exportarValorizadoDatos(input: ExportarValorizadoFiltroInp
   return { ...resultado, filtroResumen };
 }
 
-/**
- * Renders the export as a PDF -- the ONLY entry point
- * `app/api/stock/valorizado/export/pdf/route.ts` uses (eslint's
- * `appBoundaryPatterns` forbids `app/**` from importing a module's
- * `infrastructure/` layer directly).
- */
 export async function exportarValorizadoPdf(input: ExportarValorizadoFiltroInput, filtroResumen: string): Promise<Buffer> {
   const resultado = await exportarValorizadoDatos(input, "PDF");
   return buildValorizadoPdf(resultado.items, { filtroResumen, subtotales: resultado.subtotales, granTotal: resultado.granTotal, truncated: resultado.truncated });
