@@ -1,9 +1,4 @@
-/**
- * `autorizarDestruccion` -- FASE 12 point 12.3b, user decision 5: only from
- * DESTRUCCION_SOLICITADA -> DESTRUCCION_AUTORIZADA, expediente non-blank +
- * fecha_autorizacion not future (`validarAutorizacionDestruccion`), gated on
- * the DT's own full password. Same shape as `solicitar-destruccion.ts`.
- */
+/** Transitions `DESTRUCCION_SOLICITADA` -> `DESTRUCCION_AUTORIZADA` after verifying the DT's full password (never a PIN). */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
 import type { ExecuteOptions } from "@/shared/usecase";
@@ -28,7 +23,7 @@ export interface AutorizarDestruccionInput {
   password: string;
 }
 
-/** NOT exported -- see this module's doc comment. Reachable only through `autorizarDestruccion`, below. */
+/** Not exported: callers must go through `autorizarDestruccion` so password verification runs first. */
 const autorizarDestruccionInternalCommand = defineCommand({
   name: "archivo.destruccion.autorizar",
   permiso: "archivo.destruccion.gestionar",
@@ -69,7 +64,6 @@ const autorizarDestruccionInternalCommand = defineCommand({
   },
 });
 
-/** The ONLY exported entry point -- see this module's doc comment. */
 export async function autorizarDestruccion(input: AutorizarDestruccionInput, options?: ExecuteOptions): Promise<{ id: string }> {
   const passwordOk = await verificarPasswordDestruccionCommand.execute({ password: input.password }, options);
   if (!passwordOk.ok) {

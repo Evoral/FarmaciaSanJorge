@@ -1,37 +1,11 @@
-/**
- * Prisma/raw-SQL access to `fsj.lote_archivo_recetas` + the `fsj.receta`
- * reads/locks FASE 12 (M15, points 12.1-12.3) needs. Every function here
- * runs inside an ALREADY OPEN transaction (`tx`) -- `withTenantTransaction`
- * for everything session-driven, plain `withTenantTransaction` per-tenant
- * for the daily job too (FASE 12 point 12.2 -- the job iterates tenants
- * itself, see `application/actualizar-plazos.ts`).
- *
- * `modules/archivo` cannot import `modules/cierres/infrastructure/**` or
- * `modules/entregas/infrastructure/**` (eslint's `appBoundaryPatterns`
- * forbids ANY `modules/**\/*.ts` from reaching into another module's
- * `infrastructure/` layer) -- the jornada/parametro/password-verification
- * helpers below are OWN COPIES, same "own copy per module" discipline those
- * two modules' own repositories already establish.
- */
 import type { Prisma } from "@/generated/prisma/client";
 import type { EstadoUsuario } from "@/generated/prisma/enums";
 import { record as auditRecord } from "@/shared/audit";
 import { Prisma as PrismaRuntime, TipoAccion } from "@/generated/prisma/client";
 import type { EstadoLoteArchivoValue } from "../domain/lote-archivo";
 
-// ============================================================================
-// `vencimiento` single source of truth (FASE 12 point 12.2, DP-26 PARCIAL).
-// `vencimiento = periodo_hasta + N años` (N per `incluye_controladas`) is
-// computed HERE, in SQL, and nowhere else -- `moverPlazoCumplidoTenant`
-// (the job/button transition), `listLotes`/`getLoteDetalle` (the list/detail
-// display + "plazo cumplido" badge) all splice in this exact fragment so
-// the three call sites can never disagree. Verified against a live
-// Postgres (`SELECT ('2024-02-29'::date + make_interval(years => 1))::date`
-// -> `2025-02-28`): `date + interval` CLAMPS 29 Feb to 28 Feb on a
-// non-leap target year, it does not roll over to 1 Mar. The domain layer
-// used to keep its own JS clamp of this same rule for display -- removed,
-// see `modules/archivo/domain/lote-archivo.ts`'s doc comment.
-// ============================================================================
+// Single SQL source of truth for `vencimiento = periodo_hasta + N años` shared by list/detail and the plazo job.
+// Postgres `date + make_interval(years => N)` clamps 29 Feb to 28 Feb on non-leap years.
 
 function vencimientoFragment(plazos: { comunAnios: number; controladasAnios: number }): Prisma.Sql {
   return PrismaRuntime.sql`(l.periodo_hasta + make_interval(years => CASE WHEN l.incluye_controladas THEN ${plazos.controladasAnios}::int ELSE ${plazos.comunAnios}::int END))::date`;
@@ -42,7 +16,6 @@ export interface VencimientoInfo {
   plazoCumplido: boolean;
 }
 
-/** Batched lookup of `vencimiento`/`plazoCumplido` for a set of lote ids, using the SAME fragment as `moverPlazoCumplidoTenant` (see module doc comment above). Used by `listLotes`/`getLoteDetalle` so the list/detail display never re-derives this in JS. */
 async function fetchVencimientos(tx: Prisma.TransactionClient, tenantId: string, ids: string[], plazos: { comunAnios: number; controladasAnios: number }): Promise<Map<string, VencimientoInfo>> {
   if (ids.length === 0) return new Map();
   const rows = await tx.$queryRaw<{ id: string; vencimiento: string; plazo_cumplido: boolean }[]>`
@@ -56,10 +29,6 @@ async function fetchVencimientos(tx: Prisma.TransactionClient, tenantId: string,
   return new Map(rows.map((r) => [r.id, { vencimiento: r.vencimiento, plazoCumplido: r.plazo_cumplido }]));
 }
 
-// ============================================================================
-// jornada / parametro helpers -- own copies (see module doc comment).
-// ============================================================================
-
 export async function jornadaActualTenant(tx: Prisma.TransactionClient, tenantId: string): Promise<string> {
   const rows = await tx.$queryRaw<{ jornada: string }[]>`
     SELECT fsj.jornada_actual(${tenantId}::uuid)::text AS jornada
@@ -68,7 +37,7 @@ export async function jornadaActualTenant(tx: Prisma.TransactionClient, tenantId
   return rows[0].jornada;
 }
 
-/** `plazo_archivo_comun_anios` / `plazo_archivo_controladas_anios` (DP-26 PARCIAL, migration 0042) -- default to 2/3 when the tenant somehow lacks the row (same defensive fallback discipline as every other `fsj.parametro` reader in this codebase). */
+/** Legal retention periods (`plazo_archivo_comun_anios` / `plazo_archivo_controladas_anios`), defaulting to 2/3 years if missing. */
 export async function getPlazosArchivo(tx: Prisma.TransactionClient, tenantId: string): Promise<{ comunAnios: number; controladasAnios: number }> {
   const rows = await tx.parametro.findMany({
     where: { tenantId, clave: { in: ["plazo_archivo_comun_anios", "plazo_archivo_controladas_anios"] } },
@@ -83,13 +52,6 @@ export async function getPlazosArchivo(tx: Prisma.TransactionClient, tenantId: s
   };
   return { comunAnios: parseOr("plazo_archivo_comun_anios", 2), controladasAnios: parseOr("plazo_archivo_controladas_anios", 3) };
 }
-
-// ============================================================================
-// Password verification (own copy of modules/cierres/infrastructure/cierre-repository.ts's
-// cargarUsuarioParaPasswordFirma/registrarFallaPasswordFirma/registrarExitoPasswordFirma
-// -- FASE 12 point 12.3, user decision 5: same "DT's own full password,
-// PIN never accepted" discipline as firmar-cierre.ts).
-// ============================================================================
 
 export interface UsuarioParaPasswordDestruccion {
   passwordHash: string | null;
@@ -107,11 +69,10 @@ export async function cargarUsuarioParaPasswordDestruccion(tx: Prisma.Transactio
 
 export interface PoliticaBloqueo {
   maxIntentos: number;
-  /** Lockout expiry applied when this failure reaches `maxIntentos`. */
   bloqueadoHasta: Date;
 }
 
-/** Atomic increment (audit P3-03), same as `modules/auth/infrastructure/usuario-repository.ts#recordLoginFailure`. Returns the new count. */
+/** Atomic increment to avoid lost-update races on concurrent failed attempts. */
 export async function registrarFallaPasswordDestruccion(tx: Prisma.TransactionClient, usuarioId: string, politica: PoliticaBloqueo): Promise<number> {
   const rows = await tx.$queryRaw<{ intentos_fallidos: number }[]>`
     UPDATE fsj.usuario
@@ -127,10 +88,6 @@ export async function registrarExitoPasswordDestruccion(tx: Prisma.TransactionCl
   await tx.usuario.update({ where: { id: usuarioId }, data: { intentosFallidos: 0, bloqueadoHasta: null, ultimoAcceso: now } });
 }
 
-// ============================================================================
-// 12.1: recetas elegibles + incluye_controladas derivation.
-// ============================================================================
-
 export interface RecetaElegibleRow {
   id: string;
   numeroInterno: string;
@@ -141,12 +98,14 @@ export interface RecetaElegibleRow {
   fechaIngreso: string;
 }
 
-/** User decision 4 (+ RV7, openspec/specs/retiro-vencido/spec.md): estado ENTREGADA/ANULADA/RETIRO_VENCIDO, sin lote asignado, fecha_ingreso (date part, tenant zona_horaria) dentro del período. DIGITAL_PDF recetas are excluded (no paper to archive -- openspec/specs/importacion-receta-pdf/spec.md). `fecha_ingreso` is cast to the TENANT's own zona_horaria, never UTC/server-local -- same discipline `fsj.jornada_actual()` uses server-side. Returns EVERY eligible receta (what `conformarLote` assigns). */
+/**
+ * Eligible = `ENTREGADA`, `ANULADA`, or `RETIRO_VENCIDO` (`openspec/specs/retiro-vencido/spec.md`), unassigned, in period (`zona_horaria`), excluding `DIGITAL_PDF` (`openspec/specs/importacion-receta-pdf/spec.md`).
+ */
 export async function listRecetasElegibles(tx: Prisma.TransactionClient, tenantId: string, periodoDesde: string, periodoHasta: string): Promise<RecetaElegibleRow[]> {
   return queryRecetasElegibles(tx, tenantId, periodoDesde, periodoHasta, PrismaRuntime.empty);
 }
 
-/** One page of the eligible recetas plus the total count -- only the `/archivo/nuevo` preview; never used to conform a lote. Its count repeats `queryRecetasElegibles`'s WHERE: keep both in sync (written out, not as a shared fragment, so each statement's text shows the whole rule). */
+/** Preview-only paginated read; keep its WHERE in sync with `queryRecetasElegibles`. */
 export async function listRecetasElegiblesPagina(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -212,7 +171,7 @@ async function queryRecetasElegibles(tx: Prisma.TransactionClient, tenantId: str
   }));
 }
 
-/** User decision 3: true iff ANY selected receta has an item whose fórmula uses a droga with `es_controlada = true` (receta -> item_receta -> componente_item_receta -> droga). Computed BEFORE the lote INSERT (see `application/conformar-lote.ts`). */
+/** Computed before lote INSERT so `incluye_controladas` is set prior to `asignarRecetasALote` (`INV-ARC-007`). */
 export async function derivarIncluyeControladas(tx: Prisma.TransactionClient, tenantId: string, recetaIds: string[]): Promise<boolean> {
   if (recetaIds.length === 0) return false;
   const rows = await tx.$queryRaw<{ existe: boolean }[]>`
@@ -229,15 +188,10 @@ export async function derivarIncluyeControladas(tx: Prisma.TransactionClient, te
   return rows[0]?.existe ?? false;
 }
 
-/** Locks every candidate receta (`SELECT ... FOR UPDATE`) -- `fsj.receta` has an UPDATE grant (multiple columns, migrations 0011/0016/0040), so `fsj_app` CAN take this lock (verified against this task's own gotcha note: `lote_archivo_recetas` also has column UPDATE grants, but the lock point is the receta row, same as `modules/entregas/infrastructure/entrega-repository.ts#lockRecetaParaAccion`). Prevents two concurrent `conformarLote` calls from racing over the same eligible receta -- migration 0016/0042's INV-ARC-006 trigger is the hard backstop regardless.
- *
- * NOTE this only locks rows that still EXIST for this tenant/id set -- it does
- * NOT re-check `estado`/`lote_archivo_id`. A receta
- * committed to a DIFFERENT lote by a concurrent transaction between this
- * handler's initial `listRecetasElegibles` read and this lock would still be
- * found and locked here (same row, new `lote_archivo_id`). Callers MUST
- * follow this with `recheckRecetasElegibles` before trusting the id list --
- * see that function's doc comment. */
+/**
+ * Locks candidate recetas (`FOR UPDATE`); `INV-ARC-006` trigger is the DB backstop.
+ * Only proves rows exist — callers must follow with `recheckRecetasElegibles` to catch concurrent lote assignment.
+ */
 export async function lockRecetasParaArchivo(tx: Prisma.TransactionClient, tenantId: string, recetaIds: string[]): Promise<number> {
   if (recetaIds.length === 0) return 0;
   const rows = await tx.$queryRaw<{ id: string }[]>`
@@ -247,20 +201,7 @@ export async function lockRecetasParaArchivo(tx: Prisma.TransactionClient, tenan
 }
 
 /**
- * Re-checks eligibility of already-LOCKED recetas (must run right after
- * `lockRecetasParaArchivo` in the same transaction). `lockRecetasParaArchivo`
- * only verifies the rows still EXIST for this tenant/id set -- it does not
- * re-read `estado`/`lote_archivo_id`, so a receta a
- * CONCURRENT transaction committed to a different lote between this
- * handler's initial read and this lock would otherwise be silently
- * archived into BOTH lotes' displayed recetas (the DB itself would reject
- * the second `UPDATE ... SET lote_archivo_id` via `lote_archivo_id IS NULL`
- * not matching -- but by then `asignarRecetasALote`'s `updateMany` would
- * have SILENTLY skipped that row instead of failing loud, since
- * `updateMany`'s `WHERE id IN (...)` has no `lote_archivo_id IS NULL`
- * guard). Same eligibility rule as `listRecetasElegibles`'s WHERE clause
- * (user decision 4), restricted to the already-selected id set. Returns the
- * ids that are STILL eligible right now.
+ * Re-checks eligibility on already-locked rows: `asignarRecetasALote` (`updateMany` by id) would otherwise silently skip rows reassigned concurrently.
  */
 export async function recheckRecetasElegibles(tx: Prisma.TransactionClient, tenantId: string, recetaIds: string[]): Promise<string[]> {
   if (recetaIds.length === 0) return [];
@@ -290,15 +231,12 @@ export interface LoteCreado {
   numero: string;
 }
 
-/** INSERTs the lote row (numero assigned by the DB trigger, migration 0042) THEN assigns every receta -- must run in this order, migration 0016/0042's `trg_receta_validar_archivo` reads the target lote's `incluye_controladas` (INV-ARC-007) so the lote row must already exist and be correct. */
+/** Must run before `asignarRecetasALote`: DB trigger `trg_receta_validar_archivo` (`INV-ARC-007`) reads the target lote's `incluye_controladas`. */
 export async function insertLote(tx: Prisma.TransactionClient, input: ConformarLoteInput): Promise<LoteCreado> {
   const lote = await tx.loteArchivoRecetas.create({
     data: {
       tenantId: input.tenantId,
-      // numero is overwritten by fsj.lote_archivo_recetas_asignar_numero()
-      // regardless (BEFORE INSERT trigger, migration 0042) -- this is a
-      // placeholder, same convention as receta-repository.ts's
-      // insertRecetaConItems (numeroInterno: 0).
+      // Placeholder overwritten by BEFORE INSERT trigger fsj.lote_archivo_recetas_asignar_numero().
       numero: BigInt(0),
       periodoDesde: new Date(`${input.periodoDesde}T00:00:00Z`),
       periodoHasta: new Date(`${input.periodoHasta}T00:00:00Z`),
@@ -319,10 +257,6 @@ export async function asignarRecetasALote(tx: Prisma.TransactionClient, tenantId
   });
 }
 
-// ============================================================================
-// /archivo listado + detalle.
-// ============================================================================
-
 export interface ListLotesFilter {
   tenantId: string;
   estado?: EstadoLoteArchivoValue;
@@ -341,7 +275,6 @@ export interface LoteRow {
   incluyeControladas: boolean;
   estado: EstadoLoteArchivoValue;
   registradoEn: Date;
-  /** Computed in SQL by `fetchVencimientos` -- see module doc comment. */
   vencimiento: string;
   plazoCumplido: boolean;
 }
@@ -394,9 +327,7 @@ export interface LoteDetalle extends LoteRow {
   fechaDestruccion: string | null;
   registradoPorNombre: string;
   registradoPorApellido: string;
-  /** One page of the lote's recetas (ordered by número). */
   recetas: { id: string; numeroInterno: string; pacienteNombre: string; pacienteApellido: string; estado: string }[];
-  /** Every receta of the lote, not only this page. */
   totalRecetas: number;
 }
 
@@ -464,10 +395,6 @@ export async function getLoteDetalle(
   };
 }
 
-// ============================================================================
-// 12.3: destrucción -- lock/read + the 3 state transitions.
-// ============================================================================
-
 export interface LoteParaAccion {
   id: string;
   estado: EstadoLoteArchivoValue;
@@ -475,7 +402,7 @@ export interface LoteParaAccion {
   fechaAutorizacion: string | null;
 }
 
-/** `SELECT ... FOR UPDATE` -- `fsj.lote_archivo_recetas` has an UPDATE grant on `estado`/`expediente_autorizacion`/`fecha_autorizacion`/`fecha_destruccion` (migration 0016), so `fsj_app` CAN lock this row (this task's own gotcha note, verified). */
+/** Acquires `FOR UPDATE` on `lote_archivo_recetas` (permitted by column UPDATE grants). */
 export async function lockLoteParaAccion(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<LoteParaAccion | null> {
   const rows = await tx.$queryRaw<{ id: string; estado: EstadoLoteArchivoValue; expediente_autorizacion: string | null; fecha_autorizacion: string | null }[]>`
     SELECT id, estado, expediente_autorizacion, fecha_autorizacion::text AS fecha_autorizacion
@@ -506,28 +433,17 @@ export async function registrarDestruccionDb(tx: Prisma.TransactionClient, tenan
   });
 }
 
-// ============================================================================
-// 12.2: job de plazos + banner de destrucción pendiente.
-// ============================================================================
-
-/**
- * Every active tenant (`fecha_baja IS NULL`) -- FASE 12 point 12.2's daily
- * job iterates this list. Runs inside `withPlatformTransaction` (no
- * `app.tenant_id` set): `fsj.tenant` is RLS-scoped since migration 0119, so
- * the ids come from the SECURITY DEFINER `fsj.listar_tenants_activos()`.
- */
+/** Uses `SECURITY DEFINER` `fsj.listar_tenants_activos()` because `fsj.tenant` is RLS-scoped and platform tx has no tenant. */
 export async function listActiveTenantIds(tx: Prisma.TransactionClient): Promise<string[]> {
   const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM fsj.listar_tenants_activos() AS id`;
   return rows.map((r) => r.id);
 }
 
-/** Cheap aggregate for the layout banner (archivo.destruccion.gestionar) -- same "count only, no full list" discipline as `modules/cierres/infrastructure/cierre-repository.ts#getResumenPendientes`. */
 export async function getResumenDestruccion(tx: Prisma.TransactionClient, tenantId: string): Promise<{ cantidad: number }> {
   const cantidad = await tx.loteArchivoRecetas.count({ where: { tenantId, estado: "PLAZO_CUMPLIDO" } });
   return { cantidad };
 }
 
-/** The tenant's SISTEMA usuario (seeded per-tenant by scripts/create-tenant.ts, `es_tecnico = true`) -- the actor recorded on the job's automatic audit rows (task's explicit rule). */
 export async function getSistemaUsuarioId(tx: Prisma.TransactionClient, tenantId: string): Promise<string | null> {
   const row = await tx.usuario.findFirst({ where: { tenantId, esTecnico: true }, select: { id: true } });
   return row?.id ?? null;
@@ -538,17 +454,7 @@ export interface LoteMovidoAPlazoCumplido {
   numero: string;
 }
 
-/**
- * Shared core of FASE 12 point 12.2 -- moves every `EN_ARCHIVO` lote whose
- * `vencimiento` (`periodo_hasta + N años`, N per `incluye_controladas`) is
- * `<= fsj.jornada_actual(tenant)` to `PLAZO_CUMPLIDO`, in ONE SQL statement
- * (`UPDATE ... RETURNING`), then audits each moved row individually with
- * the given `actorId`/`motivo` -- called by BOTH the daily job route
- * handler (SISTEMA actor, no `authorize()`) and the DT's "Actualizar
- * plazos" button (`application/actualizar-plazos.ts`'s `defineCommand`,
- * DT actor). Idempotent: re-running only ever matches `EN_ARCHIVO` rows, so
- * a lote already moved is never touched again.
- */
+/** Idempotent: only matches `EN_ARCHIVO` rows whose retention period is `<= fsj.jornada_actual`, then audits each move. */
 export async function moverPlazoCumplidoTenant(
   tx: Prisma.TransactionClient,
   tenantId: string,

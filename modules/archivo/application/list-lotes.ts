@@ -1,4 +1,3 @@
-/** `/archivo` listado paginado + `/archivo/[id]` detalle (FASE 12 point 12.1/12.3). */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { NotFoundError } from "@/shared/errors";
@@ -12,10 +11,7 @@ import {
 } from "../domain/lote-archivo";
 import { listLotes, getLoteDetalle, type LoteRow } from "../infrastructure/archivo-repository";
 
-// `vencimiento`/`plazoCumplido` are computed by the repository in SQL
-// (single source of truth shared with the daily job -- see
-// `archivo-repository.ts`'s module doc comment), so `LoteRow` already
-// carries both fields. No JS-side re-derivation here.
+// `vencimiento` and `plazoCumplido` are computed in SQL as the single source of truth shared with the daily job.
 export type LoteListItem = LoteRow;
 
 export interface ListLotesOutput {
@@ -45,7 +41,6 @@ export interface LoteDetalleOutput extends LoteListItem {
   fechaDestruccion: string | null;
   registradoPorNombre: string;
   registradoPorApellido: string;
-  /** One page of the lote's recetas; `totalRecetas` counts them all. */
   recetas: { id: string; numeroInterno: string; pacienteNombre: string; pacienteApellido: string; estado: string }[];
   totalRecetas: number;
   puedeSolicitarDestruccion: boolean;

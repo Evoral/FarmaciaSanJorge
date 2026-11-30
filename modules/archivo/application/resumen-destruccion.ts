@@ -1,4 +1,3 @@
-/** Cheap layout-banner summary (FASE 12 point 12.2, `archivo.destruccion.gestionar`) -- same fail-soft, count-only discipline as `modules/cierres/application/list-jornadas-pendientes.ts#resumenJornadasPendientes`. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { getResumenDestruccion } from "../infrastructure/archivo-repository";

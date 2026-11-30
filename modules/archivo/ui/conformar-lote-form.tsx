@@ -1,14 +1,6 @@
 "use client";
 
-/**
- * `/archivo/nuevo` confirm step (FASE 12 point 12.1, user decision 4). The
- * preview (period + ubicación -> eligible recetas) is rendered server-side
- * by the page itself from `searchParams` (dates/ubicación only -- never a
- * patient name -- travel through the URL); this form just re-submits the
- * SAME period/ubicación as a POST so `conformarLote` can recompute the
- * eligible set itself, atomically, inside the same transaction that
- * inserts the lote (see that command's doc comment).
- */
+/** Submits only period and ubicación via POST so `conformarLote` recomputes eligible recetas atomically server-side. */
 import { conformarLoteAction } from "./actions";
 import { SimpleForm } from "@/shared/ui/simple-form";
 

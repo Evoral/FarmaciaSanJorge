@@ -1,13 +1,6 @@
 "use client";
 
-/**
- * `/archivo/[id]` destrucción actions (FASE 12 point 12.3, user decision
- * 5). Only ONE of these renders at a time -- the caller passes the single
- * flag that matches the lote's current estado (`puedeSolicitarDestruccion`
- * / `puedeAutorizarDestruccion` / `puedeRegistrarDestruccion`, computed
- * server-side by `application/list-lotes.ts`). Every step requires the
- * DT's OWN FULL PASSWORD -- the PIN is never accepted here.
- */
+/** Renders only the step matching the lote's current estado; every step requires the DT's full password (never PIN). */
 import { useState, type ReactNode } from "react";
 import { TriangleAlert } from "lucide-react";
 import { solicitarDestruccionAction, autorizarDestruccionAction, registrarDestruccionAction } from "./actions";
@@ -29,7 +22,6 @@ function PasswordField() {
   );
 }
 
-/** The panel every destrucción step lives in; `danger` for the last, irreversible one. */
 function PasoPanel({ id, titulo, tono, children }: { id: string; titulo: string; tono?: "danger"; children: ReactNode }) {
   return (
     <section className="panel" data-tone={tono} aria-labelledby={id}>

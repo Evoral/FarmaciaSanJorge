@@ -1,19 +1,6 @@
 /**
- * FASE 12 point 12.1 (user decision 4): conformar un lote de archivo.
- * `/archivo/nuevo` first previews the eligible recetas for a período
- * (`listRecetasElegiblesArchivo`, a GET query -- periodoDesde/periodoHasta/
- * ubicación are the only values that ever travel through the URL, never a
- * patient name or a receta id), then the confirm step
- * (`conformarLote`, a POST command) RE-COMPUTES the eligible set itself from
- * the same período, inside the same transaction that inserts the lote and
- * assigns every receta -- the client never supplies the receta id list, so
- * there is nothing to tamper with and no risk of a stale preview being
- * blindly trusted.
- *
- * User decision 3: `incluyeControladas` is derived from the selected
- * recetas BEFORE the lote INSERT (`derivarIncluyeControladas`), in the same
- * transaction -- migration 0042's INV-ARC-007 trigger is defense in depth,
- * not the primary mechanism (see that migration's header comment).
+ * `conformarLote` recomputes eligible recetas server-side inside the transaction (never trusts client-supplied IDs).
+ * Derives `incluyeControladas` before inserting the lote (`INV-ARC-007` DB trigger is defense in depth).
  */
 import { z } from "zod";
 import { defineCommand, defineQuery, TipoAccion } from "@/shared/usecase";
@@ -45,20 +32,18 @@ export interface RecetaElegibleItem {
 
 export interface RecetasElegiblesPagina {
   items: RecetaElegibleItem[];
-  /** Every eligible receta of the período (what `conformarLote` will assign), not only this page. */
+  /** Total eligible recetas in the period, not just this page. */
   total: number;
 }
 
-/** The PREVIEW only, one page at a time. `conformarLote` never trusts it: it re-reads the whole eligible set itself. */
+/** Preview only; `conformarLote` re-reads the full eligible set server-side. */
 export const listRecetasElegiblesArchivoQuery = defineQuery({
   name: "archivo.lotes.recetasElegibles",
   permiso: "archivo.lotes.gestionar",
   input: listRecetasElegiblesInput,
   handler: async ({ tx, session, input }): Promise<RecetasElegiblesPagina> => {
     const { items, total } = await listRecetasElegiblesPagina(tx, session.tenantId, input.periodoDesde, input.periodoHasta, input.page, input.pageSize);
-    // Defensive double check (same discipline as list-jornadas-pendientes.ts):
-    // the repository query already filters in SQL, this re-asserts it in
-    // the pure domain function.
+    // Re-assert pure domain eligibility on top of the SQL filter.
     return {
       items: items.filter((r) =>
         esRecetaElegibleParaArchivo(
@@ -100,10 +85,7 @@ export const conformarLoteCommand = defineCommand({
       throw new DomainError("Alguna de las recetas elegibles cambió de estado justo ahora. Volvé a intentarlo.");
     }
 
-    // Re-check eligibility of the now-LOCKED rows: `lockRecetasParaArchivo`
-    // only confirmed they still EXIST, not that a concurrent transaction
-    // didn't already commit one of them to a DIFFERENT lote right before
-    // this lock (see that function's doc comment).
+    // Re-check after locking: a concurrent tx may have assigned a receta to another lote before the lock.
     const stillEligibleIds = await recheckRecetasElegibles(tx, session.tenantId, recetaIds);
     if (stillEligibleIds.length !== recetaIds.length) {
       throw new DomainError("Algunas recetas ya fueron asignadas a otro lote; vuelva a generar la propuesta.");
@@ -137,9 +119,7 @@ export const conformarLoteCommand = defineCommand({
         },
       };
     } catch (e) {
-      // Same discipline as firmar-cierre.ts's handler catch: map a DB
-      // rejection (e.g. INV-ARC-007 tripping on a race) into a clear
-      // Spanish DomainError instead of letting the raw error escape.
+      // Map DB invariant rejections (e.g. INV-ARC-007 on a race) to a DomainError.
       const mapped = mapDbError(e);
       if (mapped instanceof InvariantViolationError) {
         throw new DomainError(mensajeParaInvarianteArchivo(mapped.invariantCode), { cause: mapped });

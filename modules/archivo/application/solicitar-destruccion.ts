@@ -1,10 +1,4 @@
-/**
- * `solicitarDestruccion` -- FASE 12 point 12.3a, user decision 5: only from
- * PLAZO_CUMPLIDO -> DESTRUCCION_SOLICITADA, gated on the DT's own full
- * password (verified first, its own transaction -- same "verify
- * credentials, then call a NON-exported internal command" shape as
- * `modules/cierres/application/firmar-cierre.ts`).
- */
+/** Transitions `PLAZO_CUMPLIDO` -> `DESTRUCCION_SOLICITADA` after verifying the DT's full password (never a PIN). */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
 import type { ExecuteOptions } from "@/shared/usecase";
@@ -18,11 +12,11 @@ const solicitarDestruccionInternalInput = z.object({ id: z.string().uuid() });
 
 export interface SolicitarDestruccionInput {
   id: string;
-  /** The DT's OWN full password -- never a PIN. Verified before anything else runs. */
+  /** The DT's full password — never a PIN. */
   password: string;
 }
 
-/** NOT exported -- see this module's doc comment. Reachable only through `solicitarDestruccion`, below. */
+/** Not exported: callers must go through `solicitarDestruccion` so password verification runs first. */
 const solicitarDestruccionInternalCommand = defineCommand({
   name: "archivo.destruccion.solicitar",
   permiso: "archivo.destruccion.gestionar",
@@ -57,7 +51,6 @@ const solicitarDestruccionInternalCommand = defineCommand({
   },
 });
 
-/** The ONLY exported entry point -- see this module's doc comment. */
 export async function solicitarDestruccion(input: SolicitarDestruccionInput, options?: ExecuteOptions): Promise<{ id: string }> {
   const passwordOk = await verificarPasswordDestruccionCommand.execute({ password: input.password }, options);
   if (!passwordOk.ok) {

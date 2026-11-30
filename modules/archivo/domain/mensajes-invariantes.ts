@@ -1,9 +1,3 @@
-/**
- * Spanish messages for the `INV-XXX` codes the archivo/destrucción commands
- * (FASE 12, M15) can surface from the DB via `mapDbError` ->
- * `InvariantViolationError.invariantCode`. Same "one translation table per
- * module" discipline as `modules/cierres/domain/mensajes-invariantes.ts`.
- */
 import { mensajeGlobalParaInvariante } from "@/shared/errors/mensajes-invariantes";
 
 export const MENSAJES_INVARIANTES_ARCHIVO: Readonly<Record<string, string>> = {

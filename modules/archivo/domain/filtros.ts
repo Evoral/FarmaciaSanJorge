@@ -1,8 +1,3 @@
-/**
- * zod filter/input schemas for FASE 12 (M15, points 12.1-12.3). Pure
- * validation, no I/O -- same "own copy per module" discipline as
- * `modules/cierres/domain/filtros.ts`/`modules/libro/domain/filtros.ts`.
- */
 import { z } from "zod";
 import { fechaIso } from "@/shared/validation";
 import { ESTADOS_LOTE_ARCHIVO } from "./lote-archivo";
@@ -22,7 +17,7 @@ export const periodoLote = z
     path: ["periodoHasta"],
   });
 
-/** The eligible-recetas PREVIEW, one page at a time (`conformarLote` re-reads the whole set server side). */
+/** Preview only; `conformarLote` re-reads the full eligible set server-side. */
 export const listRecetasElegiblesInput = z
   .object({
     periodoDesde: fechaIso,
@@ -57,7 +52,6 @@ export const listLotesFiltro = z.object({
 export type ListLotesFiltro = z.infer<typeof listLotesFiltro>;
 export type ListLotesFiltroInput = z.input<typeof listLotesFiltro>;
 
-/** A lote's detail; its recetas come one page at a time. */
 export const loteDetalleInput = z.object({ id: z.string().uuid(), ...paginacion });
 export type LoteDetalleInput = z.input<typeof loteDetalleInput>;
 

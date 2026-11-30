@@ -1,7 +1,3 @@
-/**
- * Presentation of a lote de archivo's estado: the badge tone. Steps that ask for action (plazo cumplido, destrucción
- * in progress) read as warnings; archived and destroyed lotes are settled. Pure.
- */
 import type { BadgeTone } from "@/shared/ui/status-badge";
 import type { EstadoLoteArchivoValue } from "@/modules/archivo/domain/lote-archivo";
 

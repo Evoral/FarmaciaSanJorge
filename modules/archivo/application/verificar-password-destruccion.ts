@@ -1,12 +1,6 @@
 /**
- * `verificarPasswordDestruccion(password)` -- FASE 12 point 12.3, user
- * decision 5: every destrucción step (solicitar/autorizar/registrar)
- * requires the DT's OWN FULL PASSWORD (PIN is NEVER accepted -- this
- * command never reads `pin_hash`). Own copy of
- * `modules/cierres/application/verificar-password-firma.ts` -- see that
- * file's doc comment for the full rationale (own `defineCommand`, not
- * `requireRecentReauth`; failures share the login lockout counters and are
- * only audited once the lockout trips).
+ * Verifies the DT's full password (never a PIN / `pin_hash`) for destrucción steps.
+ * Shares login lockout counters and audits only once lockout trips.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -28,9 +22,7 @@ export const VERIFICAR_PASSWORD_DESTRUCCION_GENERIC_ERROR = "La contraseña no e
 
 export const verificarPasswordDestruccionCommand = defineCommand<VerificarPasswordDestruccionInput, VerificarPasswordDestruccionOutput>({
   name: "archivo.destruccion.verificarPassword",
-  // The caller must already hold archivo.destruccion.gestionar
-  // (DIRECTOR_TECNICO only, migration 0002) -- this command never verifies
-  // a DIFFERENT usuario's password, only the SESSION's own.
+  // Caller must hold archivo.destruccion.gestionar; verifies only the current session user's password.
   permiso: "archivo.destruccion.gestionar",
   input: verificarPasswordDestruccionInput,
   audit: {

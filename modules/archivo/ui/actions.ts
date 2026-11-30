@@ -1,6 +1,5 @@
 "use server";
 
-/** Server Actions for `/archivo/**` (FASE 12). */
 import { revalidatePath } from "next/cache";
 import { conformarLote } from "@/modules/archivo/application/conformar-lote";
 import { actualizarPlazos } from "@/modules/archivo/application/actualizar-plazos";

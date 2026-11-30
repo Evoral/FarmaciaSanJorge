@@ -1,12 +1,6 @@
 /**
- * `registrarDestruccion` -- FASE 12 point 12.3c, user decision 5: only from
- * DESTRUCCION_AUTORIZADA -> DESTRUIDO, fecha_destruccion >= fecha de
- * autorización and not future (`validarRegistroDestruccion`), gated on the
- * DT's own full password. Same shape as `solicitar-destruccion.ts`.
- *
- * User decision 1: DESTRUIDO ONLY means the PHYSICAL papers were destroyed
- * -- this never deletes or mutates any receta/asiento/adjunto row. The
- * audit motivo below says so explicitly, for the paper trail.
+ * Transitions `DESTRUCCION_AUTORIZADA` -> `DESTRUIDO` after verifying the DT's full password (never a PIN).
+ * `DESTRUIDO` only records physical paper destruction; digital records (`receta`/`asiento`/adjuntos) are preserved.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -30,7 +24,7 @@ export interface RegistrarDestruccionInput {
   password: string;
 }
 
-/** NOT exported -- see this module's doc comment. Reachable only through `registrarDestruccion`, below. */
+/** Not exported: callers must go through `registrarDestruccion` so password verification runs first. */
 const registrarDestruccionInternalCommand = defineCommand({
   name: "archivo.destruccion.registrar",
   permiso: "archivo.destruccion.gestionar",
@@ -43,8 +37,7 @@ const registrarDestruccionInternalCommand = defineCommand({
       throw new DomainError("Ese lote no está en condiciones de registrar la destrucción: tiene que tener la destrucción autorizada.");
     }
     if (!lote.fechaAutorizacion) {
-      // Unreachable given INV-D02 (a lote can't reach DESTRUCCION_AUTORIZADA
-      // without fecha_autorizacion), but never trust that alone.
+      // Defensive guard despite INV-D02 requiring fecha_autorizacion before DESTRUCCION_AUTORIZADA.
       throw new DomainError("El lote no tiene fecha de autorización registrada.");
     }
 
@@ -76,7 +69,6 @@ const registrarDestruccionInternalCommand = defineCommand({
   },
 });
 
-/** The ONLY exported entry point -- see this module's doc comment. */
 export async function registrarDestruccion(input: RegistrarDestruccionInput, options?: ExecuteOptions): Promise<{ id: string }> {
   const passwordOk = await verificarPasswordDestruccionCommand.execute({ password: input.password }, options);
   if (!passwordOk.ok) {
