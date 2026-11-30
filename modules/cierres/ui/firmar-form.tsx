@@ -1,17 +1,8 @@
 "use client";
 
 /**
- * `/cierres` firma form (FASE 10, M13a point 10.1). Only the OLDEST pending
- * jornada can be signed (chronological order, INV-C19 is the real
- * backstop) -- the caller only renders this for that one fecha. Shows the
- * motivo-de-demora fields only when `fueraDeTermino` (server-computed via
- * `../domain/demora.ts#calcularFueraDeTermino`) is true. The jornada in
- * progress is never offered (DP-18b revised, migration 0075: the cierre
- * diario is signed the day after).
- *
- * Migration 0097 (INV-L26): when this cierre is the first to cover a libro's asientos, it fixes that libro's first
- * number for good. The DT then confirms the number each libro starts at (mandatory checkbox, the shown numbers travel
- * as hidden fields and are re-checked server-side), with a link to `/libro/numeracion` to change it first.
+ * Only the oldest pending jornada before today can be signed (INV-C19, INV-C21).
+ * When this cierre is the first for a libro (INV-L26), it permanently fixes its starting number, so the DT must confirm it (re-checked server-side).
  */
 import { useState } from "react";
 import Link from "next/link";
@@ -31,7 +22,6 @@ export interface NumeracionPorConfirmar {
 export interface FirmarFormProps {
   fecha: string;
   fueraDeTermino: boolean;
-  /** Libros whose numbering this cierre fixes (empty after the first cierre of every libro). */
   numeracionPorConfirmar: NumeracionPorConfirmar[];
 }
 

@@ -1,7 +1,5 @@
 /**
- * Migration 0097 (INV-L26): the first signed cierre covering a libro fixes its first number for good, so the DT
- * confirms, on the firma form, the number each of those libros starts at. Pure check of that confirmation against
- * the libros the cierre will actually fix.
+ * INV-L26: the first signed cierre covering a libro fixes its starting number permanently, so the DT must confirm it before signing.
  */
 
 export interface NumeracionLibro {

@@ -1,26 +1,7 @@
 /**
- * `verificarPasswordFirma(password)` -- FASE 10, M13a point 10.1, user
- * decision 6 (2026-09-24): firming a cierre diario requires the DT's OWN
- * FULL PASSWORD (PIN is NEVER accepted here -- this command never reads
- * `pin_hash`, same structural guarantee `modules/auth/application/reautenticar.ts`'s
- * doc comment documents for its own PIN/password split).
- *
- * Deliberately its OWN `defineCommand` (not `requireRecentReauth`): the
- * password IS the proof for this specific action, at the strength this
- * legal signature needs -- `requireRecentReauth` would also accept a PIN
- * re-auth from up to `AUTH_POLICY.reauthWindowMinutes` ago, which the task
- * explicitly rules out for firming. Failures count toward the SAME
- * `intentos_fallidos`/`bloqueado_hasta` lockout `login()`/`reautenticar()`
- * use (own repository copy -- see `../infrastructure/cierre-repository.ts`'s
- * doc comment for why this module cannot import `modules/auth/infrastructure`),
- * and are audited only once they trip the lockout (`LOGIN_FALLIDO_BLOQUEO`),
- * exactly like `login.ts` -- not every failed attempt.
- *
- * `firmar-cierre.ts` is the ONLY caller: it runs this command FIRST, in its
- * own transaction, and only calls the internal firming command on success --
- * same "verify credentials in their own transaction, then call a
- * NON-exported internal command" shape as
- * `modules/libro/application/anular-asiento.ts`.
+ * Separate `defineCommand` (instead of `requireRecentReauth`) because signing requires the DT's full password
+ * (never a PIN or recent PIN re-auth). Runs in its own transaction and returns `{ ok: false }` instead of throwing
+ * on bad credentials so failed-attempt lockout writes are not rolled back.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -42,9 +23,7 @@ export const VERIFICAR_PASSWORD_FIRMA_GENERIC_ERROR = "La contraseña no es corr
 
 export const verificarPasswordFirmaCommand = defineCommand<VerificarPasswordFirmaInput, VerificarPasswordFirmaOutput>({
   name: "cierres.jornada.verificarPasswordFirma",
-  // The signer must already hold cierres.firmar (DIRECTOR_TECNICO only,
-  // migration 0002) -- this command never verifies a DIFFERENT usuario's
-  // password, only the SESSION's own.
+  // Only verifies the session's own usuario (must hold cierres.firmar).
   permiso: "cierres.firmar",
   input: verificarPasswordFirmaInput,
   audit: {
@@ -54,11 +33,7 @@ export const verificarPasswordFirmaCommand = defineCommand<VerificarPasswordFirm
   handler: async ({ tx, session, input }) => {
     const usuario = await cargarUsuarioParaPasswordFirma(tx, session.usuario.id);
     if (!usuario) {
-      // Unreachable in practice (the session's own usuario row always
-      // exists), but never leaves the handler without a normal return --
-      // see this file's doc comment on why every branch here returns
-      // instead of throwing (a throw would roll back a failed attempt's
-      // lockout write, same pitfall `reautenticar.ts` documents).
+      // Other failure branches return instead of throwing so failed-attempt lockout writes are not rolled back.
       throw new DomainError("No se pudo confirmar la contraseña.");
     }
 
@@ -91,10 +66,7 @@ export const verificarPasswordFirmaCommand = defineCommand<VerificarPasswordFirm
       }
     }
 
-    // LOCKED / INACTIVE / WRONG_PASSWORD collapse to the same generic
-    // message -- this is the session's OWN account (no enumeration risk
-    // the way `login()`/co-firma have), but there is still no reason to
-    // let the UI distinguish "wrong password" from "temporarily locked".
+    // Collapse LOCKED / INACTIVE / WRONG_PASSWORD into one message and return (do not throw) so the lockout write commits.
     const output: VerificarPasswordFirmaOutput = { ok: false, message: VERIFICAR_PASSWORD_FIRMA_GENERIC_ERROR };
     return { output };
   },

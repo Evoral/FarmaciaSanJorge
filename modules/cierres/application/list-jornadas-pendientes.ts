@@ -1,17 +1,3 @@
-/**
- * `listJornadasPendientes` -- FASE 10, M13a points 10.1/10.3. Gated on
- * `cierres.ver` (DIRECTOR_TECNICO/FARMACEUTICO/SOLO_CONSULTA, migration
- * 0002) -- every role that can firmar already holds `cierres.ver` too (the
- * seed grants DT both), so this single permiso covers both the `/cierres`
- * pending list and the layout banner (FASE 10 point 10.3) for every
- * audience the task names.
- *
- * DP-18d RESUELTA: only fechas with at least one unsigned VIGENTE asiento
- * (recetario or contralor) are pending -- enforced at the SQL layer
- * (`listJornadasPendientes` in the repository already only selects those
- * fechas) and re-asserted here via the pure domain filter
- * (`filtrarJornadasQueRequierenFirma`) as a defensive double check.
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import {
@@ -29,7 +15,7 @@ export interface JornadaPendienteItem {
   cantidadContralor: number;
   antiguedadDias: number;
   fueraDeTermino: boolean;
-  /** `true` only for the FIRST (oldest) row -- the UI/chronological-order guard (INV-C19 is the real backstop) only lets this one be signed next. */
+  /** `true` only for the oldest pending row, which is the only one signable next (INV-C19). */
   esLaMasAntigua: boolean;
 }
 
@@ -59,14 +45,6 @@ export async function listJornadasPendientes(): Promise<JornadaPendienteItem[]> 
   return listJornadasPendientesQuery.execute({});
 }
 
-/**
- * Cheap summary for the layout banner (FASE 10 point 10.3) -- backed by
- * `getResumenPendientes`'s SQL-side aggregate (count + oldest fecha) instead
- * of running the full pending list just to keep the first item, then
- * computes antigüedad/fuera-de-término ONLY for that single oldest fecha
- * (same domain helpers, and the same `plazo_firma_dias` source, the full
- * list uses -- `fsj.cierre_diario_calcular_fuera_de_termino`'s JS mirror).
- */
 export interface ResumenPendientes {
   cantidad: number;
   masAntigua: { fecha: string; antiguedadDias: number; fueraDeTermino: boolean } | null;

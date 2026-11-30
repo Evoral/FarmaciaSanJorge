@@ -1,10 +1,3 @@
-/**
- * Spanish messages for the `INV-XXX` codes `firmarCierre` (FASE 10, M13a
- * point 10.1) can surface from the DB, via `mapDbError` ->
- * `InvariantViolationError.invariantCode`. Same "one translation table"
- * discipline as `modules/libro/domain/mensajes-invariantes.ts` -- see that
- * file's doc comment.
- */
 import { mensajeGlobalParaInvariante } from "@/shared/errors/mensajes-invariantes";
 
 export const MENSAJES_INVARIANTES_FIRMA: Readonly<Record<string, string>> = {

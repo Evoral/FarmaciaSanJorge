@@ -1,12 +1,6 @@
 /**
- * PDF of a signed jornada, printed as its sheet of the libro recetario (FASE 10, M13a point 10.2;
- * openspec/specs/libro-recetario-y-contralor/spec.md, "Impresión"): A4 landscape, only this jornada (a long day continues on
- * the next sheets) and "Hoja i de n" on every sheet (`shared/pdf/hojas.ts`). Laid out like the legalized libro: the
- * farmacia, its propietario and the DT top left under a centered "LIBRO RECETARIO", every asiento of the jornada with
- * its whole fórmula de la prescripción, the lotes used and an Anulado column ("SI" for the ones anulados within the
- * jornada, explained by the footnote of every sheet), then the farmacéutico's firma with the farmacia, propietario
- * and domicilio under it. The libros contralor are not on it (every droga, controlled or not, is already in its
- * asiento's fórmula). Reuses `shared/pdf/pdf-document.ts#renderPdf`.
+ * Daily sheet of the libro recetario (openspec/specs/libro-recetario-y-contralor/spec.md, "Impresión").
+ * Libros contralor are omitted because every droga is already included in each asiento's fórmula.
  */
 import { renderPdf } from "@/shared/pdf/pdf-document";
 import { HOJA_ANCHO_UTIL, HOJA_LIMITE_INFERIOR, HOJA_MARGEN, LEYENDA_ANULADO, OPCIONES_HOJA_LIBRO, celdaAnulado, dibujarTabla, formulaParaHoja, numerarHojas, type ColumnaTabla } from "@/shared/pdf/hojas";
@@ -35,7 +29,6 @@ export function buildCierrePdf(detalle: CierreDetalle, tenant: TenantDatosCompro
     // The razón social is the propietario's name; printed only when it differs from the farmacia's name.
     const propietario = tenant.nombreFantasia ? tenant.razonSocial : null;
 
-    // Header: centered title, then farmacia / propietario / DT on the left and the jornada on the right.
     doc.font("Helvetica-Bold").fontSize(13).fillColor("#18181b").text("LIBRO RECETARIO", x0, HOJA_MARGEN, { width: HOJA_ANCHO_UTIL, align: "center" });
     const yDatos = doc.y + 4;
     doc.font("Helvetica-Bold").fontSize(9).text(farmacia, x0, yDatos, { width: HOJA_ANCHO_UTIL / 2 });
@@ -69,8 +62,7 @@ export function buildCierrePdf(detalle: CierreDetalle, tenant: TenantDatosCompro
       );
     }
 
-    // Firma area (DP-21, user decision 5), like the legalized libro: always at the same place, the bottom of the
-    // jornada's last sheet, centered: line, label, then who signs for. A table ending too low moves it to a new sheet.
+    // Legalized libro format places the firma at the bottom of the jornada's last sheet; add a page if the table ends too low.
     const pieFirma = [farmacia, propietario, tenant.domicilio].filter((linea): linea is string => Boolean(linea));
     const yFirma = HOJA_LIMITE_INFERIOR - 12 - 11 * pieFirma.length;
     if (doc.y + ESPACIO_PARA_FIRMAR > yFirma) doc.addPage();

@@ -1,21 +1,7 @@
 /**
- * `firmarCierre` -- FASE 10, M13a point 10.1 (firma en término y fuera de
- * término). User decision 6 (2026-09-24): the DT signs with THEIR OWN full
- * password (never a PIN, never a co-firma of a different DT -- the signer
- * IS the session's own usuario). Same "verify credentials in their own
- * transaction, then call a NON-exported internal command" shape
- * `modules/libro/application/anular-asiento.ts` establishes for DT
- * co-firma -- see that file's doc comment for the full rationale (an
- * exported command that trusted a pre-verified identity could be called by
- * ANY other caller, bypassing the password check entirely).
- *
- * `director_tecnico_id`/`designacion_id`/`fecha_firma` are NEVER taken from
- * client input (task's explicit rule): `director_tecnico_id` is always
- * `session.usuario.id`, and `designacion_id` is resolved HERE from the
- * session's own vigente designación AT `fecha` (server-side; the DB
- * function's own INV-U04 check is the real backstop regardless).
- * `fecha_firma` is entirely DB-set (INV-C20, migration 0015) -- this module
- * never even reads it before the call.
+ * The DT signs with their own full password (never a PIN) verified in its own transaction before calling the
+ * non-exported internal command, so no caller can bypass the password check.
+ * `director_tecnico_id`, `designacion_id` (INV-U04), and DB-set `fecha_firma` (INV-C20) are never trusted from client input.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -44,14 +30,11 @@ const firmarCierreInternalInput = z.object({
 
 export interface FirmarCierreInput {
   fecha: string;
-  /** The DT's OWN full password -- never a PIN. Verified by `verificarPasswordFirmaCommand` before anything else runs. */
+  /** DT's own full password (never a PIN). */
   password: string;
   motivoDemora?: (typeof MOTIVO_DEMORA_VALUES)[number];
   motivoDemoraDetalle?: string;
-  /**
-   * Migration 0097 (INV-L26): the first number of each libro this cierre fixes, as shown to and confirmed by the DT.
-   * Empty when the DT did not confirm; required whenever the cierre fixes a libro.
-   */
+  /** INV-L26: starting numbers confirmed by the DT for libros this cierre fixes; required when any libro is unfixed. */
   numeracionConfirmada?: NumeracionLibro[];
 }
 
@@ -62,7 +45,7 @@ export interface CierreFirmadoOutput {
   fueraDeTermino: boolean;
 }
 
-/** NOT exported -- see this module's doc comment. Reachable only through `firmarCierre`, below. */
+/** Non-exported so callers cannot bypass password verification in `firmarCierre`. */
 const firmarCierreInternalCommand = defineCommand({
   name: "cierres.jornada.firmar",
   permiso: "cierres.firmar",
@@ -74,8 +57,7 @@ const firmarCierreInternalCommand = defineCommand({
       throw new DomainError("No tenés una designación de Director Técnico vigente para esa fecha.");
     }
 
-    // Friendly app-level pre-checks (INV-C21 / INV-C18 / the OTRO+detalle
-    // CHECK constraint are the real backstop, migrations 0075/0015/0039).
+    // App-level pre-checks; the DB (INV-C21, INV-C18, OTRO+detalle CHECK) remains the real backstop.
     const jornadaActual = await jornadaActualTenant(tx, session.tenantId);
     if (input.fecha >= jornadaActual) {
       throw new DomainError(mensajeParaInvarianteFirma("INV-C21"));
@@ -130,10 +112,7 @@ const firmarCierreInternalCommand = defineCommand({
         },
       };
     } catch (e) {
-      // Same discipline as anular-asiento.ts: withTenantTransaction only
-      // maps errors escaping the WHOLE handler, too late for this catch,
-      // so the DB rejection (a race that slips past the pre-check above)
-      // is mapped explicitly here into a clear Spanish DomainError.
+      // Map DB invariant violations here (e.g. from a race past pre-checks) because withTenantTransaction only maps errors escaping the whole handler.
       const mapped = mapDbError(e);
       if (mapped instanceof InvariantViolationError) {
         throw new DomainError(mensajeParaInvarianteFirma(mapped.invariantCode), { cause: mapped });
@@ -143,13 +122,7 @@ const firmarCierreInternalCommand = defineCommand({
   },
 });
 
-/**
- * The ONLY exported entry point for firming a cierre diario -- see this
- * module's doc comment. Verifies the DT's OWN password FIRST (its own
- * transaction, rate-limited, audits only on lockout), and ONLY on success
- * calls the internal firming command. `options` exists solely so unit
- * tests can inject a session (production callers never pass it).
- */
+/** Verifies the DT's password in its own transaction before signing. `options` is for unit-test session injection only. */
 export async function firmarCierre(input: FirmarCierreInput, options?: ExecuteOptions): Promise<CierreFirmadoOutput> {
   const passwordOk = await verificarPasswordFirmaCommand.execute({ password: input.password }, options);
   if (!passwordOk.ok) {

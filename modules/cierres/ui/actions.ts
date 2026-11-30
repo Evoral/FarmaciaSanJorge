@@ -1,6 +1,5 @@
 "use server";
 
-/** Server Actions for `/cierres/**` (FASE 10). */
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { firmarCierre } from "@/modules/cierres/application/firmar-cierre";
@@ -12,7 +11,6 @@ function esMotivoDemoraValido(value: string): value is (typeof MOTIVO_DEMORA_VAL
   return (MOTIVO_DEMORA_VALUES as readonly string[]).includes(value);
 }
 
-/** Migration 0097: the "libroId:numeroInicial" pairs the form showed, sent only when the DT ticked the confirmation. */
 function numeracionConfirmadaDe(formData: FormData): { libroId: string; numeroInicial: string }[] {
   if (formData.get("confirmaNumeracion") !== "on") return [];
   return formData.getAll("numeracion").map((v) => {
@@ -44,6 +42,6 @@ export async function firmarCierreAction(_prevState: CierresActionState, formDat
     revalidatePath("/cierres");
     return actionError(error, "No se pudo firmar el cierre.");
   }
-  // Back to /cierres with the signed jornada, so the DT can print its sheet right away (outside the try: redirect throws).
+  // Outside try because redirect() throws; returns to /cierres so the DT can print immediately.
   redirect(`/cierres?firmada=${encodeURIComponent(firmado.id)}&fecha=${encodeURIComponent(firmado.fecha)}`);
 }

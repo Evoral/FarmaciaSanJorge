@@ -1,12 +1,4 @@
-/**
- * `reporteCumplimiento` -- FASE 10, M13a point 10.4 (reporte de cumplimiento
- * de firma: fecha, fecha de firma, demora, fuera de término, motivo, DT).
- * Gated on `cierres.reporte`. XLSX export follows the SAME "separate audited
- * defineCommand, called right after the read resolves" shape D6 established
- * for the libro recetario export (`modules/libro/application/exportar-libro.ts`) --
- * `TipoAccion.EXPORTAR`, entidad "cierre_diario_reporte" (entidadId is the
- * tenant itself, an export has no single affected row).
- */
+/** Export audit uses `tenantId` as `entidadId` because a report export has no single affected row. */
 import { z } from "zod";
 import { defineQuery, defineCommand, TipoAccion } from "@/shared/usecase";
 import { reporteCumplimientoFiltro, reporteCumplimientoPaginadoFiltro } from "../domain/filtros";
@@ -55,7 +47,6 @@ export interface ReporteCumplimientoPagina {
   fueraDeTermino: number;
 }
 
-/** The on-screen report: one page plus the totals of the whole filtered range. The XLSX export stays on `reporteCumplimiento` (every row). */
 export const reporteCumplimientoPaginadoQuery = defineQuery({
   name: "cierres.reporte.cumplimiento.paginado",
   permiso: "cierres.reporte",

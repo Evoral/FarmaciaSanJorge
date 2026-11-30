@@ -1,8 +1,3 @@
-/**
- * `listAsientosJornada` -- the recetario asientos registered on the jornada
- * the DT is about to sign, paginated, so they can review what the firma
- * covers. Gated on `cierres.ver` (same audience as the pending list).
- */
 import { defineQuery } from "@/shared/usecase";
 import { listAsientosJornadaFiltro } from "../domain/filtros";
 import type { ListAsientosJornadaFiltroInput } from "../domain/filtros";

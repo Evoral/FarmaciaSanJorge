@@ -1,28 +1,7 @@
-/**
- * Prisma/raw-SQL access to `fsj.cierre_diario` and everything `firmarCierre`
- * / the pending list / the comprobante / the compliance report need (FASE
- * 10, M13a points 10.1-10.4). Every function here runs inside an ALREADY
- * OPEN tenant transaction (`tx`), same convention as every other module's
- * repository.
- *
- * Several reads below are "own small copies" of a query another module's
- * infrastructure layer already has (designación vigente, jornada actual)
- * -- `modules/cierres` cannot import
- * `modules/directores-tecnicos/infrastructure/**` (eslint.config.mjs's
- * `appBoundaryPatterns` forbids ANY `modules/**\/*.ts` from reaching into
- * another module's `infrastructure/` layer, not just `app/**`) -- same
- * "own copy per module" discipline `modules/libro/infrastructure/co-firma-repository.ts`
- * and `modules/preparaciones/infrastructure/preparacion-repository.ts`'s
- * "Receta state transitions" section already establish.
- */
 import { Prisma } from "@/generated/prisma/client";
 import type { EstadoUsuario } from "@/generated/prisma/enums";
 import { resolverEstadoVisualAsiento, etiquetaEstadoVisual } from "@/modules/libro/domain/estado-visual";
 import type { EstadoVisualAsiento } from "@/modules/libro/domain/estado-visual";
-
-// ============================================================================
-// jornada / parametro helpers -- own copies (see module doc comment).
-// ============================================================================
 
 export async function jornadaActualTenant(tx: Prisma.TransactionClient, tenantId: string): Promise<string> {
   const rows = await tx.$queryRaw<{ jornada: string }[]>`
@@ -32,7 +11,7 @@ export async function jornadaActualTenant(tx: Prisma.TransactionClient, tenantId
   return rows[0].jornada;
 }
 
-/** `plazo_firma_dias` (DP-18, migrations 0038/0075) -- defaults to 0 (only the day after the jornada is on time) when the tenant somehow lacks the row, mirroring `fsj.cierre_diario_calcular_fuera_de_termino`'s own defensive `COALESCE`. */
+/** Defaults to 0 (only the day after is on time), mirroring `fsj.cierre_diario_calcular_fuera_de_termino`'s `COALESCE`. */
 export async function getPlazoFirmaDias(tx: Prisma.TransactionClient, tenantId: string): Promise<number> {
   const row = await tx.parametro.findUnique({
     where: { tenantId_clave: { tenantId, clave: "plazo_firma_dias" } },
@@ -42,12 +21,6 @@ export async function getPlazoFirmaDias(tx: Prisma.TransactionClient, tenantId: 
   const parsed = Number.parseInt(row.valor, 10);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
 }
-
-// ============================================================================
-// 10.2: farmacia (tenant) data for the comprobante header -- own small copy,
-// same reasoning as `modules/preparaciones/infrastructure/preparacion-repository.ts#getPreparacionParaEtiqueta`'s
-// own `tx.tenant.findUniqueOrThrow` call.
-// ============================================================================
 
 export interface TenantDatosComprobante {
   razonSocial: string;
@@ -63,12 +36,6 @@ export async function getTenantDatosComprobante(tx: Prisma.TransactionClient, te
     select: { razonSocial: true, nombreFantasia: true, matriculaFarmacia: true, domicilio: true, cuit: true },
   });
 }
-
-// ============================================================================
-// 10.1: jornadas pendientes de firma (DP-18d: only fechas with at least one
-// unsigned VIGENTE asiento, recetario or contralor; DP-18b revised, migration
-// 0075: only fechas before the current jornada -- today is signed tomorrow).
-// ============================================================================
 
 export interface JornadaPendienteRow {
   fecha: string;
@@ -97,15 +64,7 @@ export async function listJornadasPendientes(tx: Prisma.TransactionClient, tenan
   return rows.map((r) => ({ fecha: r.fecha, cantidadRecetario: r.cantidad_recetario, cantidadContralor: r.cantidad_contralor }));
 }
 
-/**
- * Cheap existence-only version for FASE 10 point 10.3's layout banner --
- * aggregates directly in SQL (count + min) instead of fetching every
- * pending fecha's per-type counts via `listJornadasPendientes` just to
- * throw all but the first one away. `UNION` (not `UNION ALL`) dedupes a
- * fecha that has BOTH an unsigned recetario and contralor asiento, same as
- * `listJornadasPendientes`'s `GROUP BY fecha`; the DP-18d filter (`estado =
- * 'VIGENTE' AND cierre_diario_id IS NULL`) is identical to that query's.
- */
+/** Uses `UNION` (not `UNION ALL`) to deduplicate fechas that have both unsigned recetario and contralor asientos. */
 export async function getResumenPendientes(tx: Prisma.TransactionClient, tenantId: string): Promise<{ cantidad: number; masAntiguaFecha: string | null }> {
   const rows = await tx.$queryRaw<{ cantidad: number; mas_antigua: string | null }[]>`
     SELECT count(*)::int AS cantidad, min(fecha)::text AS mas_antigua
@@ -124,12 +83,7 @@ export async function getResumenPendientes(tx: Prisma.TransactionClient, tenantI
   return { cantidad: row?.cantidad ?? 0, masAntiguaFecha: row?.mas_antigua ?? null };
 }
 
-/**
- * Recetario asientos registered on a pending jornada -- what the DT reviews
- * before signing it. Every estado is listed (an ANULADO asiento is part of
- * what happened that day), even though the firma only attaches the VIGENTE
- * ones. A pending fecha never has a cierre yet, so no `cierreDiarioId` filter.
- */
+/** Lists all estados (including ANULADO) so the DT reviews everything that happened that day, even though firma only attaches VIGENTE ones. */
 export interface AsientoJornadaItem {
   id: string;
   numeroCorrelativo: string;
@@ -204,11 +158,6 @@ export async function listAsientosJornada(tx: Prisma.TransactionClient, filter: 
   };
 }
 
-// ============================================================================
-// 10.1: resolving the signer's OWN vigente designación at `fecha` --
-// resolved SERVER-SIDE, never from client input (user decision 6).
-// ============================================================================
-
 export interface DesignacionVigenteRow {
   id: string;
   matricula: string;
@@ -233,11 +182,6 @@ export async function getDesignacionVigenteEnFecha(
   return rows[0] ?? null;
 }
 
-// ============================================================================
-// Own copy of the password-lockout fields (see module doc comment) --
-// `modules/cierres` cannot import `modules/auth/infrastructure/usuario-repository.ts`.
-// ============================================================================
-
 export interface UsuarioParaPasswordFirma {
   passwordHash: string | null;
   estado: EstadoUsuario;
@@ -254,11 +198,9 @@ export async function cargarUsuarioParaPasswordFirma(tx: Prisma.TransactionClien
 
 export interface PoliticaBloqueo {
   maxIntentos: number;
-  /** Lockout expiry applied when this failure reaches `maxIntentos`. */
   bloqueadoHasta: Date;
 }
 
-/** Atomic increment (audit P3-03), same as `modules/auth/infrastructure/usuario-repository.ts#recordLoginFailure`. Returns the new count. */
 export async function registrarFallaPasswordFirma(tx: Prisma.TransactionClient, usuarioId: string, politica: PoliticaBloqueo): Promise<number> {
   const rows = await tx.$queryRaw<{ intentos_fallidos: number }[]>`
     UPDATE fsj.usuario
@@ -273,10 +215,6 @@ export async function registrarFallaPasswordFirma(tx: Prisma.TransactionClient, 
 export async function registrarExitoPasswordFirma(tx: Prisma.TransactionClient, usuarioId: string, now: Date): Promise<void> {
   await tx.usuario.update({ where: { id: usuarioId }, data: { intentosFallidos: 0, bloqueadoHasta: null, ultimoAcceso: now } });
 }
-
-// ============================================================================
-// 10.1: firmar (calls the SECURITY DEFINER DB function).
-// ============================================================================
 
 export interface FirmarCierreDbInput {
   tenantId: string;
@@ -297,12 +235,6 @@ export interface CierreFirmado {
   fechaFirma: Date;
 }
 
-/**
- * `fsj.cierre_diario_firmar` returns a single row shaped like
- * `fsj.cierre_diario` (a composite RETURNS type) -- selecting its columns
- * straight out of the function call in the FROM clause is the same pattern
- * `tests/db/cierre-diario.test.ts` uses against the raw function.
- */
 export async function firmarCierreDb(tx: Prisma.TransactionClient, input: FirmarCierreDbInput): Promise<CierreFirmado> {
   const rows = await tx.$queryRaw<
     { id: string; fecha: string; cantidad_asientos: number; hash_lote: string; fuera_de_termino: boolean; motivo_demora: string | null; fecha_firma: Date }[]
@@ -330,10 +262,7 @@ export async function firmarCierreDb(tx: Prisma.TransactionClient, input: Firmar
   };
 }
 
-// ============================================================================
-// Migration 0097 (INV-L26): libros whose numbering the cierre of `fecha` fixes -- the same set
-// `fsj.cierre_diario_firmar` fixes: not fixed yet, with an asiento (any estado) on or before the jornada.
-// ============================================================================
+// INV-L26: must match the set fsj.cierre_diario_firmar fixes (unfixed libros with any asiento on or before fecha).
 
 export interface LibroPorFijarNumeracion {
   libroId: string;
@@ -342,9 +271,8 @@ export interface LibroPorFijarNumeracion {
 }
 
 /**
- * `bloquear` takes the cierre's own advisory lock first (`fsj.cierre_diario_firmar` and
- * `fsj.libro_configurar_numeracion` take it too; it is re-entrant within the transaction), so the numbers the DT
- * confirmed cannot change between this read and the signature.
+ * `bloquear` takes the cierre's advisory lock first (re-entrant with `fsj.cierre_diario_firmar` and
+ * `fsj.libro_configurar_numeracion`), so the confirmed numbers cannot change before signing.
  */
 export async function listLibrosPorFijarNumeracion(
   tx: Prisma.TransactionClient,
@@ -367,10 +295,6 @@ export async function listLibrosPorFijarNumeracion(
     ORDER BY l.tipo
   `;
 }
-
-// ============================================================================
-// 10.1/10.2: historial paginado + detalle (comprobante).
-// ============================================================================
 
 export interface CierreListItem {
   id: string;
@@ -441,9 +365,7 @@ export interface AsientoRecetarioComprobante {
   pacienteTexto: string;
   medicoTexto: string;
   formulaTexto: string;
-  /** ANULADO within the jornada: printed as "SI" in the sheet's Anulado column. */
   anulado: boolean;
-  /** "Droga: lote, lote" per droga the asiento's preparaciones used, by droga name (display-only, see `lotesPorAsiento`). */
   lotes: string[];
   estadoVisual: string;
 }
@@ -478,12 +400,8 @@ export interface CierreDetalle {
 }
 
 /**
- * The partida lotes each asiento of the jornada used, for the sheet's Lote column: asiento -> its preparaciones
- * (legacy per-ítem `preparacion_id`, or por-receta `asiento_preparacion`, D8; a RECTIFICATIVO through its original
- * asiento, like `recetaNumeroInterno`) -> `movimiento_stock` EGRESO_PREPARACION -> `partida.lote`. Display-only: not
- * an asiento column, not hashed. Only controlled drogas, psicotrópico or estupefaciente (user decision
- * 2026-10-30). One line per droga, "Droga: lote, lote", by droga name; an asiento without controlled drogas or
- * preparaciones (historic) has no entry.
+ * Display-only (not hashed): lotes of controlled drogas (PSICOTROPICO/ESTUPEFACIENTE) used by each asiento's
+ * preparaciones (including RECTIFICATIVO via its original asiento).
  */
 async function lotesPorAsiento(tx: Prisma.TransactionClient, tenantId: string, fecha: string): Promise<Map<string, string[]>> {
   const rows = await tx.$queryRaw<{ asiento_id: string; droga: string; lotes: string }[]>`
@@ -547,10 +465,8 @@ export async function getCierreDetalle(tx: Prisma.TransactionClient, tenantId: s
   });
   if (!cierre) return null;
 
-  // Every asiento of the jornada, not only the ones attached to the cierre: the firma attaches the VIGENTE ones
-  // (migration 0075), but the sheet lists the ANULADO ones too, marked "SI" in its Anulado column
-  // (openspec/specs/libro-recetario-y-contralor/spec.md, "Impresión"). An asiento can only be anulado before the firma
-  // (INV-L02), so these are exactly the ones anulados within the jornada.
+  // Sheet lists all asientos of the jornada (not only VIGENTE ones attached to the cierre): ANULADO ones are printed
+  // as "SI" (openspec/specs/libro-recetario-y-contralor/spec.md, "Impresión"; INV-L02 forbids annulling after firma).
   const asientosRecetario = await tx.asientoRecetario.findMany({
     where: { tenantId, fechaAsiento: cierre.fecha },
     orderBy: { numeroCorrelativo: "asc" },
@@ -623,14 +539,9 @@ export async function getCierreDetalle(tx: Prisma.TransactionClient, tenantId: s
   };
 }
 
-// ============================================================================
-// 10.2: primera impresión -- fsj_app has column-grant UPDATE(fecha_impresion,
-// impreso_por_id) only, and the DB's own C04 trigger freezes it once set
-// (see migration 0015) -- the `fechaImpresion: null` guard below is a
-// friendly pre-check, not the real backstop.
-// ============================================================================
+// fsj_app only has column-grant UPDATE(fecha_impresion, impreso_por_id), and the DB C04 trigger freezes them once set;
+// the `fechaImpresion: null` filter below is only an app-level pre-check.
 
-/** The oldest signed cierre never printed (print order, ../domain/impresion.ts), or `null`. */
 export async function getPrimerCierreSinImprimir(tx: Prisma.TransactionClient, tenantId: string): Promise<{ id: string; fecha: string } | null> {
   const row = await tx.cierreDiario.findFirst({ where: { tenantId, fechaImpresion: null }, orderBy: { fecha: "asc" }, select: { id: true, fecha: true } });
   return row ? { id: row.id, fecha: row.fecha.toISOString().slice(0, 10) } : null;
@@ -649,20 +560,12 @@ export async function marcarCierreImpreso(tx: Prisma.TransactionClient, tenantId
   return result.count > 0;
 }
 
-// ============================================================================
-// 10.4: reporte de cumplimiento.
-// ============================================================================
-
 export interface CumplimientoItem {
   fecha: string;
   fechaFirma: Date;
   /**
-   * Computed IN SQL as `fsj.jornada_de(fecha_firma, tenant.zona_horaria) - fecha`
-   * -- the SAME source of truth `fsj.cierre_diario_calcular_fuera_de_termino`
-   * uses for `fuera_de_termino` (migration 0038/0018). Deriving this in
-   * JS via `shared/time/jornada.ts#jornadaDe` would silently default to
-   * `America/Argentina/Mendoza` instead of the tenant's actual
-   * `zona_horaria`, which is wrong for any tenant in a different time zone.
+   * Computed in SQL using `tenant.zona_horaria` (not JS `jornadaDe`, which defaults to `America/Argentina/Mendoza`)
+   * so it matches `fsj.cierre_diario_calcular_fuera_de_termino` for any tenant time zone.
    */
   demoraDias: number;
   fueraDeTermino: boolean;
@@ -678,7 +581,6 @@ export interface ReporteCumplimientoFilter {
   fechaHasta?: string;
 }
 
-/** The report's WHERE, shared by the full listing, the paged listing and its counts. */
 function cumplimientoWhere(filter: ReporteCumplimientoFilter): Prisma.Sql {
   return Prisma.sql`
     cd.tenant_id = ${filter.tenantId}::uuid
@@ -687,7 +589,6 @@ function cumplimientoWhere(filter: ReporteCumplimientoFilter): Prisma.Sql {
   `;
 }
 
-/** Every matching row (the CSV export). */
 export async function listCumplimiento(tx: Prisma.TransactionClient, filter: ReporteCumplimientoFilter): Promise<CumplimientoItem[]> {
   return queryCumplimiento(tx, filter, Prisma.empty);
 }
@@ -695,11 +596,10 @@ export async function listCumplimiento(tx: Prisma.TransactionClient, filter: Rep
 export interface CumplimientoPaginado {
   items: CumplimientoItem[];
   total: number;
-  /** Over ALL matching rows, not only the page (the screen's "en término / fuera de término" summary). */
+  /** Total `fueraDeTermino` across all matching rows, not only the current page. */
   fueraDeTermino: number;
 }
 
-/** One page of the report (the screen), plus the totals over every matching row. */
 export async function listCumplimientoPaginado(
   tx: Prisma.TransactionClient,
   filter: ReporteCumplimientoFilter & { page: number; pageSize: number },

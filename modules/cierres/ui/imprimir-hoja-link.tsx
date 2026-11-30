@@ -4,12 +4,8 @@ import type { MouseEvent, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 /**
- * "Imprimir hoja" link: opens the jornada's sheet (`/api/cierres/[id]/pdf`) in a new tab and then refreshes this page,
- * so it never keeps a stale "Sin imprimir" / disabled next day. The PDF route marks the impresión in the same request
- * that renders the sheet, so this page fetches the PDF itself and refreshes once the response arrives -- no guessing
- * how long the other tab takes. The tab is opened synchronously on the click (popup blockers allow it) and receives
- * the PDF when it is ready. If the tab cannot be opened, the plain link opens the sheet and the page refreshes when
- * the user comes back to it.
+ * Opens a blank tab synchronously on click (to avoid popup blockers), fetches the PDF so the page refreshes right
+ * after the route marks the impresión (preventing stale "Sin imprimir" / disabled next-day state), and falls back to plain navigation if blocked.
  */
 export function ImprimirHojaLink({ cierreId, className, children }: { cierreId: string; className: string; children: ReactNode }) {
   const router = useRouter();

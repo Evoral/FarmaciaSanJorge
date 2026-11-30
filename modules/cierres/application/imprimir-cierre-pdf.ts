@@ -1,15 +1,5 @@
 /**
- * `imprimirCierrePdf` -- FASE 10, M13a point 10.2 (PDF del comprobante).
- * `app/api/cierres/[id]/pdf/route.ts` is the ONLY entry point (eslint's
- * `appBoundaryPatterns` forbids `app/**` from importing this module's
- * `infrastructure/` layer directly, same discipline as
- * `modules/libro/application/exportar-libro.ts#exportarLibroPdf`).
- *
- * User decision 5 (2026-09-24): the FIRST print sets
- * `fecha_impresion`/`impreso_por_id` (column-grant UPDATE, only while still
- * NULL -- the DB's own C04 trigger freezes it once set regardless); EVERY
- * print (first or a reprint) is audited via `TipoAccion.IMPRIMIR_CIERRE`
- * (already seeded in the enum, migration 0015-era schema).
+ * The first print sets echa_impresion/impreso_por_id (frozen once set by the DB C04 trigger); every print and reprint is audited.
  */
 import { z } from "zod";
 import { defineQuery, defineCommand, TipoAccion } from "@/shared/usecase";
@@ -67,7 +57,6 @@ const marcarImpresionCommand = defineCommand({
   },
 });
 
-/** The oldest signed jornada never printed, for the screens that offer printing (they disable the later ones). */
 const primerCierreSinImprimirQuery = defineQuery({
   name: "cierres.imprimir.primerPendiente",
   permiso: "cierres.ver",

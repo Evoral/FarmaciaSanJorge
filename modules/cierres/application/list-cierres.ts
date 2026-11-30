@@ -1,7 +1,3 @@
-/**
- * `listCierres` -- FASE 10, M13a point 10.1 (historial paginado, filtros por
- * rango de fechas). Gated on `cierres.ver`.
- */
 import { defineQuery } from "@/shared/usecase";
 import { listCierresFiltro } from "../domain/filtros";
 import type { ListCierresFiltroInput } from "../domain/filtros";

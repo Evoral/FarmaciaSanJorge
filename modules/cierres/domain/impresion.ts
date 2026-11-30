@@ -1,11 +1,10 @@
 /**
- * Print order of the libro's daily sheets (openspec/specs/libro-recetario-y-contralor/spec.md, "Impresión"): the sheets are
- * printed in date order. While a signed jornada has never been printed, no later jornada can be printed (nor
- * reprinted); that one and any earlier one can.
+ * Print order of the libro's daily sheets (openspec/specs/libro-recetario-y-contralor/spec.md, "Impresión"):
+ * while a signed jornada has never been printed, no later jornada can be printed or reprinted.
  */
 import { formatFechaIso } from "@/shared/format/fecha";
 
-/** `primerSinImprimir`: the oldest signed jornada never printed (YYYY-MM-DD), or `null` when every one was. */
+/** `primerSinImprimir`: oldest signed jornada never printed, or `null` if all were printed. */
 export function puedeImprimirJornada(fecha: string, primerSinImprimir: string | null): boolean {
   return primerSinImprimir === null || fecha <= primerSinImprimir;
 }

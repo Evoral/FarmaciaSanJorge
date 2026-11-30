@@ -1,7 +1,3 @@
-/**
- * `getCierreDetalle` -- FASE 10, M13a point 10.1 (detail page `/cierres/[id]`
- * -- comprobante data + print button). Gated on `cierres.ver`.
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { NotFoundError } from "@/shared/errors";

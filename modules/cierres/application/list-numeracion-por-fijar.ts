@@ -1,7 +1,4 @@
-/**
- * `listNumeracionPorFijar` -- migration 0097 (INV-L26). The libros whose first number the cierre of `fecha` would
- * fix, with the number they start at: what the firma form asks the DT to confirm.
- */
+/** INV-L26: libros whose starting number the cierre of `fecha` would permanently fix. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { fechaIso } from "../domain/filtros";

@@ -1,8 +1,3 @@
-/**
- * zod filter schemas for the cierres history/report queries (FASE 10 points
- * 10.1/10.4). Pure validation, no I/O -- same composition discipline as
- * `modules/libro/domain/filtros.ts`.
- */
 import { z } from "zod";
 import { fechaIso } from "@/shared/validation";
 
@@ -21,7 +16,6 @@ export const listCierresFiltro = z.object({
 
 export type ListCierresFiltro = z.infer<typeof listCierresFiltro>;
 
-/** Recetario asientos of one pending jornada (the DT's pre-firma review). */
 export const listAsientosJornadaFiltro = z.object({
   fecha: fechaIso,
   ...paginacion,
@@ -30,7 +24,6 @@ export const listAsientosJornadaFiltro = z.object({
 export type ListAsientosJornadaFiltroInput = z.input<typeof listAsientosJornadaFiltro>;
 export type ListCierresFiltroInput = z.input<typeof listCierresFiltro>;
 
-/** Same shape, without pagination -- the report/export walk every matching row (bounded, see `reporte-cumplimiento.ts`). */
 export const reporteCumplimientoFiltro = z.object({
   fechaDesde: fechaIso.optional(),
   fechaHasta: fechaIso.optional(),
@@ -39,7 +32,6 @@ export const reporteCumplimientoFiltro = z.object({
 export type ReporteCumplimientoFiltro = z.infer<typeof reporteCumplimientoFiltro>;
 export type ReporteCumplimientoFiltroInput = z.input<typeof reporteCumplimientoFiltro>;
 
-/** The on-screen report: one page at a time (the CSV export keeps using the unpaged filter above). */
 export const reporteCumplimientoPaginadoFiltro = reporteCumplimientoFiltro.extend(paginacion);
 
 export type ReporteCumplimientoPaginadoFiltroInput = z.input<typeof reporteCumplimientoPaginadoFiltro>;
