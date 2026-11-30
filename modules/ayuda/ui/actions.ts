@@ -1,16 +1,5 @@
 "use server";
 
-/**
- * Server Actions for chat-ayuda (CA9, CA11, CA13, CA14).
- *
- * Placed in `modules/ayuda/ui/actions.ts` per repo convention:
- * the 22 existing modules keep their actions in `modules/<m>/ui/actions.ts`,
- * and the chat UI in `modules/ayuda/ui/` must not import from `app/`.
- *
- * Exports ONLY these two actions:
- * - `consultarAyudaAction`
- * - `calificarRespuestaAyudaAction`
- */
 import { getLogger } from "@/shared/logging/logger";
 import { actionError, type ActionErrorState } from "@/shared/ui/action-error";
 import {

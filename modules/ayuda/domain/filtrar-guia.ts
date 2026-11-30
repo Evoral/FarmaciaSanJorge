@@ -1,11 +1,6 @@
 /**
- * Filters the global help guide to the entries permitted for the active session (CA3).
- *
- * Rules:
- * - An entry passes only if the session holds EVERY permiso listed in `entrada.permisos` (CA3).
- * - Fail-closed: an entry with an empty `permisos` list is excluded because
- *   `[].every(...)` would evaluate to true and leak the entry to unauthorized roles.
- * - Preserves the original guide order.
+ * Fail-closed: entries with empty `permisos` are excluded because `[].every(...)`
+ * is true and would leak them to unauthorized roles.
  */
 import type { Permiso } from "@/shared/auth/authorize";
 import type { EntradaGuia, GuiaAyuda } from "./guia";

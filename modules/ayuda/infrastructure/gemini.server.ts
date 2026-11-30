@@ -1,9 +1,6 @@
 /**
- * Google Gemini model infrastructure for chat-ayuda (CA1, CA4, CA5, CA8, CA11).
- *
- * Pinned SDK: @google/genai@2.10.0.
- * Server-only: this is the ONLY runtime module allowed to read GEMINI_API_KEY.
- * Never logs sensitive data (patient data, prescription data, prompts, keys, or answers).
+ * Only runtime module allowed to read `GEMINI_API_KEY`. Never log prompts,
+ * keys, answers, or patient/prescription data.
  */
 import "server-only";
 import {
@@ -41,10 +38,6 @@ export class ErrorProveedorAyuda extends Error {
   }
 }
 
-/**
- * Checks whether the Gemini API key is configured.
- * Exported for phase 6 (app shell gating) so the key itself never leaves this file.
- */
 export function ayudaConfigurada(): boolean {
   const env = getEnv();
   return (
@@ -106,11 +99,6 @@ export type ParametrosConsultaModelo = {
   readonly permitirDetalle: boolean;
 };
 
-/**
- * Queries the Gemini model with structured output, low temperature, and lowest thinking level.
- *
- * Precondition: `idsPermitidos` must not be empty.
- */
 export async function consultarModeloAyuda({
   contexto,
   idsPermitidos,

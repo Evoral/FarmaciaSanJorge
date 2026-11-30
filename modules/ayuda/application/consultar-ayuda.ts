@@ -1,14 +1,6 @@
 /**
- * Query use case for help chat (CA1, CA3, CA4, CA7, CA8, CA9, CA10, CA11, CA12).
- *
- * Runs entirely in `prepare` outside any database transaction:
- * - Filters guide entries to those permitted for `session.permisos`.
- * - If no entries are permitted, returns `fuera_de_opciones` immediately without calling the model.
- * - Queries the model with `permitirDetalle: true`.
- * - If the model indicates `necesitaDetalle` for an entry outside focus, issues a single follow-up query.
- * - Resolves the raw model output into a validated answer with routes sourced from the guide.
- * - Catches provider errors (`ErrorProveedorAyuda`) and invalid outputs, mapping them to `error`
- *   with `MENSAJE_AYUDA_NO_DISPONIBLE` without throwing.
+ * Runs in `prepare` so the external LLM call stays outside any DB transaction
+ * (openspec/changes/chat-ayuda/).
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";

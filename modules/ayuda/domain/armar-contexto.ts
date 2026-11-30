@@ -1,8 +1,7 @@
 /**
- * Context serialization and prompt assembly for the help chat LLM (CA4, CA5, CA7, CA8, CA9, CA10, CA12).
- *
- * Enforces strict token and character bounds (defense in depth before the application layer's zod validation).
- * Assembles a byte-identical system prompt prefix for identical permission sets to leverage provider caching.
+ * Builds the LLM prompt context (openspec/changes/chat-ayuda/): only permitted
+ * guide entries, question, and bounded history are sent—never tenant/patient data.
+ * `sistema` is deterministic per permission set to leverage provider prompt caching.
  */
 import type { EntradaGuia } from "./guia";
 
@@ -63,22 +62,13 @@ function normalizarCampoIndice(texto: string): string {
     .trim();
 }
 
-/**
- * Builds the provider-agnostic prompt context.
- *
- * - `sistema`: Fixed rules plus header and the index of permitted entries, one entry per line,
- *   sorted by code-unit ordering of `id`. Byte-identical across turns for the same permitted set.
- * - `turnos`: Truncated history messages followed by the final user turn containing labelled sections:
- *   focus entry with details (or "Entrada en foco: ninguna" if omitted or not permitted, CA7)
- *   and the user question.
- */
 export function armarContexto({
   permitidas,
   foco,
   historial,
   pregunta,
 }: ParametrosArmarContexto): ContextoAyuda {
-  // Deterministic code-unit sort
+  // Code-unit sort (not localeCompare) keeps the system prompt byte-identical for caching.
   const entradasOrdenadas = [...permitidas].sort((a, b) =>
     a.id < b.id ? -1 : a.id > b.id ? 1 : 0
   );

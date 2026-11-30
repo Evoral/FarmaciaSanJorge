@@ -1,9 +1,6 @@
 /**
- * Global Help Guide Entries (CA2, design.md "Guide data model", "Initial content").
- *
- * The guide is global across all tenants, versioned with the code.
- * Every field is strictly checked against the UI source code and static routes.
- * A change to any user flow must update its corresponding entry in the same commit.
+ * Global help guide (openspec/changes/chat-ayuda/). Must stay in sync with
+ * UI copy and static routes when user flows change.
  */
 import type { GuiaAyuda } from "./guia";
 

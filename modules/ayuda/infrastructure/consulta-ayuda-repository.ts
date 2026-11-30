@@ -1,15 +1,6 @@
 /**
- * Prisma-backed access to `fsj.consulta_ayuda` (migration 0109).
- *
- * Tenant-scoped: every function runs inside an ALREADY OPEN tenant transaction
- * (`tx`, handed in by `shared/usecase.ts`), so RLS already restricts every
- * statement to the session's tenant; `tenantId` is still passed on writes
- * and used as defense-in-depth on updates.
- *
- * CA13 / CA14:
- * - Insert on each chat turn (or failure).
- * - Column-level update on `util` for the user's own row.
- * - No read, list, or delete functions exist (owner reviews via SQL).
+ * Append-only persistence for `fsj.consulta_ayuda` (plus `util` rating);
+ * no read/list/delete functions exist because the owner reviews logs via SQL.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import type { ResultadoConsulta } from "../domain/consulta-ayuda";

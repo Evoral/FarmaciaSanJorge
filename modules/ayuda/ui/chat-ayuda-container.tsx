@@ -1,16 +1,5 @@
 "use client";
 
-/**
- * Container component for chat-ayuda (CA1, CA4b, CA6, CA7, CA9, CA11, CA14).
- *
- * Owns client state:
- * - `conversacionId` (UUID generated once per panel session)
- * - `mensajes` list
- * - `foco` (entrada.id of the last respondida answer, CA7)
- * - form input, pending state, and field error marking (CA9, CA11)
- * - "¿Te sirvió?" rating feedback state with toast on failure (CA14)
- * - open/close, focus management, and Escape key listener
- */
 import {
   useActionState,
   useCallback,
@@ -53,7 +42,6 @@ export function ChatAyudaContainer() {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Focus question input on open; close on Escape
   useEffect(() => {
     if (!open) return;
     inputRef.current?.focus();
@@ -75,7 +63,6 @@ export function ChatAyudaContainer() {
     };
   }, [open]);
 
-  // Scroll to bottom on new messages or when opened
   useEffect(() => {
     if (open) {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -91,7 +78,6 @@ export function ChatAyudaContainer() {
         return { status: "idle" };
       }
 
-      // Build historial from previous non-error turns
       const historial = mensajes
         .filter(
           (m) =>
@@ -106,7 +92,6 @@ export function ChatAyudaContainer() {
 
       const userMsgId = crypto.randomUUID();
 
-      // Append user message immediately
       setMensajes((prev) => [
         ...prev,
         { id: userMsgId, rol: "usuario", texto: pregunta },
@@ -133,7 +118,6 @@ export function ChatAyudaContainer() {
         return { status: "error", message: MENSAJE_AYUDA_NO_DISPONIBLE };
       }
 
-      // Action validation or authorization error
       if ("status" in res) {
         setMensajes((prev) => [
           ...prev.filter((m) => m.id !== userMsgId),
@@ -144,11 +128,9 @@ export function ChatAyudaContainer() {
             texto: res.message,
           },
         ]);
-        // Keep typed question in field on error (CA9, CA11)
         return res;
       }
 
-      // Provider failure (returned as resultado ConsultaAyuda with tipo "error")
       if (res.tipo === "error") {
         setMensajes((prev) => [
           ...prev.filter((m) => m.id !== userMsgId),
@@ -159,11 +141,9 @@ export function ChatAyudaContainer() {
             texto: res.respuesta,
           },
         ]);
-        // Keep typed question in field on error (CA11)
         return { status: "error", message: res.respuesta };
       }
 
-      // Answered response: updates focus entry (CA7)
       if (res.tipo === "respondida" && res.entrada) {
         setFoco(res.entrada.id);
         setMensajes((prev) => [
@@ -178,7 +158,6 @@ export function ChatAyudaContainer() {
           },
         ]);
       } else {
-        // fuera_de_opciones: focus unchanged (CA4b, CA7)
         setMensajes((prev) => [
           ...prev,
           {
@@ -191,14 +170,12 @@ export function ChatAyudaContainer() {
         ]);
       }
 
-      // Clear field only on success
       setTextoPregunta("");
       return { status: "success" };
     },
     { status: "idle" }
   );
 
-  // Automatically mark invalid fields on form error (e.g. pregunta too long, CA9)
   useFieldErrors(
     formRef,
     state.status === "error" && state.fields ? state.fields : undefined
@@ -222,7 +199,6 @@ export function ChatAyudaContainer() {
 
   const handleCalificar = useCallback(
     async (consultaId: string, util: boolean) => {
-      // Mark as sending/rated immediately
       setCalificaciones((prev) => ({ ...prev, [consultaId]: "enviando" }));
 
       try {
@@ -232,7 +208,6 @@ export function ChatAyudaContainer() {
         });
 
         if (res.status === "error") {
-          // Re-enable buttons on failure
           setCalificaciones((prev) => {
             const next = { ...prev };
             delete next[consultaId];
@@ -246,7 +221,6 @@ export function ChatAyudaContainer() {
           }));
         }
       } catch {
-        // Re-enable buttons on failure
         setCalificaciones((prev) => {
           const next = { ...prev };
           delete next[consultaId];

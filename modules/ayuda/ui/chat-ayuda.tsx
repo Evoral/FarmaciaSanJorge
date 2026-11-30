@@ -1,19 +1,6 @@
 "use client";
 
-/**
- * Presentational component for chat-ayuda (CA1, CA4b, CA6, CA9, CA11, CA14).
- *
- * Pure rendering: receives state and callbacks from `ChatAyudaContainer`.
- * Uses app skin classes only:
- * - `panel`, `panel-header`, `panel-body`
- * - `btn`, `btn-primary`, `btn-secondary`, `btn-ghost`, `btn-sm`, `btn-icon`
- * - `input`, `field`, `field-label`, `field-help`
- * - `alert`, `alert-info`, `alert-danger`
- * - `spinner`
- *
- * Renders plain text only for model responses (`whitespace-pre-line`),
- * never markdown, never `dangerouslySetInnerHTML`.
- */
+// Model responses render as plain text only (no markdown or HTML) to prevent XSS.
 import type { FormEvent, RefObject } from "react";
 import Link from "next/link";
 import {
@@ -94,7 +81,6 @@ export function ChatAyuda({
 }: ChatAyudaProps) {
   return (
     <>
-      {/* Floating button (visible when closed) */}
       {!open ? (
         <button
           ref={triggerRef}
@@ -110,7 +96,6 @@ export function ChatAyuda({
         </button>
       ) : null}
 
-      {/* Phone bottom sheet backdrop (hidden on md+) */}
       {open ? (
         <div
           className="filter-drawer-backdrop md:hidden"
@@ -119,7 +104,6 @@ export function ChatAyuda({
         />
       ) : null}
 
-      {/* Help panel: bottom sheet on phones, non-modal side panel on md+ */}
       {open ? (
         <section
           ref={panelRef}
@@ -128,7 +112,6 @@ export function ChatAyuda({
           aria-label="Chat de ayuda"
           className="panel fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col overflow-hidden rounded-t-xl rounded-b-none border-b-0 shadow-2xl md:inset-auto md:bottom-6 md:right-6 md:h-[34rem] md:max-h-[85vh] md:w-96 md:rounded-lg md:border-b md:shadow-xl"
         >
-          {/* Header */}
           <div className="panel-header flex items-center justify-between border-b border-zinc-100 px-4 py-3">
             <div className="flex items-center gap-2">
               <CircleHelp className="size-4 text-primary" aria-hidden />
@@ -144,7 +127,6 @@ export function ChatAyuda({
             </button>
           </div>
 
-          {/* Messages list */}
           <div
             className="flex-1 space-y-3 overflow-y-auto p-4"
             role="log"
@@ -208,7 +190,6 @@ export function ChatAyuda({
                     </div>
                   ) : null}
 
-                  {/* Rating control for respondida and fuera_de_opciones with consultaId */}
                   {(m.tipo === "respondida" || m.tipo === "fuera_de_opciones") &&
                   m.consultaId ? (
                     <CalificacionItem
@@ -231,7 +212,6 @@ export function ChatAyuda({
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Form */}
           <form
             ref={formRef}
             onSubmit={onSubmit}

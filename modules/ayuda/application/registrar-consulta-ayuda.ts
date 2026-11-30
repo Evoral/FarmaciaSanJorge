@@ -1,9 +1,3 @@
-/**
- * Command use case to persist each chat turn (CA11, CA13).
- *
- * Audit: skipped because `fsj.consulta_ayuda` is itself the immutable audit log
- * of help interactions.
- */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { LIMITES_AYUDA } from "../domain/armar-contexto";

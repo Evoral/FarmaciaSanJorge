@@ -1,10 +1,3 @@
-/**
- * Command use case to rate a recorded help response (CA14).
- *
- * Enforces ownership: only updates the caller's own consultation row
- * (`usuarioId = session.usuario.id`, `tenantId = session.tenantId`).
- * Any mismatch or non-existent record results in a NotFoundError.
- */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { NotFoundError } from "@/shared/errors";

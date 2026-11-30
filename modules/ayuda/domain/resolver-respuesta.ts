@@ -1,6 +1,3 @@
-/**
- * Resolution of model output against permitted guide entries (CA4b, CA6, CA8, CA11).
- */
 import type { EntradaGuia } from "./guia";
 
 export type SalidaModelo = {
@@ -36,16 +33,8 @@ export type RespuestaResuelta =
     };
 
 /**
- * Validates and maps raw model output against the permitted guide entries.
- *
- * Rules:
- * - If `entradaId === null`, returns `fuera_de_opciones` with `CARTEL_FUERA_DE_OPCIONES`,
- *   completely ignoring whatever text the model produced (CA4b).
- * - If `entradaId` is present in `permitidas`, returns `respondida` with `titulo` and `ruta`
- *   derived directly from the server guide (never trusting routes from model text, CA6).
- *   If the model's text is blank, falls back to the entry's `pasos`.
- * - If `entradaId` is not in `permitidas`, returns `invalida`. The application layer treats
- *   this as a provider failure (resultado 'error', CA11).
+ * Trust boundary: ignores model text when `entradaId === null`, and derives
+ * `titulo`/`ruta` strictly from `permitidas` (never from model output).
  */
 export function resolverRespuesta(
   salida: SalidaModelo,
@@ -77,15 +66,6 @@ export function resolverRespuesta(
   };
 }
 
-/**
- * Determines whether a second LLM query is required to fetch details for a non-focus entry (CA8).
- *
- * Fail-closed: returns true only when:
- * - `salida.necesitaDetalle` is true, AND
- * - `salida.entradaId` is non-null, AND
- * - `salida.entradaId` is different from `focoId`, AND
- * - `salida.entradaId` belongs to `permitidas`.
- */
 export function requiereSegundaConsulta(
   salida: SalidaModelo,
   focoId: string | null | undefined,
