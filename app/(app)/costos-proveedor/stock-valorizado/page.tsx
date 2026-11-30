@@ -1,11 +1,14 @@
 /**
- * `/reportes/stock-valorizado`: uses `excluirVencidas=1` instead of `incluirVencidas=0` (still honored for old links)
+ * `/costos-proveedor/stock-valorizado`: uses `excluirVencidas=1` instead of `incluirVencidas=0` (still honored for old links)
  * because a checkbox ON by default cannot be turned off in a GET form (unchecked sends nothing).
  */
 import Link from "next/link";
 import { Coins, Download, FileDown, Info, SearchX, X } from "lucide-react";
 import { reporteValorizado } from "@/modules/stock/application/reporte-valorizado";
 import { buscarDrogasValorizadoAction } from "@/modules/stock/ui/buscar-drogas-valorizado-action";
+import { CostosTabs } from "@/modules/costos-proveedor/ui/costos-tabs";
+import { can } from "@/shared/auth/authorize";
+import { requireSession } from "@/shared/auth/session";
 import { getCatalogoUnidades } from "@/modules/unidades/application/catalogo-unidades";
 import { formatCantidadesFila, type ModoCantidad } from "@/shared/format/cantidad";
 import { formatVencimientoLote } from "@/shared/format/fecha";
@@ -47,7 +50,7 @@ function FilaTotal({ etiqueta, monto, fuerte = false }: { etiqueta: string; mont
 }
 
 export default async function StockValorizadoPage({ searchParams }: StockValorizadoPageProps) {
-  const params = await searchParams;
+  const [params, session] = await Promise.all([searchParams, requireSession()]);
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
   const incluirVencidas = !(params.excluirVencidas === "1" || params.incluirVencidas === "0");
   const soloConSaldo = params.soloConSaldo === "1";
@@ -65,7 +68,7 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
     if (soloConSaldo) qs.set("soloConSaldo", "1");
     if (modo === "base") qs.set("unidades", "base");
     qs.set("page", String(targetPage));
-    return `/reportes/stock-valorizado?${qs.toString()}`;
+    return `/costos-proveedor/stock-valorizado?${qs.toString()}`;
   }
 
   /** The report's URL without one filter (the others kept). */
@@ -76,7 +79,7 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
     if (soloConSaldo && param !== "soloConSaldo") qs.set("soloConSaldo", "1");
     if (modo === "base") qs.set("unidades", "base");
     const query = qs.toString();
-    return query ? `/reportes/stock-valorizado?${query}` : "/reportes/stock-valorizado";
+    return query ? `/costos-proveedor/stock-valorizado?${query}` : "/costos-proveedor/stock-valorizado";
   }
 
   function exportHref(kind: "xlsx" | "pdf"): string {
@@ -87,7 +90,7 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
     return `/api/stock/valorizado/export/${kind}?${qs.toString()}`;
   }
 
-  const limpiarHref = modo === "base" ? "/reportes/stock-valorizado?unidades=base" : "/reportes/stock-valorizado";
+  const limpiarHref = modo === "base" ? "/costos-proveedor/stock-valorizado?unidades=base" : "/costos-proveedor/stock-valorizado";
 
   const subtotalPorDroga = new Map(result.subtotales.map((s) => [s.drogaId, s]));
   const filasPorDroga = new Map<string, number>();
@@ -106,9 +109,9 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
   const hayFiltros = chips.length > 0;
 
   return (
-    <div className="page list-view">
+    <>
       <PageHeader
-        breadcrumbs={[{ label: "Inicio", href: "/" }, { label: "Reportes", href: "/reportes" }, { label: "Stock valorizado" }]}
+        breadcrumbs={[{ label: "Inicio", href: "/" }, { label: "Costos de proveedores", href: "/costos-proveedor" }, { label: "Stock valorizado" }]}
         title="Stock valorizado"
         description="El valor del stock de cada partida, con subtotales por droga."
         actions={
@@ -124,6 +127,8 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
           </>
         }
       />
+
+      <CostosTabs activa="stock-valorizado" puedeGestionar={can(session, "costos.proveedor.gestionar")} />
 
       <div className="mb-4 flex flex-wrap items-stretch gap-4">
         <div className="panel flex min-w-[14rem] flex-col justify-center px-5 py-4">
@@ -286,6 +291,6 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
           <Pagination page={page} pageSize={PAGE_SIZE} total={result.total} hrefFor={pageHref} label="Paginación de stock valorizado" />
         </div>
       </div>
-    </div>
+    </>
   );
 }

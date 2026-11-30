@@ -109,6 +109,11 @@ const nextConfig: NextConfig = {
         destination: "/proveedores/:id/historial",
         permanent: false,
       },
+      {
+        source: "/reportes/stock-valorizado",
+        destination: "/costos-proveedor/stock-valorizado",
+        permanent: false,
+      },
     ];
   },
   async headers() {

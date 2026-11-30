@@ -460,8 +460,8 @@ export const GUIA_AYUDA: GuiaAyuda = [
     id: "reportes.valorizado",
     titulo: "Stock valorizado",
     permisos: ["stock.valorizado.ver"],
-    ruta: "/reportes/stock-valorizado",
-    pasos: "Entrá a Reportes en el menú y elegí Stock valorizado para ver el valor monetario del inventario por partida.",
+    ruta: "/costos-proveedor/stock-valorizado",
+    pasos: "Entrá a Costos de proveedores en el menú y elegí la pestaña Stock valorizado para ver el valor monetario del inventario por partida.",
     detalles: [
       {
         tema: "Excluir vencidas",

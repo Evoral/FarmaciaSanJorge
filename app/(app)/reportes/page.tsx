@@ -2,7 +2,7 @@
  * `/reportes`: each entry is gated on its target query's permiso; ADM deliberately lacks `reportes.ver` (no patient
  * data) and usuarios live under `/admin/accesos/usuarios`.
  */
-import { ArrowLeftRight, ClipboardList, Coins, FileSignature, FileText, ShieldCheck } from "lucide-react";
+import { ArrowLeftRight, ClipboardList, FileSignature, FileText, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { requireSession } from "@/shared/auth/session";
 import { can } from "@/shared/auth/authorize";
@@ -23,9 +23,6 @@ export default async function ReportesPage() {
   const entries: ReporteEntry[] = [];
   if (can(session, "reportes.ver")) {
     entries.push({ href: "/reportes/recetas", titulo: "Recetas por estado", descripcion: "Conteos por estado y listado filtrado por fecha de ingreso.", icon: <ClipboardList /> });
-  }
-  if (can(session, "stock.valorizado.ver")) {
-    entries.push({ href: "/reportes/stock-valorizado", titulo: "Stock valorizado", descripcion: "Valorizado al costo actual de cada partida, con subtotales por droga.", icon: <Coins /> });
   }
   if (can(session, "stock.ver")) {
     entries.push({ href: "/reportes/kardex", titulo: "Kardex de movimientos", descripcion: "Movimientos de stock filtrables por droga, tipo y rango de fechas.", icon: <ArrowLeftRight /> });

@@ -117,7 +117,6 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   // "Reportes" excludes dedicated nav entries and `reportes.usuarios` (which lives under "Usuarios y accesos").
   const puedeReportes =
     can(session, "reportes.ver") ||
-    can(session, "stock.valorizado.ver") ||
     can(session, "stock.ver") ||
     can(session, "cierres.reporte") ||
     can(session, "reportes.auditoria");
