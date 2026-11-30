@@ -1,6 +1,5 @@
 "use server";
 
-/** Server Actions for `/admin/configuracion/precios` (FASE 4 point 4.6) and `/recetas/[id]/items/[itemId]/cotizacion` (FASE 7 point 7.4). */
 import { revalidatePath } from "next/cache";
 import { guardarReglaPrecio } from "@/modules/precios/application/guardar-regla-precio";
 import { calcularCotizacionItem } from "@/modules/precios/application/calcular-cotizacion";
@@ -13,9 +12,7 @@ function fromError(error: unknown, fallback: string): PreciosActionState {
 
 export async function guardarReglaPrecioAction(_prevState: PreciosActionState, formData: FormData): Promise<PreciosActionState> {
   try {
-    // One row per tramo, in order: `tramoCostoHasta` is "" for the open-ended
-    // last tramo (rendered as a hidden input) -- "" anywhere means "sin tope",
-    // and the use case rejects it on any tramo but the last.
+    // "" represents the open-ended "sin tope" tramo (rendered as a hidden input on the last row).
     const costosHasta = formData.getAll("tramoCostoHasta").map((v) => String(v).trim());
     const margenes = formData.getAll("tramoMargen").map((v) => String(v));
     await guardarReglaPrecio({

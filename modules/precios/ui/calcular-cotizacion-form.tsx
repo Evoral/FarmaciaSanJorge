@@ -1,6 +1,5 @@
 "use client";
 
-/** `/recetas/[id]/items/[itemId]/cotizacion`'s "calcular" button (FASE 7 point 7.4). */
 import { calcularCotizacionAction } from "./actions";
 import { SimpleForm } from "@/shared/ui/simple-form";
 

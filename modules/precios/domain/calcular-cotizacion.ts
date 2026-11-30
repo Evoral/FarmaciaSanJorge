@@ -1,47 +1,11 @@
 /**
- * `calcularCotizacion` (M10, FASE 7 point 7.4, DP-09 RESUELTA). Pure
- * function, NO I/O, NO Prisma -- same discipline as
- * modules/elaboracion/domain/calcular-ficha-tecnica.ts and
- * modules/stock/domain/reparto.ts.
- *
- * ============================================================================
- * Cost basis (kept in exactly this one function so it can change without
- * hunting call sites):
- * ============================================================================
- * ONE source (openspec/specs/costos-proveedor/spec.md R25-R27, 2026-10-28):
- * the línea's droga's usable costo de proveedor (the caller looked it up and
- * passes it as `costoProveedor`). The línea costs the WHOLE required quantity
- * (in the droga's unidad base) x that costo, whether or not there is stock.
- * A droga WITHOUT a costo de proveedor has NO price: the línea is not costed
- * and its droga is listed in `drogasSinPrecio`; the item then has no price at
- * all (callers refuse it -- never the precio mínimo over a partial cost).
- * Exception (R38, openspec/changes/lotes-elaborados): a droga without one
- * but with a fórmula whose components all have one is priced from it
- * (`costoFormula`, fuente FORMULA); otherwise its components without one are
- * named instead of the droga.
- *
- * Partidas set the physical quantity priced (the first lot in consumption
- * order converts the active required through its potencia or U.I./g, as the
- * preparation will weigh it) and the stock: the `faltante` ("not enough stock
- * to prepare it", informational, R28) and, in the cumulative presupuesto, the
- * stock simulation. The split REUSES
- * `modules/preparaciones/domain/potencia.ts#proponerRepartoActivo` (open
- * partida first, then earliest expiry, expired excluded); when the eligible
- * balance is short it asks for what it covers, and the gap is the `faltante`. Nothing is reserved, locked, or written
- * (INV-R02) -- this function does not even know a database exists.
- *
- * Manual-enrase and different-magnitud líneas are never costed (R29): they
- * contribute 0 and set `esParcial`; a quantity is NEVER invented for them.
- * The tramo margin and precio mínimo apply to the costo de insumos WITH IVA
- * (R31, R7a): each línea gets its costo's own alícuota (`costoUnitarioConIva`).
- * `subtotal` / `costoInsumos` stay net, `subtotalConIva` /
- * `costoInsumosConIva` carry the IVA; both are stored.
- *
- * Units: a línea's `cantidadAPesar` is in the línea's unit (its magnitud's
- * base, e.g. g); partidas and the costo unitario are in the droga's unidad
- * base (e.g. mg). The required quantity is converted before costing and
- * splitting; `cantidadRequerida` and `faltante` are reported back in the
- * línea's unit (`unidadSimbolo`).
+ * Cost basis (openspec/specs/costos-proveedor/spec.md, R25-R29, R31, R7a):
+ * - Each non-manual línea is costed at its whole required physical quantity (first eligible lot's potencia / U.I./g)
+ *   x costo de proveedor (or fórmula components, openspec/changes/lotes-elaborados, R38); without either,
+ *   `drogasSinPrecio` is populated and callers must refuse the price.
+ * - Partidas only determine physical quantity and informational `faltante` (no reservation/locking, INV-R02).
+ * - Manual-enrase and incompatible-magnitud líneas contribute 0 and set `esParcial`.
+ * - Tramo margin and precio mínimo apply to `costoInsumosConIva`; both net and with-IVA totals are stored.
  */
 import { Decimal, dec } from "@/shared/decimal";
 import { convertirCantidad, mismaMagnitud, type UnidadDeConversion } from "@/shared/decimal/convertir-unidad";
@@ -51,10 +15,10 @@ import { factorDePartida, fisicoParaActivo, proponerRepartoActivo } from "@/modu
 import { calcularPrecioFinal } from "./regla-precio";
 import type { ReglasPrecio } from "./regla-precio";
 
-/** A partida as the repository reads it. `costoUnitario` no longer prices anything (R27): only the stock matters here. */
+/** `costoUnitario` is unused for pricing (R27); only stock and potency/activity matter. */
 export interface PartidaCosteo extends PartidaDisponible {
   costoUnitario: Decimal | string;
-  /** Migration 0133: declared activity (U.I./g), `null` for gram lots. */
+  /** Declared activity (U.I./g), `null` for gram lots. */
   actividadDeclarada?: string | null;
   /** Declared purity in percent, `null` = 100 %; above 100 an extract ratio (300 = 3:1). */
   potenciaDeclarada?: string | null;
@@ -74,10 +38,7 @@ export interface LineaCosteoInput {
   unidadStock: UnidadDeConversion;
   esEnraseManual: boolean;
   orden: number;
-  /**
-   * The costo de proveedor chosen for this línea's droga (R26), or `null`/absent when it has none (-> no price, R27).
-   * Chosen by the caller (application layer); this module only applies it.
-   */
+  /** Chosen costo de proveedor (R26), or `null` when absent (-> no price, R27). */
   costoProveedor?: CostoProveedorCosteo | null;
   /** R38: without `costoProveedor`, the cost from the droga's fórmula (every component with a costo de proveedor). */
   costoFormula?: CostoFormulaCosteo | null;
@@ -85,10 +46,7 @@ export interface LineaCosteoInput {
   componentesSinCosto?: readonly string[];
 }
 
-/**
- * R38: the cost a `FORMULA` línea is priced with -- what its fórmula's components cost from their costos de proveedor,
- * per the droga's unidad base -- and what the snapshot keeps (R32). Chosen by the caller, like `costoProveedor`.
- */
+/** R38: cost from the droga's fórmula components (per the droga's unidad base), stored in the snapshot. */
 export interface CostoFormulaCosteo {
   /** The fórmula's quantity of the product (the droga's unidad base) the components are for. */
   cantidadReferencia: string;
@@ -98,9 +56,8 @@ export interface CostoFormulaCosteo {
 }
 
 /**
- * The costo de proveedor a `PROVEEDOR` línea is priced with: what the cotización needs to compute and what the
- * snapshot keeps (R32). `costoUnitario` is per the droga's unidad base (same convention as a partida's); the
- * `precioInformado` / `unidadPrecioSimbolo` are the price as written on the supplier's list, for display.
+ * R32: snapshot of the supplier cost; `costoUnitario` is per the droga's unidad base, while
+ * `precioInformado`/`unidadPrecioSimbolo` are for display.
  */
 export interface CostoProveedorCosteo {
   costoProveedorId: string;
@@ -109,10 +66,7 @@ export interface CostoProveedorCosteo {
   precioInformado: string;
   unidadPrecioSimbolo: string;
   costoUnitario: string;
-  /**
-   * R7a: the costo's alícuota and both prices with it; the línea is priced with `costoUnitarioConIva`. ABSENT in every
-   * snapshot calculated before migration 0107 (those were priced without IVA).
-   */
+  /** R7a: `costoUnitarioConIva` is used for pricing; absent in legacy snapshots priced without IVA. */
   alicuotaIva?: string;
   precioInformadoConIva?: string;
   costoUnitarioConIva?: string;
@@ -120,10 +74,7 @@ export interface CostoProveedorCosteo {
   fechaPrecio: string;
 }
 
-/**
- * Where a línea's cost came from: its costo de proveedor (R25) or, without one, its fórmula's components' (R38).
- * `PARTIDAS` only in snapshots calculated before 2026-10-28 (R27).
- */
+/** `PARTIDAS` only exists in legacy snapshots; new calculations use `PROVEEDOR` (R25) or `FORMULA` (R38). */
 export type FuenteCosto = "PROVEEDOR" | "FORMULA" | "PARTIDAS";
 
 export interface PartidaUsadaDetalle {
@@ -146,23 +97,14 @@ export interface LineaCotizacionDetalle {
   partidas: PartidaUsadaDetalle[];
   /** Net of IVA. */
   subtotal: string;
-  /** R7a: the alícuota applied (percent) and the subtotal with it. ABSENT in every snapshot calculated before migration 0107. */
+  /** R7a: absent in legacy snapshots priced without IVA. */
   alicuotaIva?: string;
   subtotalConIva?: string;
-  /**
-   * In the línea's unit. Present (and > 0) when the eligible stock does not cover the línea: informational ("not
-   * enough stock to prepare it", R28). In a snapshot calculated before 2026-10-28, on a `PARTIDAS` línea it meant
-   * "could not be fully costed" (`esIncompleta`).
-   */
+  /** In the línea's unit. Informational ("not enough stock", R28); in legacy `PARTIDAS` snapshots it meant uncostable (`esIncompleta`). */
   faltante: string | null;
-  /**
-   * Always written by calculations from this feature on. ABSENT in every snapshot calculated before it: readers treat
-   * a missing `fuente` as `PARTIDAS` (R32, see `leerDetalleCotizacion`).
-   */
+  /** Absent in legacy snapshots; readers default it to `PARTIDAS` (R32, `leerDetalleCotizacion`). */
   fuente?: FuenteCosto;
-  /** Only on a `PROVEEDOR` línea: the costo de proveedor it was priced with (R32). */
   costoProveedor?: CostoProveedorCosteo;
-  /** Only on a `FORMULA` línea: the fórmula's cost it was priced with (R38). */
   costoFormula?: CostoFormulaCosteo;
 }
 
@@ -170,10 +112,9 @@ export interface CotizacionDetalle {
   lineas: LineaCotizacionDetalle[];
 }
 
-/** A línea of a stored detalle as the readers (UI) get it: `fuente` always present. */
 export interface LineaCotizacionLeida extends Omit<LineaCotizacionDetalle, "fuente" | "costoProveedor" | "costoFormula"> {
   fuente: FuenteCosto;
-  /** `false`: a snapshot calculated before costos de proveedor existed (no `fuente` stored); `fuente` is then `PARTIDAS` by rule. */
+  /** `false` for legacy snapshots without `fuente` (defaulted to `PARTIDAS`). */
   fuenteRegistrada: boolean;
   costoProveedor: CostoProveedorCosteo | null;
   costoFormula: CostoFormulaCosteo | null;
@@ -183,10 +124,7 @@ export interface CotizacionDetalleLeido {
   lineas: LineaCotizacionLeida[];
 }
 
-/**
- * R32: a stored detalle read for display. A línea without `fuente` (every cotización calculated before costos de
- * proveedor) is `PARTIDAS`, flagged `fuenteRegistrada: false` so it can render exactly as it always did.
- */
+/** R32: normalizes legacy snapshots (missing `fuente` defaults to `PARTIDAS` with `fuenteRegistrada: false`). */
 export function leerDetalleCotizacion(detalle: CotizacionDetalle): CotizacionDetalleLeido {
   return {
     lineas: detalle.lineas.map((l) => ({
@@ -202,31 +140,23 @@ export function leerDetalleCotizacion(detalle: CotizacionDetalle): CotizacionDet
 export interface CostoCalculado {
   /** Net of IVA. */
   costoInsumos: Decimal;
-  /** R7a: with each línea's IVA -- what the price is calculated on (tramo + precio mínimo). */
+  /** R7a: base used for tramo + precio mínimo calculation. */
   costoInsumosConIva: Decimal;
   esParcial: boolean;
-  /** Always `false` since 2026-10-28 (no línea is costed from partidas, R27); kept for stored snapshots. */
+  /** Always `false` for new calculations (R27); kept for legacy snapshots. */
   esIncompleta: boolean;
-  /**
-   * Drogas of non-manual líneas without a costo de proveedor (R27), in línea order -- for a droga with a fórmula, its
-   * components without one (`«componente» (componente de «droga»)`). Non-empty = the item has NO
-   * price: callers must refuse it and never show or store `precioFinal`, which only covers the other líneas.
-   */
+  /** Non-empty means the item has NO price (R27): callers must refuse it and never expose `precioFinal`. */
   drogasSinPrecio: string[];
   detalle: CotizacionDetalle;
 }
 
 export interface CotizacionCalculada extends CostoCalculado {
-  /** The markup of the tramo `costoInsumosConIva` fell into (regla-precio.ts#calcularPrecioFinal). */
   margenAplicado: Decimal;
-  /** 0-based index of that tramo in the regla's `tramos`. */
   tramoAplicado: number;
-  /** The tramo price was below the regla's `precioMinimo`, so the floor was used. */
   precioMinimoAplicado: boolean;
   precioFinal: Decimal;
 }
 
-/** What is shown instead of a price when some droga has no costo de proveedor (R27). */
 export function mensajeSinCostoProveedor(drogasSinPrecio: readonly string[]): string {
   const lista = drogasSinPrecio.join(", ");
   return drogasSinPrecio.length === 1
@@ -234,18 +164,13 @@ export function mensajeSinCostoProveedor(drogasSinPrecio: readonly string[]): st
     : `No se puede dar el precio: ${lista} no tienen precio cargado en costos de proveedor.`;
 }
 
-/** What a línea takes from a partida when the reparto is simulated (the droga's unidad base). */
+/** Simulated partida consumption in the droga's unidad base. */
 interface ConsumoSimulado {
   drogaId: string;
   partidaId: string;
   cantidad: string;
 }
 
-/**
- * Costs ONE non-manual linea from its costo de proveedor (R25) or, without one, from its fórmula (R38); flags it
- * `sinPrecio` when it has neither (R27).
- * The partidas are ALWAYS evaluated, only for stock: the `faltante` and the simulated `consumo`.
- */
 function costearLinea(
   linea: LineaCosteoInput,
   partidas: readonly PartidaParaCosteo[],
@@ -302,9 +227,7 @@ function costearLinea(
       }
     }
   } else {
-    // Partidas are in the droga's unidad base: split in it, report the faltante back in the línea's unit.
-    // Non-ACTIVIDAD lines only draw from non-U.I. lots (UI6). The línea asks for ACTIVE; like UI9, the physical
-    // quantity priced follows the first lot in consumption order, so a 3:1 extract costs a third of the prescription.
+    // Non-ACTIVIDAD lines only draw from non-U.I. lots (UI6). Physical quantity follows the first lot in consumption order (e.g. 3:1 extract).
     const partidasNoUi = partidas
       .filter((p) => p.actividadDeclarada === null || p.actividadDeclarada === undefined)
       .map((p) => ({ ...p, potenciaDeclarada: p.potenciaDeclarada ?? null }));
@@ -358,12 +281,9 @@ function costearLinea(
     };
   }
   if (!costoProveedor) {
-    // R27: no costo de proveedor, no price. Never stored: the callers refuse the whole item.
     return { sinPrecio: true, consumo, detalle: { ...base, subtotal: "0" } };
   }
 
-  // R25: the WHOLE quantity (stock or not) at the proveedor's costo per unidad base. R28: the faltante is only informational.
-  // R7a: priced with the costo's own IVA, as stored (`costoUnitarioConIva`).
   const alicuotaIva = costoProveedor.alicuotaIva ?? "0";
   return {
     sinPrecio: false,
@@ -379,7 +299,6 @@ function costearLinea(
   };
 }
 
-/** Costing of ONE item without applying a regla de precio: shared by `calcularCotizacion` and cost-only callers. */
 function costearItemSinPrecio(
   lineas: readonly LineaCosteoInput[],
   partidasPorDroga: (drogaId: string) => readonly PartidaDisponible[],
@@ -452,7 +371,6 @@ function costearItemSinPrecio(
   };
 }
 
-/** R31 + R7a: applies `reglas` to an item's `CostoCalculado` (calculated on `costoInsumosConIva`). */
 function aplicarReglaPrecio(costo: CostoCalculado, reglas: ReglasPrecio): CotizacionCalculada {
   const precio = calcularPrecioFinal(costo.costoInsumosConIva, reglas);
   return {
@@ -465,10 +383,8 @@ function aplicarReglaPrecio(costo: CostoCalculado, reglas: ReglasPrecio): Cotiza
 }
 
 /**
- * @param lineas every non-descartada linea_pesaje of the item's LATEST ficha tecnica, in `orden`; each may carry the `costoProveedor` chosen for its droga (R25).
- * @param partidasPorDroga eligible-or-not partidas for a given drogaId, for the stock faltante only (this function itself applies eligibility filtering -- callers may pass every partida of that droga, expired or not, with or without balance).
- * @param jornadaActual `YYYY-MM-DD`, from `fsj.jornada_actual(tenantId)` -- never `new Date()` (INV-PL-002).
- * @param reglas the OPEN regla_precio's precioMinimo + tramos at calculation time -- priced on THIS item's cost alone (each item / cotización independently).
+ * Prices one item's latest ficha líneas. `partidasPorDroga` may include ineligible lots (filtered here);
+ * `jornadaActual` must come from `fsj.jornada_actual` (never `new Date()`, INV-PL-002).
  */
 export function calcularCotizacion(
   lineas: readonly LineaCosteoInput[],
@@ -479,15 +395,7 @@ export function calcularCotizacion(
   return aplicarReglaPrecio(costearItemSinPrecio(lineas, partidasPorDroga, jornadaActual).costo, reglas);
 }
 
-// ============================================================================
-// Several items of ONE receta against the SAME stock (openspec/specs/presupuesto-receta/spec.md)
-// ============================================================================
-
-/**
- * `fechaApertura` given to a partida the simulation starts consuming: it
- * would be opened by that preparación, so `proponerReparto` must treat it
- * as ABIERTA for the next item -- and as the most recently opened one.
- */
+/** Synthetic `fechaApertura` so a lot opened by an earlier item is treated as most-recently-opened for later items. */
 const APERTURA_SIMULADA = "9999-12-31T23:59:59.999Z";
 
 function simularItemsAcumulados(
@@ -517,10 +425,6 @@ function simularItemsAcumulados(
   });
 }
 
-/**
- * Costs the items of one receta in order against the same stock, without applying any regla de precio.
- * Used when no regla is configured (or only the cost is needed).
- */
 export function calcularCostosAcumulados(
   items: readonly (readonly LineaCosteoInput[])[],
   partidasPorDroga: (drogaId: string) => readonly PartidaDisponible[],
@@ -530,20 +434,8 @@ export function calcularCostosAcumulados(
 }
 
 /**
- * Costs the items of one receta in order, each against what the previous
- * ones left: the first item takes from the eligible balances exactly as
- * `calcularCotizacion` would, its consumption (partida by partida, as
- * `proponerReparto` split it) is subtracted, and the next item sees only
- * the remainder -- so the faltantes reflect the
- * receta as a whole. Each item is still PRICED on its own cost (tramo and
- * floor per item, never on the receta's total). The ordering/eligibility rules are NOT restated
- * here: every split still comes from `costearLinea` ->
- * `proponerReparto`. Pure; the caller's partidas are never mutated.
- *
- * Per línea the rule is the same as `calcularCotizacion`: the price comes
- * from the costo de proveedor whatever the simulation says, but every línea
- * (priced or not) STILL consumes stock in the simulation, so the faltantes
- * of later items stay right.
+ * Costs a receta's items sequentially against shared simulated stock (openspec/specs/presupuesto-receta/spec.md)
+ * so faltantes reflect cumulative demand, while still pricing each item independently (tramo + floor per item).
  */
 export function calcularCotizacionesAcumuladas(
   items: readonly (readonly LineaCosteoInput[])[],

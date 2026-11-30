@@ -1,10 +1,4 @@
-/**
- * `getCotizacionItem` (M10, FASE 7 point 7.4). ATP, FAR, DT (plan §7:
- * `cotizaciones.ver`). Returns the item's vigente cotizacion (INV-R06:
- * max `calculadaEn`) plus the full history -- both are read directly from
- * `fsj.cotizacion`, which is insert-only (migration 0031), so "historial"
- * is simply every row ever inserted for this item.
- */
+/** Returns the item's vigente cotización (max `calculadaEn`, INV-R06) and full insert-only history. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";
@@ -22,15 +16,14 @@ export interface CotizacionItemOutput {
   id: string;
   /** Net of IVA. */
   costoInsumos: string;
-  /** R7a: the base the price was calculated on. `null` = calculated before migration 0107 (priced without IVA). */
+  /** R7a: pricing base; `null` in legacy snapshots priced without IVA. */
   costoInsumosConIva: string | null;
   margenAplicado: string;
-  /** The regla's precio mínimo raised the price (migration 0052; always false before it). */
+  /** `false` in legacy snapshots predating precio mínimo. */
   precioMinimoAplicado: boolean;
   precioFinal: string;
   esParcial: boolean;
   esIncompleta: boolean;
-  /** The stored detalle, read per R32: every línea has a `fuente` (a snapshot without one is `PARTIDAS`, flagged `fuenteRegistrada: false`). */
   detalle: CotizacionDetalleLeido;
   calculadaEn: string;
   calculadaPorNombre: string;

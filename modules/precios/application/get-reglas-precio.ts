@@ -1,12 +1,4 @@
-/**
- * `getReglasPrecio` (M08, FASE 4 point 4.6). Read of the tenant's current
- * price rule set (precio mínimo + tramos, migration 0052) + full version history, for `/admin/configuracion/precios`. Same permiso as
- * editing (`precios.reglas.editar`) -- there is no dedicated
- * `precios.reglas.ver` in plan §7's matrix, so, same convention as
- * `unidades.editar` doubling as "may enter the section"
- * (modules/unidades/application/list-unidades.ts), this query is declared
- * with the module's own single permiso.
- */
+/** Uses `precios.reglas.editar` because there is no separate read-only permiso for this configuration section. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { getReglaVigente, listHistorialReglas } from "../infrastructure/regla-precio-repository";

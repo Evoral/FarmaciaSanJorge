@@ -1,22 +1,7 @@
 /**
- * The ONE place ficha lines are costed: loads the tenant's jornada and each
- * droga's partidas (plain reads, never `FOR UPDATE` -- INV-R02) and runs
- * the pure `calcularCotizacion` with the given price rules (precio mínimo +
- * tramos -- domain/regla-precio.ts).
- *
- * Also loads, once per call, the costo de proveedor of each droga
- * (`costosParaCotizar`, read-only): it is the ONLY price source -- directly,
- * or through the droga's fórmula when it has none (R38); a droga with
- * neither has no price (openspec/specs/costos-proveedor/spec.md, R25-R27).
- * The partidas only feed the stock faltante.
- *
- * Shared by `cotizaciones.calcular` (`cotizarLineas`: a saved item's latest
- * ficha, persisted as a cotización) and `recetas.presupuestar`
- * (`cotizarItemsAcumulado`: a draft's items computed in memory against the
- * same stock, persisted nowhere -- openspec/specs/presupuesto-receta/spec.md). Not a use
- * case: callers run it inside their own transaction and load the regla
- * themselves (`getReglaVigente`), since "no regla" means an error for one
- * and a message for the other.
+ * Shared costing entry point (plain reads, no `FOR UPDATE` -- INV-R02) for `cotizaciones.calcular` and
+ * `recetas.presupuestar` (openspec/specs/presupuesto-receta/spec.md). Uses supplier/formula costs
+ * (openspec/specs/costos-proveedor/spec.md, R25-R27, R38); callers supply their own tx and `regla`.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { DomainError } from "@/shared/errors";
@@ -30,14 +15,12 @@ import type { ReglaVigente } from "../infrastructure/regla-precio-repository";
 
 export type { ReglaVigente };
 
-/** The OPEN regla_precio (its precio mínimo + tramos price every cotización), or `null` when none is configured -- entry point for other modules' application layer. */
 export async function cargarReglaPrecioVigente(tx: Prisma.TransactionClient, tenantId: string): Promise<ReglaVigente | null> {
   return getReglaVigente(tx, tenantId);
 }
 
 export type CodigoCotizacionNoCalculable = "SIN_REGLA_PRECIO" | "SIN_FICHA" | "SIN_COSTO_PROVEEDOR";
 
-/** Why a cotización cannot be calculated: the same Spanish message as always, plus a stable code. */
 export class CotizacionNoCalculableError extends DomainError {
   readonly codigo: CodigoCotizacionNoCalculable;
 
@@ -47,14 +30,9 @@ export class CotizacionNoCalculableError extends DomainError {
   }
 }
 
-/** A ficha línea as the callers know it: in its own unit; the droga's unidad base is loaded here. */
 export type LineaACostear = Omit<LineaCosteoInput, "unidadStock">;
 
-/**
- * Each línea with its droga's unidad base (`unidadStock`): partidas and their costo unitario are in it, the línea is
- * in its magnitud's base unit. A droga that is not found keeps the línea's own unit (it has no partidas either).
- * Plus its costo de proveedor, or its fórmula's cost (R38) / the components without one (R27).
- */
+/** Falls back to the línea's own unit if the droga is not found (it has no partidas either). */
 async function conUnidadStock(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -71,10 +49,6 @@ async function conUnidadStock(
   }));
 }
 
-/**
- * Costs ONE item's `lineas` against the full current stock and prices it with `reglas` (the persisted per-item
- * cotización). Throws `SIN_COSTO_PROVEEDOR` when some droga has no costo de proveedor (R27): no price is stored.
- */
 export async function cotizarLineas(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -112,10 +86,6 @@ async function cargarInsumosParaCosteo(
   return { jornadaActual, partidas, itemsConUnidad };
 }
 
-/**
- * Several items of ONE receta costed against the same stock, in order
- * (`calcularCostosAcumulados`), without applying any regla de precio.
- */
 export async function costearItemsAcumulado(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -126,13 +96,8 @@ export async function costearItemsAcumulado(
 }
 
 /**
- * Several items of ONE receta costed against the same stock, in order
- * (`calcularCotizacionesAcumuladas`): used by the receta presupuesto so two
- * items needing the same droga cannot both look covered. Same reads as
- * `cotizarLineas`, each droga's partidas read once. Each item is still
- * priced on its OWN cost (tramo + floor per item). An item with a droga
- * without costo de proveedor comes back with `drogasSinPrecio`: the caller
- * shows it without a price (R27).
+ * Costs a receta's items sequentially against shared stock so two items don't both look covered,
+ * while pricing each item independently. Items with missing supplier costs return `drogasSinPrecio` (R27).
  */
 export async function cotizarItemsAcumulado(
   tx: Prisma.TransactionClient,

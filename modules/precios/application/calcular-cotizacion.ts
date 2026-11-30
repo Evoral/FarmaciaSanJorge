@@ -1,23 +1,6 @@
 /**
- * `calcularCotizacionItem` (M10, FASE 7 point 7.4, DP-09 RESUELTA). ATP,
- * FAR, DT (plan §7: `cotizaciones.calcular`).
- *
- * INV-R02 ("sin efectos"): this handler NEVER writes to
- * movimiento_stock/asiento_recetario/contador_correlativo, never takes a
- * `FOR UPDATE` lock on any partida, and never reserves anything --
- * `getPartidasElegiblesDeDroga` (cotizacion-repository.ts) is a plain
- * `SELECT`. See tests/db/regla-precio-cotizacion.test.ts for the
- * before/after row-count proof, same style as
- * tests/db/fichas-tecnicas-generacion.test.ts's INV-R02 test.
- *
- * NOT audited: plan §14 explicitly excludes cotizaciones from
- * registro_auditoria (INV-A01) -- see the `audit: { skip: true, ... }`
- * declaration below.
- *
- * The costing itself (jornada + partidas + pure calculator) is
- * `cotizarLineas`, shared with the in-memory presupuesto of a receta draft
- * (openspec/specs/presupuesto-receta/spec.md); the "no ficha" / "no regla" errors
- * are `CotizacionNoCalculableError` (same messages, plus a stable code).
+ * INV-R02: read-only costing (no stock/recetario writes, no `FOR UPDATE` locks, no reservations).
+ * Shares `cotizarLineas` with in-memory receta presupuesto (openspec/specs/presupuesto-receta/spec.md).
  */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -103,11 +86,7 @@ export const calcularCotizacionCommand = defineCommand({
       reglaPrecioId: regla.id,
       esParcial: resultado.esParcial,
       esIncompleta: resultado.esIncompleta,
-      // CotizacionDetalle is a plain, JSON-serializable shape (strings,
-      // booleans, null, nested arrays/objects only) -- the cast is only
-      // needed because TS interfaces don't structurally satisfy Prisma's
-      // indexed InputJsonObject without one; there is no runtime risk of a
-      // non-JSON value slipping through.
+      // CotizacionDetalle only holds JSON-safe primitives/arrays/objects; cast needed for Prisma's InputJsonObject.
       detalle: resultado.detalle as unknown as Prisma.InputJsonValue,
       calculadaPorId: session.usuario.id,
     });

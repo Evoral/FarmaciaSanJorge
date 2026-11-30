@@ -1,22 +1,7 @@
 /**
- * `guardarReglaPrecio` (M08, FASE 4 point 4.6, DP-09 RESUELTA). ADM, DT
- * (plan §7: `precios.reglas.editar`). Saves a new version of the price
- * rule set: precio mínimo + margin tramos by cost (2026-10-01 rule,
- * openspec/specs/reglas-precio/spec.md). The input is validated by the pure
- * `validarReglasPrecio` (the DB re-checks the tramo set at COMMIT,
- * INV-PR-002 -- migration 0052).
- *
- * INV-PR-001 (versioned + immutable): this command NEVER updates an
- * existing regla_precio or its tramos. If an OPEN row exists, it is CLOSED
- * (vigente_hasta = server "now") and a NEW row is INSERTed with
- * vigente_desde = that SAME instant, in this ONE transaction -- so a
- * cotizacion that already referenced the closed version keeps meaning
- * exactly what it meant. The very first regla for a tenant has nothing to
- * close: it is a plain insert. Either way, exactly one NEW row exists
- * after this command runs -- `accion: CREAR` always describes the
- * observable effect accurately (a fixed `TipoAccion` is declared once per
- * command, see shared/usecase.ts -- there is no way to vary it between
- * "first ever" and "new version" at the handler level).
+ * INV-PR-001 (openspec/specs/reglas-precio/spec.md): versions are immutable; closes any open row and inserts
+ * a new one with the same server timestamp (DB re-checks tramos at COMMIT, INV-PR-002).
+ * Always audited as `CREAR` because a new row is always inserted.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -26,7 +11,6 @@ import { lockReglaAbierta, ahoraServidor, cerrarReglaAbierta, insertReglaPrecio 
 import type { TramoGuardado } from "../infrastructure/regla-precio-repository";
 
 const tramoInput = z.object({
-  /** `null` = no upper limit (only the last tramo). */
   costoHasta: decimalString.nullable(),
   margen: decimalString,
 });
@@ -46,7 +30,6 @@ const guardarReglaPrecioInput = z
 
 export interface GuardarReglaPrecioInput {
   precioMinimo: string;
-  /** In cost order; the last one with `costoHasta: null`. */
   tramos: { costoHasta: string | null; margen: string }[];
 }
 

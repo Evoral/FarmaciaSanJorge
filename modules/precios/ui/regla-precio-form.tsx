@@ -1,14 +1,5 @@
 "use client";
 
-/**
- * `/admin/configuracion/precios`'s "nueva versión" form (ADM/DT,
- * `precios.reglas.editar`): precio mínimo + a dynamic list of margin tramos
- * by cost (openspec/specs/reglas-precio/spec.md). The last row is always "sin tope"
- * (submitted as an empty `tramoCostoHasta`); rows are added before it.
- * Starts from the vigente rules; the page remounts it (React `key`) after a
- * new version is saved. Validation lives server-side (the use case runs the
- * pure `validarReglasPrecio`); its message is shown by `SimpleForm`.
- */
 import { useState } from "react";
 import { Info, Plus, Trash2 } from "lucide-react";
 import { guardarReglaPrecioAction } from "./actions";

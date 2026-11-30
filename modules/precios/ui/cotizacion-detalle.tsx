@@ -1,8 +1,3 @@
-/**
- * Read-only breakdown of one cotización (FASE 7 point 7.4): línea, droga, cantidad, partida, costo unitario, subtotal,
- * margen del tramo aplicado, precio final (and whether the precio mínimo raised it), flags parcial/incompleta.
- * The precio final leads (it is what the counter quotes); costo and margen explain it. Server Component (no interactivity).
- */
 import { ToneBadge } from "@/shared/ui/status-badge";
 import { formatNumero } from "@/shared/format/cantidad";
 import { formatearCostoUnitario, formatearMonto } from "@/shared/format/monto";
@@ -24,7 +19,6 @@ function Vacio({ label }: { label: string }) {
 
 type LineaCotizacion = CotizacionItemOutput["detalle"]["lineas"][number];
 
-/** The quantity stays on one line; the enrase-manual note is free text and may wrap. */
 function CantidadLinea({ linea }: { linea: LineaCotizacion }) {
   if (linea.esEnraseManual) return <span className="text-zinc-500">Enrase manual (sin costo)</span>;
   return (
@@ -34,16 +28,11 @@ function CantidadLinea({ linea }: { linea: LineaCotizacion }) {
   );
 }
 
-/** "Faltan 5 g": the shortage in the línea's unit. */
 function textoFaltante(linea: LineaCotizacion): string {
   return `${formatNumero(linea.faltante ?? "0")} ${linea.unidadSimbolo}`;
 }
 
-/**
- * `PROVEEDOR` línea (R25, R32): who and at what list price it was quoted, and the arithmetic of its subtotal. The
- * subtotal's per-unit factor is the implied cost per the línea's unit (subtotal / cantidad), so it reads in the same
- * unit as the quantity next to it whatever the droga's unidad base is. A faltante is information, not a failure (R28).
- */
+/** Displays `subtotal / cantidad` in the línea's unit so the rate matches the quantity regardless of the droga's unidad base. */
 function CostoProveedorLinea({ linea }: { linea: LineaCotizacion }) {
   const costo = linea.costoProveedor;
   const cantidad = linea.cantidadRequerida !== null ? dec(linea.cantidadRequerida) : null;
@@ -77,10 +66,6 @@ function CostoProveedorLinea({ linea }: { linea: LineaCotizacion }) {
   );
 }
 
-/**
- * `FORMULA` línea (R38): priced from its fórmula's components' costos de proveedor -- each component with its proveedor
- * and cost with IVA, then the línea's arithmetic. Like a `PROVEEDOR` línea, its faltante is information (R28).
- */
 function CostoFormulaLinea({ linea }: { linea: LineaCotizacion }) {
   const formula = linea.costoFormula;
   const cantidad = linea.cantidadRequerida !== null ? dec(linea.cantidadRequerida) : null;
@@ -112,7 +97,6 @@ function CostoFormulaLinea({ linea }: { linea: LineaCotizacion }) {
   );
 }
 
-/** The "Partidas usadas" cell: the costo de proveedor, the fórmula's, or the partida breakdown (labelled, except for an old snapshot that never said). */
 function OrigenCostoLinea({ linea }: { linea: LineaCotizacion }) {
   if (linea.fuente === "PROVEEDOR") return <CostoProveedorLinea linea={linea} />;
   if (linea.fuente === "FORMULA") return <CostoFormulaLinea linea={linea} />;
@@ -130,7 +114,6 @@ function PartidasLinea({ linea }: { linea: LineaCotizacion }) {
   return (
     <ul className="flex flex-col gap-0.5 font-mono text-xs text-zinc-600 tabular-nums">
       {linea.partidas.map((p) => (
-        // One line from md up; on phones it may only break before the "=".
         <li key={p.partidaId} className="@3xl:whitespace-nowrap">
           <span className="whitespace-nowrap">
             {formatNumero(p.cantidad)} × ${formatearCostoUnitario(p.costoUnitario)}
@@ -214,7 +197,6 @@ export function CotizacionDetalleView({ cotizacion }: { cotizacion: CotizacionIt
               <tr key={linea.orden} className="align-top">
                 <td className="px-5 py-2.5">
                   <span className="block break-words font-medium text-zinc-900">{linea.drogaNombre}</span>
-                  {/* Phones: the hidden columns travel under the droga. */}
                   <span className="block text-xs text-zinc-600 @xl:hidden">
                     <CantidadLinea linea={linea} />
                   </span>
@@ -245,7 +227,7 @@ export function CotizacionDetalleView({ cotizacion }: { cotizacion: CotizacionIt
                   <OrigenCostoLinea linea={linea} />
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono font-medium text-zinc-900 tabular-nums">
-                  {/* R7a: a snapshot from before migration 0107 has no IVA and shows its net subtotal as always. */}
+                  {/* R7a: legacy snapshots without IVA show their net subtotal. */}
                   {linea.subtotalConIva !== undefined ? (
                     <>
                       ${formatearMonto(linea.subtotalConIva)}

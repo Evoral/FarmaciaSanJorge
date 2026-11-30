@@ -1,25 +1,12 @@
 /**
- * Prisma-backed access for M10 FASE 7.4 (`calcularCotizacion` and its
- * reads). Every function runs inside an ALREADY OPEN tenant transaction
- * (`tx`) -- same convention as every other repository in this codebase.
- *
- * Deliberately does NOT import modules/stock/infrastructure/partida-repository.ts
- * (a module reads through its OWN infrastructure layer, never another
- * module's -- see modules/stock/infrastructure/partida-repository.ts's
- * `getDiasAlertaVencimiento` doc comment for the same rule stated from the
- * other side). `getPartidasElegiblesDeDroga` below is a plain read-only
- * query against the SAME `fsj.partida` table (shared schema, not shared
- * module code) -- it never locks (`FOR UPDATE`) anything, matching INV-R02:
- * calculating a cotizacion reserves nothing.
+ * Reads `fsj.partida` directly via plain `SELECT` (no `FOR UPDATE`, INV-R02) instead of importing
+ * `modules/stock` infrastructure, keeping module boundaries isolated.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import type { EstadoReceta } from "@/generated/prisma/enums";
 import type { UnidadDeConversion } from "@/shared/decimal/convertir-unidad";
 import type { PartidaCosteo } from "../domain/calcular-cotizacion";
 
-// ============================================================================
-// jornada (own copy -- see module doc comment).
-// ============================================================================
 export async function jornadaActualTenant(tx: Prisma.TransactionClient, tenantId: string): Promise<string> {
   const rows = await tx.$queryRaw<{ jornada: string }[]>`
     SELECT fsj.jornada_actual(${tenantId}::uuid)::text AS jornada
@@ -27,10 +14,6 @@ export async function jornadaActualTenant(tx: Prisma.TransactionClient, tenantId
   if (!rows[0]) throw new Error(`jornadaActualTenant: no row for tenant ${tenantId}`);
   return rows[0].jornada;
 }
-
-// ============================================================================
-// item_receta + su ULTIMA ficha_tecnica (por version) con lineas
-// ============================================================================
 
 export interface ItemParaCotizar {
   id: string;
@@ -65,7 +48,6 @@ export interface LineaParaCostear {
   drogaId: string;
   drogaNombre: string;
   unidadSimbolo: string;
-  /** The línea's unit (`unidadSimbolo`), for the conversion into the droga's unidad base. */
   unidad: UnidadDeConversion;
   cantidadAPesar: string | null;
   esEnraseManual: boolean;
@@ -78,7 +60,7 @@ export interface UltimaFicha {
   lineas: LineaParaCostear[];
 }
 
-/** The item's ficha_tecnica with the HIGHEST `version` (INV-R05/INV-R06-adjacent: cotizar always costs the LATEST ficha, task instruction). `null` when the item has no ficha at all. */
+/** Highest `version` ficha_tecnica for the item (cotizar always uses the latest). */
 export async function getUltimaFichaConLineas(tx: Prisma.TransactionClient, tenantId: string, itemRecetaId: string): Promise<UltimaFicha | null> {
   const ficha = await tx.fichaTecnica.findFirst({
     where: { tenantId, itemRecetaId },
@@ -116,17 +98,7 @@ export async function getUltimaFichaConLineas(tx: Prisma.TransactionClient, tena
   };
 }
 
-// ============================================================================
-// Partidas elegibles para costeo (read-only, NUNCA FOR UPDATE -- INV-R02)
-// ============================================================================
-
-/**
- * Every partida of `drogaId` with `cantidad_disponible > 0` -- expiry is
- * NOT filtered here (left to `calcularCotizacion`'s own eligibility check,
- * which needs `jornadaActual` anyway; see that module's doc comment).
- * Plain `SELECT`, no lock: this function must never take `FOR UPDATE`
- * (INV-R02 -- a cotizacion reserves nothing).
- */
+/** Plain `SELECT` (never `FOR UPDATE`, INV-R02). Expiry is not filtered here because `calcularCotizacion` checks `jornadaActual`. */
 export async function getPartidasElegiblesDeDroga(tx: Prisma.TransactionClient, tenantId: string, drogaId: string): Promise<PartidaCosteo[]> {
   const rows = await tx.partida.findMany({
     where: { tenantId, drogaId, cantidadDisponible: { gt: 0 } },
@@ -135,7 +107,7 @@ export async function getPartidasElegiblesDeDroga(tx: Prisma.TransactionClient, 
   return rows.map((p) => ({
     id: p.id,
     cantidadDisponible: p.cantidadDisponible.toString(),
-    // The vencimiento VIGENTE (migration 0074: the latest reanálisis, else the original date) -- what INV-S10 uses.
+    // `fechaVencimientoVigente` reflects the latest reanálisis or original expiry (INV-S10).
     fechaVencimiento: p.fechaVencimientoVigente?.toISOString().slice(0, 10) ?? null,
     fechaApertura: p.fechaApertura ? p.fechaApertura.toISOString() : null,
     costoUnitario: p.costoUnitario.toString(),
@@ -144,7 +116,6 @@ export async function getPartidasElegiblesDeDroga(tx: Prisma.TransactionClient, 
   }));
 }
 
-/** Each droga's unidad base (the unit of its partidas' stock and costo unitario), by droga id. Plain read. */
 export async function getUnidadesBaseDeDrogas(tx: Prisma.TransactionClient, tenantId: string, drogaIds: readonly string[]): Promise<Map<string, UnidadDeConversion>> {
   if (drogaIds.length === 0) return new Map();
   const rows = await tx.droga.findMany({
@@ -154,15 +125,11 @@ export async function getUnidadesBaseDeDrogas(tx: Prisma.TransactionClient, tena
   return new Map(rows.map((d) => [d.id, { factorABase: d.unidadBase.factorABase.toString(), tipoMagnitud: d.unidadBase.tipoMagnitud }]));
 }
 
-// ============================================================================
-// cotizacion: insert + reads (insert-only table -- migration 0031)
-// ============================================================================
-
 export interface NuevaCotizacionInput {
   tenantId: string;
   itemRecetaId: string;
   costoInsumos: string;
-  /** R7a (migration 0107): the base the price was calculated on. */
+  /** R7a: pricing base with IVA. */
   costoInsumosConIva: string;
   margenAplicado: string;
   precioMinimoAplicado: boolean;
@@ -198,7 +165,7 @@ export async function insertCotizacion(tx: Prisma.TransactionClient, input: Nuev
 export interface CotizacionItem {
   id: string;
   costoInsumos: string;
-  /** `null` = calculated before migration 0107: priced on `costoInsumos`, without IVA. */
+  /** `null` in legacy snapshots priced without IVA. */
   costoInsumosConIva: string | null;
   margenAplicado: string;
   precioMinimoAplicado: boolean;
@@ -254,7 +221,7 @@ function mapCotizacion(row: {
   };
 }
 
-/** INV-R06: "vigente" = highest `calculadaEn` for the item. `null` when the item was never cotizado. */
+/** INV-R06: vigente = highest `calculadaEn`. */
 export async function getCotizacionVigente(tx: Prisma.TransactionClient, tenantId: string, itemRecetaId: string): Promise<CotizacionItem | null> {
   const row = await tx.cotizacion.findFirst({
     where: { tenantId, itemRecetaId },
@@ -264,7 +231,6 @@ export async function getCotizacionVigente(tx: Prisma.TransactionClient, tenantI
   return row ? mapCotizacion(row) : null;
 }
 
-/** Full history, most recent first -- previous cotizaciones are NEVER deleted (INV-R06). */
 export async function listHistorialCotizaciones(tx: Prisma.TransactionClient, tenantId: string, itemRecetaId: string): Promise<CotizacionItem[]> {
   const rows = await tx.cotizacion.findMany({
     where: { tenantId, itemRecetaId },
