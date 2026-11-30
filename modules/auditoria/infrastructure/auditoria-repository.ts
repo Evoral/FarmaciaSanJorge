@@ -1,29 +1,7 @@
 /**
- * Prisma-backed, READ-ONLY access to `fsj.registro_auditoria` for M03
- * (FASE 3 point 3.11). Every function here runs inside an ALREADY OPEN
- * tenant transaction (`tx`, handed in by `shared/usecase.ts`'s
- * `defineQuery`) -- nothing here opens its own transaction or imports
- * `shared/db/transaction` (same discipline as
- * `modules/usuarios/infrastructure/usuario-repository.ts`).
- *
- * This module writes NOTHING -- `fsj.registro_auditoria` is immutable by
- * DB trigger + revoked grants (migration 0003, INV-A02), and this file
- * never even attempts an insert/update/delete.
- *
- * Pagination is CURSOR-based (keyset / "seek"), not offset: the table
- * grows forever and is never purged, so `OFFSET n` degrades linearly with
- * table size. The sort key is the composite `(ocurrido_en DESC, id DESC)`
- * -- see `modules/auditoria/domain/cursor.ts`'s doc comment for why the
- * cursor must encode BOTH fields (two rows CAN share the same
- * `ocurrido_en`). One extra row (`pageSize + 1`) is fetched per query to
- * know whether there is a next page, instead of a separate `count()` --
- * a COUNT on an ever-growing table has the exact same scaling problem as
- * OFFSET pagination, so this UI never exposes a "total".
- *
- * The keyset only stays cheap if an index matches the sort: migration 0044
- * adds `(tenant_id, ocurrido_en DESC, id DESC)` (unfiltered / date-only
- * view) and `(tenant_id, entidad, ocurrido_en DESC, id DESC)` (entidad
- * filter). The usuario/accion filters use migration 0003's indexes.
+ * Read-only access to `fsj.registro_auditoria` (append-only by DB trigger and
+ * revoked grants). Uses keyset pagination + `pageSize + 1` instead of `OFFSET`
+ * or `COUNT(*)` because the table grows without purge.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import type { TipoAccion } from "@/generated/prisma/enums";
@@ -37,9 +15,9 @@ export interface AuditoriaFiltro {
   entidadId?: string;
   usuarioId?: string;
   accion?: TipoAccion;
-  /** Inclusive lower bound (start of the "Desde" jornada). */
+  /** Inclusive lower bound (start of "Desde" jornada). */
   desde?: Date;
-  /** EXCLUSIVE upper bound (start of the day after the "Hasta" jornada) -- see shared/time/jornada.ts#rangoDeJornadas. */
+  /** Exclusive upper bound (start of the day after "Hasta" jornada). */
   hastaExclusivo?: Date;
   cursor?: AuditoriaCursor;
   pageSize: number;
@@ -54,12 +32,10 @@ export interface AuditoriaRow {
   valorNuevo: Prisma.JsonValue | null;
   motivo: string | null;
   autorizadoPorId: string | null;
-  /** Client IP of the request that produced the row (audit point 4) -- null for rows written before it, or outside a request. */
+  /** Null for rows written before IP capture or outside an HTTP request. */
   ip: string | null;
-  /** Request context (requestId, userAgent) -- see shared/audit/request-context.ts. */
   contexto: Prisma.JsonValue | null;
   ocurridoEn: Date;
-  /** `esAdministrador`: flagged "(Admin)" when shown (`shared/format/usuario.ts`). */
   usuario: { id: string; nombre: string; apellido: string; esAdministrador: boolean };
   autorizadoPor: { nombre: string; apellido: string; esAdministrador: boolean } | null;
 }
@@ -69,15 +45,6 @@ export interface AuditoriaListResult {
   nextCursor: string | null;
 }
 
-/**
- * Builds the Prisma `where` for the filters + the keyset predicate.
- * Keyset predicate (only present once a cursor is given):
- *   (ocurrido_en < :cursorOcurridoEn)
- *   OR (ocurrido_en = :cursorOcurridoEn AND id < :cursorId)
- * combined via AND with every other filter, matching `ORDER BY
- * ocurrido_en DESC, id DESC` (strictly "before" the last row already
- * returned, in that same total order).
- */
 function buildWhere(filtro: AuditoriaFiltro): Prisma.RegistroAuditoriaWhereInput {
   const conditions: Prisma.RegistroAuditoriaWhereInput[] = [{ tenantId: filtro.tenantId }];
 
@@ -132,7 +99,7 @@ export async function listRegistroAuditoria(tx: Prisma.TransactionClient, filtro
   return { items, nextCursor };
 }
 
-/** The tenant's `zona_horaria` -- the "Desde"/"Hasta" filters are calendar days in the pharmacy's local time, not UTC. */
+/** Tenant's `zona_horaria` so date filters align with pharmacy local days, not UTC. */
 export async function getZonaHorariaTenant(tx: Prisma.TransactionClient, tenantId: string): Promise<string> {
   const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { zonaHoraria: true } });
   return tenant.zonaHoraria;
@@ -145,15 +112,7 @@ export interface UsuarioFiltroOption {
   esAdministrador: boolean;
 }
 
-/**
- * Author lookup for the filter dropdown, resolved through the CURRENT
- * TENANT's own `fsj.usuario` table only (so the UI never has to accept a
- * free-typed `usuarioId` from elsewhere -- it can only pick one of these).
- * `esTecnico: false` mirrors `usuario-repository.ts`'s listing convention:
- * the per-tenant SISTEMA technical user is never offered as a filter
- * option, even though its own audit rows (if any) would still match a
- * direct `usuarioId` filter if somehow supplied.
- */
+/** Excludes the per-tenant SISTEMA technical user (`esTecnico: false`) from the filter dropdown. */
 export async function listUsuariosParaFiltro(tx: Prisma.TransactionClient, tenantId: string): Promise<UsuarioFiltroOption[]> {
   const rows = await tx.usuario.findMany({
     where: { tenantId, esTecnico: false },

@@ -1,15 +1,6 @@
 /**
- * Renders what one `registro_auditoria` row changed (M01/M03): a small
- * "Campo | Antes | Después" table with ONLY the fields that changed,
- * labeled and formatted for a non-technical reader
- * (../domain/presentacion.ts#calcularCambios), plus a collapsed "Ver
- * detalle técnico" block with the entidad code, full id, and the raw JSON
- * exactly as stored -- nothing is hidden, only reorganized.
- *
- * SECURITY: every value (the JSON is user-influenced) is rendered as
- * escaped React text content. This file NEVER opts into raw/unescaped HTML
- * injection and never puts a value into an `href`, inline `style`, or any
- * other markup/URL/CSS sink. Server component: `<details>` needs no JS.
+ * Security: audit JSON is user-influenced, so all values render as escaped React
+ * text—never raw HTML, `href`, or inline `style`.
  */
 import { calcularCambios } from "../domain/presentacion";
 
@@ -36,7 +27,6 @@ export interface AuditoriaDiffProps {
   valorAnterior: unknown;
   valorNuevo: unknown;
   zonaHoraria: string;
-  /** "Where from" (audit point 4): shown in the technical detail when present. */
   ip?: string | null;
   contexto?: unknown;
 }
@@ -47,7 +37,7 @@ function textoDe(contexto: unknown, clave: string): string | null {
   return typeof valor === "string" ? valor : null;
 }
 
-/** `contexto.terminal.usuario`: the cuenta de sector an empleado identified themselves on (shared/audit, openspec/specs/cuentas-de-sector/spec.md). */
+/** `contexto.terminal.usuario`: cuenta de sector used (openspec/specs/cuentas-de-sector/spec.md). */
 function terminalDe(contexto: unknown): string | null {
   if (typeof contexto !== "object" || contexto === null || Array.isArray(contexto)) return null;
   return textoDe((contexto as Record<string, unknown>).terminal, "usuario");

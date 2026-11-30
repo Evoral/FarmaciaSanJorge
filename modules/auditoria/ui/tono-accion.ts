@@ -1,8 +1,3 @@
-/**
- * Badge tone of an audited acción: destructive or denied in red, creations/approvals in green, corrections in amber,
- * everything else neutral. Display only (the acción's label is always printed too). Shared by `/auditoria` and the
- * usuario "Historial" tab.
- */
 import type { TipoAccion } from "@/generated/prisma/enums";
 import type { BadgeTone } from "@/shared/ui/status-badge";
 

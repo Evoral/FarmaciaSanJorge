@@ -1,16 +1,6 @@
 /**
- * `listRegistroAuditoria` (M03, FASE 3 point 3.11 -- tenant-scoped audit
- * log viewer). READ-ONLY: no write path exists anywhere in this module.
- * Gated on `auditoria.ver` (migration 0002's seed: ADMINISTRADOR and
- * DIRECTOR_TECNICO only -- verified directly against the seed SQL, see
- * this task's final report). Distinct from `usuarios.auditoria.ver`
- * (`modules/usuarios/application/list-usuario-auditoria.ts`), which is a
- * narrower, per-usuario tab gated on a different permiso -- this query is
- * the general, filterable, tenant-wide log.
- *
- * Pagination is cursor-based (keyset over `(ocurrido_en DESC, id DESC)`),
- * never offset -- see `modules/auditoria/infrastructure/auditoria-repository.ts`'s
- * doc comment for why.
+ * Read-only tenant audit log (`auditoria.ver`: ADMINISTRADOR and DIRECTOR_TECNICO).
+ * Uses keyset pagination over `(ocurrido_en, id)`, never offset.
  */
 import { z } from "zod";
 import { defineQuery, TipoAccion } from "@/shared/usecase";
@@ -20,7 +10,7 @@ import { rangoDeJornadas } from "@/shared/time/jornada";
 import { getZonaHorariaTenant, listRegistroAuditoria as listRegistroAuditoriaRepo } from "../infrastructure/auditoria-repository";
 import type { AuditoriaListResult } from "../infrastructure/auditoria-repository";
 
-/** `zonaHoraria`: the tenant's time zone, so the page formats dates in pharmacy time, not the server's (UTC on Vercel). */
+/** Tenant time zone so dates format in pharmacy time, not server UTC. */
 export type ListRegistroAuditoriaResult = AuditoriaListResult & { zonaHoraria: string };
 
 const listRegistroAuditoriaInput = z
@@ -41,7 +31,6 @@ const listRegistroAuditoriaInput = z
   });
 
 export type ListRegistroAuditoriaInput = z.infer<typeof listRegistroAuditoriaInput>;
-/** Pre-parse wire shape (`pageSize` optional, defaulted by zod) -- what a caller may validly send in, as opposed to `z.infer`'s post-parse shape. */
 export type ListRegistroAuditoriaWireInput = z.input<typeof listRegistroAuditoriaInput>;
 
 export const listRegistroAuditoriaQuery = defineQuery({

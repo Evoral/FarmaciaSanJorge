@@ -1,12 +1,6 @@
 /**
- * `listUsuariosParaFiltro` (M03, FASE 3 point 3.11). Read-only lookup that
- * feeds the "usuario" filter dropdown on `/auditoria`: the current
- * tenant's own usuarios only (never SISTEMA), so the UI never has to
- * accept a free-typed `usuarioId` from elsewhere. Gated on the SAME
- * `auditoria.ver` permiso as the main listing (this data only exists to
- * build a filter for that screen) -- named distinctly (not `auditoria.ver`
- * itself) since it is a secondary lookup, not the primary action that
- * permiso protects.
+ * Tenant-scoped user options for `/auditoria` filter (excludes SISTEMA so the UI
+ * never accepts arbitrary user IDs). Gated on `auditoria.ver` as a secondary lookup.
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
