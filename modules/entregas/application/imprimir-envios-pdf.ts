@@ -1,19 +1,7 @@
 /**
- * `imprimirEnviosPdf` -- "Exportar envíos" (openspec/specs/envios-repartidores/spec.md E8-E11): the PDF "Hoja de envíos" of one
- * repartidor. `app/api/entregas/envios/pdf/route.ts` is the ONLY entry point (eslint's `appBoundaryPatterns` forbids
- * `app/**` from importing this module's `infrastructure/` layer directly).
- *
- * Permiso `entregas.registrar` (whoever sees `/entregas`); the Importe column additionally needs `cotizaciones.ver`
- * (E10), decided here and passed to the renderer, never by the caller. The repartidor must exist in the tenant, active
- * or not (a deactivated one can still carry pending envíos, E3). The input is only `repartidorId` and an optional
- * `fecha` (E11): nothing identifying a paciente travels in the URL (DP-24).
- *
- * Audit: none, on purpose. Of the existing print paths, `etiquetas.imprimir` (also a PDF with patient data, behind a
- * route handler) leaves no audit row, and `cierres.imprimir` audits only because it also writes the "impreso" mark.
- * An audited `defineCommand` here would run under `entregas.registrar`, a PIN-configurable permiso: in a cuenta de
- * sector with that PIN on, `resolverActor` would demand an operador that a GET route never has, and the PDF would
- * stop working. The listing already exposes the same patient data without an audit trail.
- * See the spec's "Auditoría" table.
+ * `imprimirEnviosPdf` (openspec/specs/envios-repartidores/spec.md E8-E11): builds the repartidor's "Hoja de envíos" PDF.
+ * `conImporte` is decided server-side from `cotizaciones.ver`, and the input carries no patient identifiers.
+ * Intentionally uses `defineQuery` without audit: a PIN-configurable `defineCommand` would fail on a GET route without an operador.
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
@@ -70,7 +58,7 @@ export const getHojaEnviosQuery = defineQuery({
 
 export interface EnviosPdfResult {
   pdf: Buffer;
-  /** `envios-<apellido>-<fecha|pendientes>.pdf`: no patient data. */
+  /** Never includes patient data. */
   filename: string;
 }
 
@@ -82,7 +70,7 @@ export async function imprimirEnviosPdf(input: ImprimirEnviosPdfInput): Promise<
   return { pdf, filename: nombreArchivoHojaEnvios(datos.repartidor.apellido, fecha) };
 }
 
-/** The day the "Exportar envíos" dialog preselects: today in the farmacia's time zone (not the browser's, not UTC). */
+/** Today in the farmacia's time zone (not UTC or browser time). */
 export const getFechaHoyEnviosQuery = defineQuery({
   name: "entregas.envios.fechaHoy",
   permiso: "entregas.registrar",

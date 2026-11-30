@@ -1,15 +1,7 @@
 /**
- * `anularEntrega` -- openspec/specs/anular-entrega/spec.md. The mostrador reverts an entrega registered by mistake (another
- * receta was picked): the receta goes back from ENTREGADA / ENVIADA_PEND_FIRMA to PREPARADA and reappears in
- * /entregas. Same permiso as registering it (`entregas.registrar`, PIN-configurable for cuentas de sector: the
- * Server Action wraps it in `conOperador`); a motivo is required. Lock BEFORE the fresh read (M3).
- *
- * Write order inside the transaction (migration 0086):
- *   1. copy the entrega to `fsj.entrega_anulada` and delete it (INV-ENT-004 needs the copy first);
- *   2. receta estado -> PREPARADA (INV-R08 only allows it once the entrega row is gone and the receta is not archived);
- *   3. optionally clear the payment (`marcarImpaga`), AFTER the estado UPDATE: INV-R14 refuses lowering it while ENTREGADA.
- *
- * Touches neither the libro (the asiento records the preparación, not the entrega), nor stock.
+ * `anularEntrega` (openspec/specs/anular-entrega/spec.md): reverts a mistaken entrega (ENTREGADA/ENVIADA_PEND_FIRMA -> PREPARADA)
+ * without touching libro or stock. Locks the receta before reading, then writes in DB-invariant order:
+ * copy to `entrega_anulada` and delete (INV-ENT-004) -> update receta estado (INV-R08) -> optionally clear payment (INV-R14).
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -31,11 +23,10 @@ import {
 const anularEntregaInput = z.object({
   recetaId: uuid,
   motivo: nonEmptyString,
-  /** The receta was also marked paid by mistake: leave it unpaid (only lowers the flag, never raises it). */
+  /** Raise-only clearance: only clears an already-paid flag when the payment was also a mistake. */
   marcarImpaga: z.boolean().default(false),
 });
 
-/** Pre-default wire shape: `marcarImpaga` may be omitted (= false). */
 export type AnularEntregaInput = z.input<typeof anularEntregaInput>;
 
 function mensajeParaInvariante(codigo: string): string {

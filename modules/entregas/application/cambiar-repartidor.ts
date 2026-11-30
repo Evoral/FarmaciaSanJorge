@@ -1,15 +1,6 @@
 /**
- * `cambiarRepartidor` -- openspec/specs/envios-repartidores/spec.md E5. While an envío waits for its firma
- * (ENVIADA_PEND_FIRMA) its repartidor can be changed, or assigned for the first time when the envío predates
- * migration 0093 (E7). It can never be removed: INV-ENT-005 (trigger) refuses a NULL repartidor on an ENVIO, and the
- * input requires one.
- *
- * Same permiso as registering the envío (`entregas.registrar`, PIN-configurable for cuentas de sector: the Server
- * Action wraps it in `conOperador`). Takes the same receta lock as `registrarEntrega` BEFORE the fresh read (M3), so
- * two people changing or registering at once are serialized.
- *
- * Choosing the repartidor the envío already has is rejected (nothing to change, and no audit row with identical
- * before/after).
+ * `cambiarRepartidor` (openspec/specs/envios-repartidores/spec.md E5/E7): reassigns an ENVIO while ENVIADA_PEND_FIRMA (never
+ * clears it, INV-ENT-005). Locks the receta before reading to serialize with `registrarEntrega`, and rejects no-op changes.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";

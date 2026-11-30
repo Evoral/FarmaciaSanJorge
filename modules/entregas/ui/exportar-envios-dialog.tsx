@@ -1,14 +1,8 @@
 "use client";
 
 /**
- * "Exportar envíos" (openspec/specs/envios-repartidores/spec.md, "Listado de entregas"): the button in the `/entregas` header
- * opens a dialog to pick the repartidor (required; inactive ones are listed too, marked "(inactivo)", because they can
- * still carry pending envíos) and the fecha de envío (preselected to today in the farmacia's time zone, which the page
- * computes; clearable for "every pending envío"). "Exportar" opens the "Hoja de envíos" PDF in a new tab.
- *
- * Only the repartidor's uuid and the fecha go in the URL (E11). Native `<dialog>` opened with `showModal()`, same
- * pattern as `modules/preparaciones/ui/imprimir-etiqueta-dialog.tsx`; the PDF opens from the button's own click (a user
- * gesture, so no popup blocker).
+ * "Exportar envíos" dialog (openspec/specs/envios-repartidores/spec.md E11): URL carries only `repartidorId` and optional
+ * `fecha` (no patient data); opens the PDF directly from the click handler to avoid popup blockers.
  */
 import { useId, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import { Printer } from "lucide-react";
@@ -19,10 +13,9 @@ import { buscarRepartidoresParaCombobox } from "@/modules/repartidores/ui/repart
 const CLASE_DIALOG =
   "card fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-x-hidden overflow-y-auto p-0 text-left text-foreground shadow-lg backdrop:bg-black/40 dark:border-zinc-800 dark:bg-zinc-900";
 
-/** Active and inactive repartidores: an inactive one can still have pending envíos (E3). */
+/** E3: includes inactive repartidores because they may still carry pending envíos. */
 const buscarRepartidores = buscarRepartidoresParaCombobox(false);
 
-/** `GET /api/entregas/envios/pdf` for the chosen repartidor; `fecha` is left out when cleared (every pending envío). */
 export function hrefEnviosPdf(repartidorId: string, fecha: string): string {
   const params = new URLSearchParams({ repartidorId });
   if (fecha) params.set("fecha", fecha);
@@ -30,7 +23,6 @@ export function hrefEnviosPdf(repartidorId: string, fecha: string): string {
 }
 
 export interface ExportarEnviosDialogProps {
-  /** Today (YYYY-MM-DD) in the farmacia's time zone: the preselected fecha de envío. */
   fechaHoy: string;
 }
 
@@ -52,8 +44,7 @@ export function ExportarEnviosDialog({ fechaHoy }: ExportarEnviosDialogProps) {
     cerrar();
   }
 
-  // The content wrapper fills the dialog, so a target that is the dialog itself is the backdrop. Close only when the
-  // press AND the click both landed there (a drag from inside released over the backdrop must not close it).
+  // Close only when both pointerdown and click land on the dialog backdrop (prevents closing on drag-out).
   function alPresionar(event: PointerEvent<HTMLDialogElement>) {
     presionoFondoRef.current = event.target === event.currentTarget;
   }

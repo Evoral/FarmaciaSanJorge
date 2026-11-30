@@ -1,14 +1,3 @@
-/**
- * `getEntregaEstado` -- backs `/entregas/[recetaId]`'s action panel. Reads
- * the receta's own delivery-relevant state (estado, items with `estadoAsiento`) plus its `entrega` row if one already exists
- * (ENVIO awaiting firma). The full receta/paciente/médico/ítem DISPLAY data
- * itself is fetched by the page directly from
- * `modules/recetas/application/get-receta.ts` (application-layer imports
- * across modules are allowed -- only `infrastructure/` is off limits, see
- * eslint.config.mjs) -- this query only adds what that one does not
- * already return (the `entrega` row, and `itemsEntregables`/`itemsExcluidos`
- * counts).
- */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import type { AuthenticatedSession } from "@/shared/auth/session";
@@ -37,45 +26,37 @@ import { nombreDeUsuario } from "@/shared/format/usuario";
 
 const getEntregaEstadoInput = z.object({ recetaId: uuid });
 
-/** A DT vigente the operator can pick as the co-firma of a reactivation. */
 export interface DtParaReactivar {
   id: string;
   label: string;
 }
 
-/** What the entrega pop-up shows for a RETIRO_VENCIDO receta (openspec/specs/retiro-vencido/spec.md "Pantallas"). */
+/** State shown for a RETIRO_VENCIDO receta (openspec/specs/retiro-vencido/spec.md). */
 export interface RetiroVencidoEstado {
-  /** The jornada (YYYY-MM-DD) the plazo expired on: `preparada_en` + `diasRetiroVencido`. null when the parameter is 0 now or there is no `preparada_en`. */
   vencioEl: string | null;
-  /** `dias_retiro_vencido` as configured now (RV10: not what was configured when it expired). */
+  /** Current `dias_retiro_vencido` (RV10: not the value at expiration). */
   diasRetiroVencido: number;
-  /** RV4: in a lote de archivo, it can not be reactivated. */
+  /** RV4: archived recetas cannot be reactivated. */
   archivada: boolean;
-  /** "Lote Nro X" of the lote it was archived in. */
   loteNumero: string | null;
-  /** RV5: the preparados whose vencimiento already passed; any of them makes the DT's co-firma mandatory. */
+  /** RV5: any expired preparado makes DT co-firma mandatory. */
   preparadosVencidos: PreparadoVencido[];
-  /** The DT vigentes to pick the co-firma from; empty when there is nothing to co-sign. */
   dts: DtParaReactivar[];
-  /** The operator is themselves a DT vigente (they still type their own password). */
+  /** Operator is a vigente DT (still must enter their own password). */
   operadorEsDt: boolean;
 }
 
 export interface EntregaEstado {
   recetaId: string;
   estado: EstadoReceta;
-  /** Migration 0071: the receta is paid. Reaching ENTREGADA requires it (INV-R14, migration 0076): a retiro presencial or a firma confirmation must mark it paid; only an ENVIO may leave unpaid. */
+  /** Reaching ENTREGADA requires payment (INV-R14); only an ENVIO may stay unpaid. */
   pagada: boolean;
   itemsEntregables: number;
   itemsExcluidos: number;
   entrega: EntregaRow | null;
-  /** Where an envío goes: `domicilioDeEnvio` of the receta (E4, openspec/specs/domicilios/spec.md); null when the receta has none. */
   domicilioEnvio: string | null;
-  /** The entrega's repartidor (E5/E7); null for a retiro, for an envío registered before migration 0093, or when there is no entrega. */
   repartidor: RepartidorDeEntrega | null;
-  /** The tenant has at least one active repartidor to assign to a new envío or to a change (E3). */
   hayRepartidoresActivos: boolean;
-  /** Only for a RETIRO_VENCIDO receta; null in every other estado. */
   retiroVencido: RetiroVencidoEstado | null;
 }
 

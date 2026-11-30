@@ -1,11 +1,8 @@
 "use client";
 
 /**
- * "Reactivar" a RETIRO_VENCIDO receta (openspec/specs/retiro-vencido/spec.md RV4-RV6): it goes back to Preparada and can be
- * delivered as always. When a preparado is already vencido the same form carries the Director Técnico's co-firma (the DT
- * picks themselves and types their own password); the use case decides whether it is needed, this form only mirrors what
- * it will ask. Same `SimpleForm` shape as the other entrega forms: what the user typed survives an error, and on success
- * the receta's estado flips, so the pop-up's props change and the normal entrega form takes this one's place.
+ * "Reactivar" form for RETIRO_VENCIDO (openspec/specs/retiro-vencido/spec.md RV4-RV6); shows DT co-firma when any
+ * preparado is already vencido (the server command remains authoritative).
  */
 import { TriangleAlert } from "lucide-react";
 import { SimpleForm } from "@/shared/ui/simple-form";
@@ -15,24 +12,19 @@ import type { EntregaActionState } from "./action-state";
 
 export interface PreparadoVencidoAviso {
   etiqueta: string;
-  /** `YYYY-MM-DD` */
   fechaVencimiento: string;
 }
 
 export interface ReactivarFormProps {
   action: (prevState: EntregaActionState, formData: FormData) => Promise<EntregaActionState>;
   recetaId: string;
-  /** The jornada (YYYY-MM-DD) the retiro plazo expired on; null when it can not be told (the parameter is 0 now). */
   vencioEl: string | null;
   diasRetiroVencido: number;
-  /** Preparados already vencidos: each one is warned about and, together, they make the DT's co-firma required. */
   preparadosVencidos: readonly PreparadoVencidoAviso[];
   dts: readonly CoFirmaDtOpcion[];
-  /** The operator is themselves a vigente DT (they still type their own password). */
   operadorEsDt: boolean;
 }
 
-/** "El plazo de retiro venció el dd/mm/aaaa (N días desde que quedó preparada)." */
 export function textoPlazoVencido(vencioEl: string | null, diasRetiroVencido: number): string {
   if (vencioEl === null) return "El plazo de retiro venció.";
   const dias = `${diasRetiroVencido} ${diasRetiroVencido === 1 ? "día" : "días"}`;

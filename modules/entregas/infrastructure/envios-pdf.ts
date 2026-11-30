@@ -1,17 +1,4 @@
-/**
- * PDF "Hoja de envíos" of one repartidor (openspec/specs/envios-repartidores/spec.md, "PDF Hoja de envíos"): A4 landscape,
- * the envíos he carries that have not come back signed, with address, patient, payment state and room to sign.
- *
- * Unlike the libro recetario sheets (`shared/pdf/hojas.ts`, a legal document with its own neutral format), this sheet
- * wears the app's skin, visual identity 1a "Clínico" (`app/globals.css`): white surfaces, cool green-tinted neutrals,
- * the logo's green as the only brand color, 4-6 pt radii. The logo (`shared/pdf/logo.ts`) heads the first sheet over a
- * brand-green band; summary cards and the table look like the app's `.card` and `.data-table`, and the payment state is
- * a `StatusBadge`-like pill. pdfkit's built-in Helvetica stands in for IBM Plex Sans (nothing is embedded).
- *
- * Layout: header and summary cards on the first sheet, a short continuation header on the next ones, the table (with
- * its header) framed as a card on every sheet, and a footer on every sheet with the farmacia, the repartidor and
- * "Hoja i de n". The Importe column exists only when the viewer holds `cotizaciones.ver` (E10).
- */
+/** PDF "Hoja de envíos" (openspec/specs/envios-repartidores/spec.md): A4 landscape; Importe column requires `cotizaciones.ver` (E10). */
 import { renderPdf } from "@/shared/pdf/pdf-document";
 import { HOJA_ALTO, HOJA_ANCHO, HOJA_ANCHO_UTIL, HOJA_MARGEN, OPCIONES_HOJA_LIBRO } from "@/shared/pdf/hojas";
 import type { LogoPdf } from "@/shared/pdf/logo";
@@ -22,13 +9,10 @@ import type { EnvioDeRepartidor, FarmaciaParaHoja, RepartidorDeEntrega } from ".
 
 export interface DatosHojaEnvios {
   farmacia: FarmaciaParaHoja;
-  /** The tenant's own logo (`shared/pdf/logo.ts`); null = the farmacia's name instead. */
   logo: LogoPdf | null;
   repartidor: RepartidorDeEntrega;
-  /** YYYY-MM-DD filter, or null for every pending envío. */
   fecha: string | null;
   envios: readonly EnvioDeRepartidor[];
-  /** The viewer holds `cotizaciones.ver`: print the Importe column (E10). */
   conImporte: boolean;
   zonaHoraria: string;
   generadaEn: Date;
@@ -37,33 +21,32 @@ export interface DatosHojaEnvios {
 
 // Identity 1a "Clínico" tokens (app/globals.css @theme; pdfkit takes hex only).
 const COLOR = {
-  brand: "#03b386", // --color-brand / emerald-500
-  primary: "#037a5c", // --color-primary / emerald-700
-  ink: "#0f1a17", // zinc-900
-  bodyStrong: "#232c29", // zinc-800
-  body: "#36403d", // zinc-700
-  muted: "#65746f", // zinc-500
-  mutedSoft: "#97a5a0", // zinc-400
-  border: "#e2e8e6", // zinc-200
-  borderSoft: "#eef1f0", // zinc-100
-  canvas: "#f5f7f7", // zinc-50
-  successBg: "#e7f5f0", // emerald-50
-  successText: "#037a5c", // emerald-700
-  dangerBg: "#fdecea", // red-50
-  dangerText: "#b42318", // --color-danger / red-600
+  brand: "#03b386",
+  primary: "#037a5c",
+  ink: "#0f1a17",
+  bodyStrong: "#232c29",
+  body: "#36403d",
+  muted: "#65746f",
+  mutedSoft: "#97a5a0",
+  border: "#e2e8e6",
+  borderSoft: "#eef1f0",
+  canvas: "#f5f7f7",
+  successBg: "#e7f5f0",
+  successText: "#037a5c",
+  dangerBg: "#fdecea",
+  dangerText: "#b42318",
 } as const;
 
 const FUENTE = { texto: "Helvetica", negrita: "Helvetica-Bold" } as const;
-const RADIO_CARD = 6; // --radius-lg
-const RADIO_BADGE = 4; // --radius-sm
+const RADIO_CARD = 6;
+const RADIO_BADGE = 4;
 
 const PIE_Y = HOJA_ALTO - HOJA_MARGEN + 6;
-/** Last y a table row may end at: leaves room for the footer. */
 const LIMITE_INFERIOR = PIE_Y - 14;
 
 const CELDA_PADDING_X = 6;
 const CELDA_PADDING_Y = 8;
-/** Room for the handwritten firma y aclaración of whoever receives. */
+/** Room for handwritten signature and clarification. */
 const ALTO_MINIMO_FILA = 44;
 const TAMANO_TEXTO = 8.5;
 const TAMANO_NOTA = 7;
@@ -81,7 +64,7 @@ export interface ColumnaHojaEnvios {
 const ANCHO_RECIBIO = 140;
 const ANCHO_IMPORTE = 84;
 
-// Fixed widths; Domicilio takes whatever is left, so it grows when there is no Importe column.
+// Domicilio absorbs remaining width when Importe is omitted.
 const COLUMNAS_FIJAS: readonly ColumnaHojaEnvios[] = [
   { clave: "receta", label: "Receta", width: 46 },
   { clave: "enviada", label: "Enviada", width: 60 },
@@ -91,7 +74,6 @@ const COLUMNAS_FIJAS: readonly ColumnaHojaEnvios[] = [
   { clave: "pago", label: "Pago", width: 76 },
 ];
 
-/** The table's columns, left to right: Importe only with `conImporte` (E10); Recibió last, wide enough to sign. They fill the usable width. */
 export function columnasHojaEnvios(conImporte: boolean): ColumnaHojaEnvios[] {
   const fijas = COLUMNAS_FIJAS.reduce((total, c) => total + c.width, 0) + ANCHO_RECIBIO + (conImporte ? ANCHO_IMPORTE : 0);
   const porClave = new Map(COLUMNAS_FIJAS.map((c) => [c.clave, c]));
@@ -109,7 +91,6 @@ export function columnasHojaEnvios(conImporte: boolean): ColumnaHojaEnvios[] {
   return columnas;
 }
 
-/** One envío as printed. `importe` is null when the column is not shown (no `cotizaciones.ver`). */
 export interface FilaHojaEnvios {
   receta: string;
   fecha: string;
@@ -129,7 +110,6 @@ function importeDe(envio: EnvioDeRepartidor): NonNullable<FilaHojaEnvios["import
   return envio.precioIncompleto ? { texto, nota: "incompleto" } : { texto };
 }
 
-/** One row per envío, in the given order. */
 export function filasHojaEnvios(envios: readonly EnvioDeRepartidor[], conImporte: boolean, zonaHoraria: string): FilaHojaEnvios[] {
   return envios.map((e) => {
     const [fecha = "", hora = ""] = formatFechaHora(e.entregadaEn, zonaHoraria).split(" ");
@@ -155,7 +135,6 @@ function lineaTelefonos(fijo: string | null, celular: string | null): string | n
 
 type Doc = PDFKit.PDFDocument;
 
-/** Brand band across the top edge: the logo's green fading into the primary green. */
 function bandaMarca(doc: Doc): void {
   const degradado = doc.linearGradient(0, 0, HOJA_ANCHO, 0).stop(0, COLOR.brand).stop(1, COLOR.primary);
   doc.save().rect(0, 0, HOJA_ANCHO, 6).fill(degradado).restore();
@@ -169,7 +148,6 @@ function lineaHorizontal(doc: Doc, y: number, color: string, x = HOJA_MARGEN, an
   doc.save().moveTo(x, y).lineTo(x + ancho, y).lineWidth(0.75).strokeColor(color).stroke().restore();
 }
 
-/** The logo at (x, y) with the given height; without one, the farmacia's name in bold. Returns its width. */
 function dibujarLogo(doc: Doc, logo: LogoPdf | null, nombreFarmacia: string, x: number, y: number, alto: number): number {
   if (logo) {
     doc.image(logo.imagen, x, y, { height: alto });
@@ -179,7 +157,6 @@ function dibujarLogo(doc: Doc, logo: LogoPdf | null, nombreFarmacia: string, x: 
   return doc.widthOfString(nombreFarmacia);
 }
 
-/** First-sheet header: logo on the left; title, phones and generation on the right; a hairline under both. */
 function encabezado(doc: Doc, datos: DatosHojaEnvios): void {
   const y0 = HOJA_MARGEN - 10;
   dibujarLogo(doc, datos.logo, datos.farmacia.nombre, HOJA_MARGEN, y0, 40);
@@ -202,7 +179,6 @@ function encabezado(doc: Doc, datos: DatosHojaEnvios): void {
   doc.y = y0 + 66;
 }
 
-/** A white card with a hairline border (`.card`); `acento` adds the brand bar on its left edge. */
 function tarjeta(doc: Doc, x: number, y: number, width: number, alto: number, etiqueta: string, dibujarValor: (xi: number, yi: number, wi: number) => void, acento = false): void {
   doc.save().roundedRect(x, y, width, alto, RADIO_CARD).lineWidth(0.75).fillAndStroke("#ffffff", COLOR.border).restore();
   if (acento) {
@@ -213,7 +189,6 @@ function tarjeta(doc: Doc, x: number, y: number, width: number, alto: number, et
   dibujarValor(xi, y + 22, width - 24);
 }
 
-/** Repartidor, filter, envíos and "a cobrar" cards across the page. Leaves `doc.y` under them. */
 function tarjetasResumen(doc: Doc, datos: DatosHojaEnvios): void {
   const y = doc.y;
   const alto = 50;
@@ -259,7 +234,6 @@ function tarjetasResumen(doc: Doc, datos: DatosHojaEnvios): void {
   doc.y = y + alto + 14;
 }
 
-/** Continuation sheets: brand band, small logo and a one-line title. */
 function encabezadoContinuacion(doc: Doc, datos: DatosHojaEnvios): void {
   bandaMarca(doc);
   const y0 = HOJA_MARGEN - 12;
@@ -275,7 +249,6 @@ function encabezadoContinuacion(doc: Doc, datos: DatosHojaEnvios): void {
 
 const ALTO_ENCABEZADO_TABLA = 22;
 
-/** The `.data-table` thead: zinc-50 band (rounded top corners, the table is framed as a card) and uppercase labels. */
 function encabezadoTabla(doc: Doc, columnas: readonly ColumnaHojaEnvios[]): void {
   const y = doc.y;
   const alto = ALTO_ENCABEZADO_TABLA;
@@ -290,12 +263,10 @@ function encabezadoTabla(doc: Doc, columnas: readonly ColumnaHojaEnvios[]): void
   doc.y = y + alto;
 }
 
-/** The card frame around one sheet's part of the table. */
 function marcoTabla(doc: Doc, yInicio: number, yFin: number): void {
   doc.save().roundedRect(HOJA_MARGEN, yInicio, HOJA_ANCHO_UTIL, yFin - yInicio, RADIO_CARD).lineWidth(0.75).strokeColor(COLOR.border).stroke().restore();
 }
 
-/** Text (and optional smaller note below) of a plain cell, for measuring and drawing alike. */
 interface TextoCelda {
   texto: string;
   nota?: string | null;
@@ -323,7 +294,7 @@ function textoDeCelda(fila: FilaHojaEnvios, clave: ClaveColumna): TextoCelda | n
         : null;
     case "pago":
     case "recibio":
-      return null; // drawn by hand
+      return null;
   }
 }
 
@@ -346,7 +317,6 @@ function dibujarTexto(doc: Doc, celda: TextoCelda, x: number, y: number, ancho: 
   if (celda.nota) doc.font(FUENTE.texto).fontSize(TAMANO_NOTA).fillColor(COLOR.muted).text(celda.nota, x, doc.y + 2, { width: ancho, align });
 }
 
-/** `StatusBadge`-like pill: "Pagada" green / "Impaga" red, with "Cobrar al entregar" under an unpaid one. */
 function dibujarPago(doc: Doc, pagada: boolean, x: number, y: number, ancho: number): void {
   const texto = pagada ? TEXTO_PAGO_PAGADA : "Impaga";
   doc.font(FUENTE.negrita).fontSize(TAMANO_NOTA + 0.5);
@@ -356,7 +326,6 @@ function dibujarPago(doc: Doc, pagada: boolean, x: number, y: number, ancho: num
   if (!pagada) doc.font(FUENTE.negrita).fontSize(TAMANO_NOTA).fillColor(COLOR.dangerText).text("Cobrar al entregar", x, y + 16, { width: ancho, lineBreak: false });
 }
 
-/** Signature line with its caption at the bottom of the Recibió cell. */
 function dibujarFirma(doc: Doc, x: number, yFondo: number, ancho: number): void {
   const yLinea = yFondo - 15;
   doc.save().moveTo(x, yLinea).lineTo(x + ancho, yLinea).lineWidth(0.6).strokeColor(COLOR.mutedSoft).dash(1.5, { space: 1.5 }).stroke().undash().restore();
@@ -406,7 +375,6 @@ function dibujarTabla(doc: Doc, datos: DatosHojaEnvios): void {
   marcoTabla(doc, yInicio, doc.y);
 }
 
-/** Under the table: what "Impaga" means for the repartidor. */
 function leyenda(doc: Doc, datos: DatosHojaEnvios): void {
   if (!datos.envios.some((e) => !e.pagada)) return;
   if (doc.y + 24 > LIMITE_INFERIOR) {
@@ -427,7 +395,6 @@ function vacio(doc: Doc): void {
   doc.y = y + 70;
 }
 
-/** Footer of every sheet: farmacia · repartidor on the left, "Hoja i de n" on the right, over a hairline. */
 function pies(doc: Doc, datos: DatosHojaEnvios): void {
   const rango = doc.bufferedPageRange();
   const total = rango.count;

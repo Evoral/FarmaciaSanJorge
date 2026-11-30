@@ -1,18 +1,8 @@
 "use client";
 
 /**
- * Entrega registration form (11.1/11.2): modalidad radio (RETIRO_PRESENCIAL
- * / ENVIO), shown as two selectable cards, and the "Pagada" switch -- required
- * for RETIRO_PRESENCIAL (the receta becomes ENTREGADA, openspec/specs/pago-receta/spec.md
- * P4); an ENVIO may leave unpaid. No receta física checkbox: the
- * attribute was removed (client decision 2026-10-01, migration 0051). See
- * shared/ui/motivo-form.tsx for the same `shared/ui/simple-form.tsx`-wrapping
- * shape.
- *
- * Envío (openspec/specs/envios-repartidores/spec.md): choosing it shows the receta's domicilio (read-only) and a required
- * "Repartidor" autocomplete over the ACTIVE repartidores. Without a receta domicilio the form asks for one (`domicilio`, saved as the receta's domicilio de entrega by the use case, E4); with no
- * active repartidor the form says so and, for whoever manages the catalog, links to it. The picked repartidor is
- * submitted as `repartidorId` only while "Envío" is chosen (a retiro presencial never carries one, E2).
+ * Entrega registration form (openspec/specs/pago-receta/spec.md P4, openspec/specs/envios-repartidores/spec.md E1-E4):
+ * RETIRO_PRESENCIAL requires payment; ENVIO requires an active repartidor and a domicilio.
  */
 import { useId, useState } from "react";
 import Link from "next/link";
@@ -24,21 +14,16 @@ import { MAX_DOMICILIO_PACIENTE } from "@/modules/recetas/domain/receta";
 import { buscarRepartidoresParaCombobox } from "@/modules/repartidores/ui/repartidor-search";
 import type { EntregaActionState } from "./action-state";
 
-/** Active repartidores only: an inactive one is never offered for a new envío (E3). */
+/** E3: only active repartidores can be assigned to a new envío. */
 const buscarRepartidoresActivos = buscarRepartidoresParaCombobox(true);
 
 export interface RegistrarEntregaFormProps {
   action: (prevState: EntregaActionState, formData: FormData) => Promise<EntregaActionState>;
   recetaId: string;
-  /** The receta is already paid: the switch shows on and locked (the entrega never lowers the payment). */
   pagada: boolean;
-  /** Where the envío goes (`domicilioDeEnvio`: the receta's domicilio de entrega, else its domicilio); blank or null means the person registering types the domicilio de entrega (E4). */
   domicilioEnvio: string | null;
-  /** The tenant has at least one active repartidor to pick. */
   hayRepartidoresActivos: boolean;
-  /** `repartidores.gestionar`: the "No hay repartidores" notice links to the catalog only for who can open it. */
   puedeGestionarRepartidores: boolean;
-  /** Runs after a successful registration (the pop-up closes itself). */
   onSuccess?: () => void;
 }
 
@@ -54,8 +39,6 @@ export function RegistrarEntregaForm({
   const [modalidad, setModalidad] = useState<"RETIRO_PRESENCIAL" | "ENVIO">("RETIRO_PRESENCIAL");
   const [pagarAhora, setPagarAhora] = useState(false);
   const [repartidor, setRepartidor] = useState<ComboboxOption | null>(null);
-  // The receta has none: an envío is registered from PREPARADA, where it can no longer be edited, so it is typed here and
-  // saved on the receta by the use case (E4). The state survives a server error (useFormSubmit never resets on error).
   const [domicilioEscrito, setDomicilioEscrito] = useState("");
   const domicilioInputId = useId();
   const domicilio = domicilioEnvio?.trim() ?? "";

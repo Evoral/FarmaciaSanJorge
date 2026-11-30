@@ -1,12 +1,6 @@
 "use server";
 
-/**
- * Search Server Action for `/entregas` (FASE 11). Same DP-24 discipline as
- * `modules/pacientes/ui/buscar-pacientes-action.ts`/`modules/recetas/ui/actions.ts`'s
- * `buscarPacientesParaRecetaAction`: the paciente-name search term travels
- * ONLY as POST'd FormData (a Server Action RPC call), never a URL/query
- * string -- own copy per module.
- */
+/** Search Server Action for `/entregas`: sends patient search terms only via POST FormData, never in URL query strings. */
 import { listEntregasPendientes } from "@/modules/entregas/application/list-entregas-pendientes";
 import type { EntregaPendienteItem } from "@/modules/entregas/application/list-entregas-pendientes";
 import { estadoFiltroEntregas } from "@/modules/entregas/domain/entrega";
@@ -21,7 +15,6 @@ export type BuscarEntregasState =
 
 export async function buscarEntregasAction(prevState: BuscarEntregasState, formData: FormData): Promise<BuscarEntregasState> {
   const q = String(formData.get("q") ?? "").trim();
-  // The page's non-identifying filters (estado, Nº, ingreso range) travel along so the search narrows the filtered list.
   const campo = (name: string) => String(formData.get(name) ?? "").trim() || undefined;
   const estado = campo("estado");
   try {

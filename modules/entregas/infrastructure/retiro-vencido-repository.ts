@@ -1,21 +1,14 @@
-/**
- * Prisma/raw-SQL access for the daily "retiro vencido" job (openspec/specs/retiro-vencido/spec.md RV1-RV3). Every function runs
- * inside an ALREADY OPEN tenant transaction (the job opens one per tenant, see `application/vencer-retiros.ts`).
- *
- * `modules/entregas` cannot reach into `modules/archivo/infrastructure`, so the two tenant helpers the job shares with
- * the plazos job (`listActiveTenantIds`, `getSistemaUsuarioId`) are OWN COPIES, same "own copy per module" discipline as
- * `entrega-repository.ts`.
- */
+/** Repository for the daily "retiro vencido" job (openspec/specs/retiro-vencido/spec.md RV1-RV3), running inside an open tenant tx. */
 import type { Prisma } from "@/generated/prisma/client";
 import { record as auditRecord, TipoAccion } from "@/shared/audit";
 
-/** Every active tenant (`fecha_baja IS NULL`). Run it inside `withPlatformTransaction`: `fsj.tenant` is RLS-scoped (0119), so the ids come from `fsj.listar_tenants_activos()`. */
+/** Uses `fsj.listar_tenants_activos()` because `fsj.tenant` is RLS-scoped. */
 export async function listActiveTenantIds(tx: Prisma.TransactionClient): Promise<string[]> {
   const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM fsj.listar_tenants_activos() AS id`;
   return rows.map((r) => r.id);
 }
 
-/** The tenant's SISTEMA usuario (seeded by scripts/create-tenant.ts, `es_tecnico = true`): the actor of the job's audit rows. */
+/** Tenant's technical SISTEMA user (`es_tecnico = true`) for job audit rows. */
 export async function getSistemaUsuarioId(tx: Prisma.TransactionClient, tenantId: string): Promise<string | null> {
   const row = await tx.usuario.findFirst({ where: { tenantId, esTecnico: true }, select: { id: true } });
   return row?.id ?? null;
@@ -27,20 +20,8 @@ export interface RecetaPorVencer {
 }
 
 /**
- * Selects AND locks the PREPARADA recetas whose retiro expired (`preparada_en < corte`, the cutoff computed in TypeScript
- * by `instanteCorteRetiroVencido` so the rule lives in one place).
- *
- * Lock strategy: `FOR UPDATE SKIP LOCKED` ordered by id.
- *  - A receta somebody is working on right now (`registrarEntrega`, `anularEntrega`, `confirmarFirmaRecibida`... all take
- *    `lockRecetaParaAccion`, a plain `FOR UPDATE` on the receta row) is skipped instead of waited for: the job never
- *    blocks the mostrador and cannot form a wait cycle with it. A skipped receta is not lost: it is still PREPARADA and
- *    the next run picks it up (RV2: the rule looks at the date, not at "yesterday"). If the user's transaction was
- *    about to pick the receta up, it stays PREPARADA and nothing expired under their hands.
- *  - The `ORDER BY id` gives every multi-row lock taker the same order, so two concurrent job runs never deadlock.
- *  - The `estado = 'PREPARADA'` predicate is re-evaluated by Postgres on the locked row version (READ COMMITTED), so a
- *    receta delivered or annulled between the snapshot and the lock is not returned.
- * `fsj_app` can take this lock because `fsj.receta` has UPDATE grants (migrations 0011/0016/0040), same as
- * `lockRecetaParaAccion`.
+ * Locks expired PREPARADA recetas with `FOR UPDATE SKIP LOCKED` ordered by `id` so the job never blocks the mostrador,
+ * avoids deadlocks across concurrent runs, and lets postgres re-check `estado = 'PREPARADA'` on the locked row.
  */
 export async function lockRecetasPreparadasVencidas(tx: Prisma.TransactionClient, tenantId: string, corte: Date): Promise<RecetaPorVencer[]> {
   const rows = await tx.$queryRaw<{ id: string; preparada_en: Date }[]>`
@@ -56,11 +37,7 @@ export async function lockRecetasPreparadasVencidas(tx: Prisma.TransactionClient
   return rows.map((r) => ({ id: r.id, preparadaEn: r.preparada_en }));
 }
 
-/**
- * PREPARADA -> RETIRO_VENCIDO for the given (already locked) recetas, then one `CAMBIAR_ESTADO` audit row per receta as the
- * tenant's SISTEMA usuario (RV3). INV-R08 (migration 0095) validates the transition; `preparada_en` is untouched (the
- * trigger only fires on entering PREPARADA). Returns how many recetas moved.
- */
+/** Moves locked recetas to RETIRO_VENCIDO (validated by INV-R08) and writes one CAMBIAR_ESTADO audit row per receta (RV3). */
 export async function marcarRetiroVencido(
   tx: Prisma.TransactionClient,
   input: { tenantId: string; sistemaId: string; recetas: RecetaPorVencer[]; diasRetiroVencido: number },

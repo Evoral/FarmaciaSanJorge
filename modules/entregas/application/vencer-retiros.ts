@@ -1,18 +1,7 @@
 /**
- * Daily job "retiro vencido" (openspec/specs/retiro-vencido/spec.md RV1-RV3, RV10): moves every PREPARADA receta whose retiro
- * expired to RETIRO_VENCIDO. Called by `app/api/jobs/retiros-vencidos/route.ts` (secret-header protected).
- *
- * There is NO authenticated session here: the job iterates EVERY active tenant itself and audits each move as that
- * tenant's own SISTEMA usuario. That is why `runVencerRetirosJob` is, like `runActualizarPlazosJob`
- * (`modules/archivo/application/actualizar-plazos.ts`), allowed to open `withPlatformTransaction` /
- * `withTenantTransaction` directly (see the exemption in eslint.config.mjs for this exact file path).
- *
- * - Idempotent: it only ever matches PREPARADA recetas, so a second run the same day finds nothing (RV2).
- * - One transaction per tenant; a failing tenant rolls back alone and never stops the rest.
- * - `dias_retiro_vencido` is read on every run (RV10): changing it never recalculates anything on the spot, the next run
- *   uses the new value. 0 = disabled, the tenant is skipped.
- * - "Today" is the tenant's jornada as the DB reports it (`fsj.jornada_actual`), turned into a cutoff instant by the pure
- *   domain function `instanteCorteRetiroVencido`; the SQL only compares `preparada_en < corte`.
+ * Daily "retiro vencido" job (openspec/specs/retiro-vencido/spec.md RV1-RV3, RV10): moves expired PREPARADA recetas to
+ * RETIRO_VENCIDO. Runs without a user session, iterating each active tenant in its own transaction (idempotent; reads
+ * `dias_retiro_vencido` and `fsj.jornada_actual` per run).
  */
 import { withPlatformTransaction, withTenantTransaction } from "@/shared/db/transaction";
 import { getLogger } from "@/shared/logging/logger";
@@ -22,11 +11,8 @@ import { getSistemaUsuarioId, listActiveTenantIds, lockRecetasPreparadasVencidas
 
 export interface ResultadoVencerRetirosTenant {
   tenantId: string;
-  /** Recetas moved to RETIRO_VENCIDO in this run. */
   vencidas: number;
-  /** True when the tenant has `dias_retiro_vencido` = 0, so nothing was evaluated. */
   desactivado: boolean;
-  /** Set only when the tenant's run failed (and rolled back). */
   error?: string;
 }
 

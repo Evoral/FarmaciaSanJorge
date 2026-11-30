@@ -1,16 +1,4 @@
-/**
- * Prisma-backed access to `fsj.entrega` + the `fsj.receta` reads/writes M14
- * (FASE 11) needs. Every function runs inside an ALREADY OPEN tenant
- * transaction. `modules/entregas` cannot import
- * `modules/recetas/infrastructure/**` (eslint's `appBoundaryPatterns`
- * forbids ANY `modules/**\/*.ts` from reaching into another module's
- * `infrastructure/` layer) -- so the receta reads/locks/estado-transition
- * helpers below are OWN COPIES, same "own copy per module" discipline
- * `modules/cierres/infrastructure/cierre-repository.ts` and
- * `modules/libro/infrastructure/receta-coupling-repository.ts` already
- * establish. The DB remains authoritative for every invariant duplicated
- * here (INV-R08, INV-ENT-001/002, migrations 0011/0016/0040).
- */
+/** Prisma/SQL repository for `fsj.entrega` and delivery-related `fsj.receta` operations (runs inside an open tenant tx). */
 import type { Prisma } from "@/generated/prisma/client";
 import type { FormaFarmaceutica } from "@/generated/prisma/enums";
 import type { EstadoReceta } from "@/modules/recetas/domain/receta";
@@ -22,10 +10,6 @@ import type { ModalidadEntrega, ItemParaEntrega } from "../domain/entrega";
 import { parseDiasRetiroVencido } from "../domain/retiro-vencido";
 import type { PreparadoConVencimiento } from "../domain/retiro-vencido";
 
-// ============================================================================
-// jornada helper -- own copy (see module doc comment).
-// ============================================================================
-
 export async function jornadaActualTenant(tx: Prisma.TransactionClient, tenantId: string): Promise<string> {
   const rows = await tx.$queryRaw<{ jornada: string }[]>`
     SELECT fsj.jornada_actual(${tenantId}::uuid)::text AS jornada
@@ -34,12 +18,7 @@ export async function jornadaActualTenant(tx: Prisma.TransactionClient, tenantId
   return rows[0].jornada;
 }
 
-/**
- * `dias_retiro_vencido` `parametro` row (openspec/specs/retiro-vencido/spec.md RV1), with the defensive fallback to the default (30)
- * when the tenant has no usable row -- same discipline as `getMesesVencimientoPreparado`
- * (modules/preparaciones/infrastructure/preparacion-repository.ts). 0 is a valid value (disabled). Reads `fsj.parametro`
- * directly because modules cannot reach into another module's infrastructure layer (`modules/parametros`).
- */
+/** Reads `dias_retiro_vencido` (openspec/specs/retiro-vencido/spec.md RV1), falling back to the default when missing/invalid (`0` = disabled). */
 export async function getDiasRetiroVencido(tx: Prisma.TransactionClient, tenantId: string): Promise<number> {
   const row = await tx.parametro.findUnique({
     where: { tenantId_clave: { tenantId, clave: "dias_retiro_vencido" } },
@@ -48,12 +27,7 @@ export async function getDiasRetiroVencido(tx: Prisma.TransactionClient, tenantI
   return parseDiasRetiroVencido(row?.valor);
 }
 
-// ============================================================================
-// receta lock/read (own copy of modules/recetas/infrastructure/receta-repository.ts's
-// lockRecetaParaAccion/getRecetaParaAccion, trimmed to what M14 needs).
-// ============================================================================
-
-/** Locks the target receta row (`SELECT ... FOR UPDATE`) BEFORE reading its state -- M3 discipline. `fsj.entrega` only has an UPDATE grant on firma_recibida/firma_recibida_en (migration 0016), so the receta row -- which fsj_app CAN lock -- is the right lock point, not the entrega row. */
+/** Locks `fsj.receta` (`FOR UPDATE`) before reading: `fsj_app` only has partial UPDATE grants on `fsj.entrega`. */
 export async function lockRecetaParaAccion(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM fsj.receta WHERE id = ${id}::uuid AND tenant_id = ${tenantId}::uuid FOR UPDATE
@@ -64,9 +38,7 @@ export async function lockRecetaParaAccion(tx: Prisma.TransactionClient, tenantI
 export interface RecetaParaEntrega {
   id: string;
   estado: EstadoReceta;
-  /** Migration 0071 -- whether the receta is already paid. ENTREGADA requires it (INV-R14, migration 0076); only an ENVIO may leave unpaid. */
   pagada: boolean;
-  /** `receta.domicilio_paciente` (migration 0070) and `domicilio_entrega` (0099): an ENVIO goes to `domicilioDeEnvio` of both (E4). */
   domicilioPaciente: string | null;
   domicilioEntrega: string | null;
 }
@@ -78,17 +50,10 @@ export async function getRecetaParaEntrega(tx: Prisma.TransactionClient, tenantI
   }) as Promise<RecetaParaEntrega | null>;
 }
 
-// ============================================================================
-// Repartidores (own copy of the reads entregas needs: modules/entregas cannot reach into
-// modules/repartidores/infrastructure, see the module doc comment).
-// ============================================================================
-
-/** E3: the repartidor as the assignment rules need it; null when it does not exist in the tenant. */
 export async function getRepartidorParaAsignar(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<{ id: string; activo: boolean } | null> {
   return tx.repartidor.findFirst({ where: { id, tenantId }, select: { id: true, activo: true } });
 }
 
-/** Whether the tenant has at least one active repartidor to offer for a new envío (the entrega modal's "No hay repartidores" notice). */
 export async function hayRepartidoresActivos(tx: Prisma.TransactionClient, tenantId: string): Promise<boolean> {
   const row = await tx.repartidor.findFirst({ where: { tenantId, activo: true }, select: { id: true } });
   return row !== null;
@@ -101,46 +66,39 @@ export interface RepartidorDeEntrega {
   telefono: string;
 }
 
-/** The repartidor currently assigned to an entrega (active or not: deactivating one keeps its envíos, E3). */
+/** Includes inactive repartidores, as deactivated ones keep their pending envíos (E3). */
 export async function getRepartidorDeEntrega(tx: Prisma.TransactionClient, tenantId: string, repartidorId: string): Promise<RepartidorDeEntrega | null> {
   return tx.repartidor.findFirst({ where: { id: repartidorId, tenantId }, select: { id: true, nombre: true, apellido: true, telefono: true } });
 }
 
-/** Raises the receta's payment flag (own copy of modules/recetas/infrastructure/receta-repository.ts's `setPagoDeReceta`, mark case only): `pagada_en` = now, `pagada_por_id` = the acting usuario, the three columns together (receta_pagada_check). */
+/** Sets all three payment columns together to satisfy `receta_pagada_check`. */
 export async function marcarRecetaPagada(tx: Prisma.TransactionClient, tenantId: string, id: string, usuarioId: string): Promise<void> {
   await tx.receta.update({ where: { id, tenantId }, data: { pagada: true, pagadaEn: new Date(), pagadaPorId: usuarioId } });
 }
 
-/**
- * openspec/specs/envios-repartidores/spec.md E4: writes ONLY `receta.domicilio_paciente` (own copy, narrow on purpose: an envío is
- * registered from PREPARADA, where the receta can no longer be edited, so a receta without domicilio gets it here). `fsj_app`
- * holds UPDATE on that column (migration 0070) and no trigger restricts it by estado.
- */
+/** E4: writes only `domicilio_entrega` (a receta in PREPARADA cannot be edited otherwise). */
 export async function actualizarDomicilioReceta(tx: Prisma.TransactionClient, tenantId: string, id: string, domicilio: string): Promise<void> {
   await tx.receta.update({ where: { id, tenantId }, data: { domicilioEntrega: domicilio } });
 }
 
-/** Clears the receta's payment flag, the three columns together (receta_pagada_check). Only for a receta that is no longer ENTREGADA (INV-R14). */
+/** Clears all three payment columns together (`receta_pagada_check`); only valid once no longer ENTREGADA (INV-R14). */
 export async function desmarcarRecetaPagada(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<void> {
   await tx.receta.update({ where: { id, tenantId }, data: { pagada: false, pagadaEn: null, pagadaPorId: null } });
 }
 
-/** `anularEntrega`: whether the receta was already archived (INV-R08 refuses reverting it, migration 0086). */
 export async function recetaEstaArchivada(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<boolean> {
   const receta = await tx.receta.findUnique({ where: { id, tenantId }, select: { loteArchivoId: true } });
   return receta?.loteArchivoId != null;
 }
 
 export interface RetiroVencidoDeReceta {
-  /** Migration 0095: when the receta last entered PREPARADA; the retiro plazo counts from it. */
+  /** Last entry into PREPARADA; retiro plazo counts from it. */
   preparadaEn: Date | null;
-  /** Set once the receta is in a lote de archivo (INV-ARC-006): it can no longer be reactivated (RV4). */
+  /** Set when archived (INV-ARC-006): prevents reactivation (RV4). */
   loteArchivoId: string | null;
-  /** The lote's correlative number ("Lote Nro X"), when archived. */
   loteNumero: string | null;
 }
 
-/** What "Reactivar" and the RETIRO_VENCIDO panel need beyond `getRecetaParaEntrega`: the plazo's clock and the archive link. */
 export async function getRetiroVencidoDeReceta(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<RetiroVencidoDeReceta | null> {
   const row = await tx.receta.findUnique({
     where: { id, tenantId },
@@ -150,11 +108,7 @@ export async function getRetiroVencidoDeReceta(tx: Prisma.TransactionClient, ten
   return { preparadaEn: row.preparadaEn, loteArchivoId: row.loteArchivoId, loteNumero: row.loteArchivo ? row.loteArchivo.numero.toString() : null };
 }
 
-/**
- * The receta's CONFIRMADA preparaciones with the vencimiento snapshotted at confirmation (`preparacion.fecha_vencimiento`,
- * migration 0068), labelled by their ítem. RV5 decides which of them are vencidos (`preparadosVencidos`, domain). A
- * discarded or still-running preparación is not a preparado of the receta, so it is not listed.
- */
+/** Confirmed preparaciones with their snapshotted `fecha_vencimiento` for RV5 evaluation. */
 export async function getPreparadosConVencimiento(tx: Prisma.TransactionClient, tenantId: string, recetaId: string): Promise<PreparadoConVencimiento[]> {
   const rows = await tx.$queryRaw<{ descripcion: string | null; forma: FormaFarmaceutica; fecha_vencimiento: string | null }[]>`
     SELECT ir.descripcion, ir.forma_farmaceutica::text AS forma, p.fecha_vencimiento::text AS fecha_vencimiento
@@ -172,9 +126,8 @@ export interface EntregaMovida {
 }
 
 /**
- * Migration 0086: copies the receta's entrega to `fsj.entrega_anulada` (with motivo and who) and deletes it, in this
- * order -- the DELETE guard (INV-ENT-004) only lets the row go once its copy exists. null when the receta has no entrega.
- * Migration 0093: the copy keeps the entrega's `repartidor_id` (openspec/specs/envios-repartidores/spec.md E6).
+ * Copies the entrega to `fsj.entrega_anulada` (preserving `repartidor_id`, E6) before deleting it (INV-ENT-004).
+ * Returns `null` when the receta has no entrega.
  */
 export async function moverEntregaAAnuladas(
   tx: Prisma.TransactionClient,
@@ -195,7 +148,6 @@ export async function moverEntregaAAnuladas(
   return { entregaId: copiada.entrega_id, modalidad: copiada.modalidad };
 }
 
-/** One batched query resolving every item's `estadoAsiento` for each of the given recetas -- same query as `modules/recetas/infrastructure/receta-repository.ts`'s private `getEstadoAsientoPorItem` (own copy, see module doc comment). */
 export async function getItemsParaEntregaDeRecetas(tx: Prisma.TransactionClient, tenantId: string, recetaIds: string[]): Promise<Map<string, ItemParaEntrega[]>> {
   const porReceta = new Map<string, ItemParaEntrega[]>();
   if (recetaIds.length === 0) return porReceta;
@@ -225,30 +177,23 @@ export async function getItemsParaEntregaDeRecetas(tx: Prisma.TransactionClient,
   return porReceta;
 }
 
-/** Every item's `estadoAsiento` for one receta (`getItemsParaEntregaDeRecetas` with a single id). */
 export async function getItemsParaEntrega(tx: Prisma.TransactionClient, tenantId: string, recetaId: string): Promise<ItemParaEntrega[]> {
   return (await getItemsParaEntregaDeRecetas(tx, tenantId, [recetaId])).get(recetaId) ?? [];
 }
 
-/** A single receta.estado UPDATE (the state machine trigger, migration 0011/0061, validates the transition). `registrarEntrega` issues one, PREPARADA -> {ENTREGADA|ENVIADA_PEND_FIRMA}, after inserting the entrega row (INV-ENT-002, migration 0040). */
 export async function actualizarEstadoReceta(tx: Prisma.TransactionClient, tenantId: string, id: string, estado: EstadoReceta): Promise<void> {
   await tx.receta.update({ where: { id, tenantId }, data: { estado } });
 }
-
-// ============================================================================
-// 11.1/11.2: entrega row.
-// ============================================================================
 
 export interface NuevaEntregaInput {
   tenantId: string;
   recetaId: string;
   modalidad: ModalidadEntrega;
   entregadaPorId: string;
-  /** Migration 0093: required for an ENVIO (INV-ENT-005), absent for a RETIRO_PRESENCIAL (CHECK). */
   repartidorId?: string | null;
 }
 
-/** INSERTs the entrega row -- must run BEFORE the receta's own estado UPDATE (migration 0040's INV-ENT-002 checks for this row's existence when estado becomes ENTREGADA). */
+/** Must run before updating `receta.estado` to ENTREGADA (INV-ENT-002). */
 export async function insertEntrega(tx: Prisma.TransactionClient, input: NuevaEntregaInput): Promise<{ id: string }> {
   return tx.entrega.create({
     data: {
@@ -262,7 +207,7 @@ export async function insertEntrega(tx: Prisma.TransactionClient, input: NuevaEn
   });
 }
 
-/** `cambiarRepartidor` (E5): reassigns the envío. `fsj_app` may UPDATE `repartidor_id` (migration 0093); INV-ENT-005 refuses clearing it. */
+/** E5: reassigns `repartidor_id`; INV-ENT-005 prevents clearing it. */
 export async function cambiarRepartidorDeEntrega(tx: Prisma.TransactionClient, tenantId: string, entregaId: string, repartidorId: string): Promise<void> {
   await tx.entrega.update({ where: { id: entregaId, tenantId }, data: { repartidorId } });
 }
@@ -273,18 +218,11 @@ export interface EntregaRow {
   entregadaEn: Date;
   firmaRecibida: boolean;
   firmaRecibidaEn: Date | null;
-  /** Migration 0093: null for a retiro and for the envíos registered before it (E7). */
+  /** Null for retiros and legacy envíos (E7). */
   repartidorId: string | null;
 }
 
-/**
- * `recetaId` is `@unique` (single-field, not a `(tenantId, recetaId)`
- * compound in the Prisma model -- see `prisma/schema.prisma`'s `Entrega`),
- * so this is a plain `findUnique` on it. Still tenant-safe: RLS
- * (`fsj.entrega`'s `tenant_isolation` policy, `fsj.setup_tenant_table`)
- * hides any row outside the transaction's `app.tenant_id`, and the
- * `tenantId` in the result is compared defensively below anyway.
- */
+/** `recetaId` is `@unique` (not compound with `tenantId`); RLS isolates the row and `tenantId` is re-checked defensively. */
 export async function getEntregaPorReceta(tx: Prisma.TransactionClient, tenantId: string, recetaId: string): Promise<EntregaRow | null> {
   const row = await tx.entrega.findUnique({
     where: { recetaId },
@@ -301,12 +239,7 @@ export async function getEntregaPorReceta(tx: Prisma.TransactionClient, tenantId
   };
 }
 
-/**
- * 11.2 "Confirmar firma recibida" -- user decision 1: ONE atomic write,
- * entrega FIRST (so migration 0040's INV-ENT-002 sees firma_recibida=true
- * when the receta UPDATE right after it targets ENTREGADA), then the
- * receta's estado.
- */
+/** Updates `entrega.firma_recibida` before `receta.estado` so INV-ENT-002 sees `firma_recibida = true`. */
 export async function confirmarFirmaYEntregar(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -320,11 +253,6 @@ export async function confirmarFirmaYEntregar(
   await tx.receta.update({ where: { id: input.recetaId, tenantId }, data: { estado: "ENTREGADA" } });
 }
 
-// ============================================================================
-// 11.1/11.2: /entregas listado (PREPARADA listas para entregar,
-// ENVIADA_PEND_FIRMA esperando firma).
-// ============================================================================
-
 export interface EntregaPendienteItem {
   id: string;
   numeroInterno: string;
@@ -334,27 +262,23 @@ export interface EntregaPendienteItem {
   medicoApellido: string;
   estado: EstadoReceta;
   fechaIngreso: Date;
-  /** ENVIADA_PEND_FIRMA only: whole days since the envío (entrega.entregada_en); null otherwise. The /entregas notice. */
+  /** ENVIADA_PEND_FIRMA only: whole days since `entrega.entregada_en`. */
   diasEsperandoFirma: number | null;
-  /** openspec/specs/pago-receta/spec.md: the counter sees whether it still has to charge. */
   pagada: boolean;
-  /** Sum of each ítem's vigente cotización (INV-R06); null when nothing was cotizado or the viewer lacks `cotizaciones.ver`. */
+  /** Null when unquoted or viewer lacks `cotizaciones.ver`. */
   precio: string | null;
-  /** Some ítem has no cotización, or a cotización is parcial/incompleta: the total is not the full price. */
   precioIncompleto: boolean;
 }
 
 export interface ListEntregasPendientesFilter {
   tenantId: string;
   search?: string;
-  /** One of the listing's estados (`ESTADOS_FILTRO_ENTREGAS`, RETIRO_VENCIDO included); omitted = PREPARADA + ENVIADA_PEND_FIRMA only. */
   estado?: EstadoReceta;
   numeroInterno?: string;
-  ingresoDesde?: string; // YYYY-MM-DD, jornada in the tenant's time zone (inclusive)
-  ingresoHasta?: string; // YYYY-MM-DD, jornada in the tenant's time zone (inclusive)
+  ingresoDesde?: string; // YYYY-MM-DD, tenant time zone (inclusive)
+  ingresoHasta?: string; // YYYY-MM-DD, tenant time zone (inclusive)
   page: number;
   pageSize: number;
-  /** Read the price only for a viewer with `cotizaciones.ver` (the use case decides). */
   conPrecio: boolean;
 }
 
@@ -363,10 +287,7 @@ interface PrecioReceta {
   precioIncompleto: boolean;
 }
 
-/**
- * Per receta of the page: the sum of each ítem's vigente cotización (latest `calculada_en`, INV-R06), in ONE read.
- * Cross-module read of `fsj.cotizacion`, the same way `modules/pacientes` reads it for the presupuesto.
- */
+/** Sums each item's latest cotización per receta (INV-R06). */
 async function preciosDeRecetas(tx: Prisma.TransactionClient, tenantId: string, recetaIds: string[]): Promise<Map<string, PrecioReceta>> {
   if (recetaIds.length === 0) return new Map();
   const rows = await tx.$queryRaw<{ receta_id: string; items: number; cotizados: number; total: string | null; parcial: boolean | null }[]>`
@@ -391,10 +312,10 @@ async function preciosDeRecetas(tx: Prisma.TransactionClient, tenantId: string, 
   );
 }
 
-/** The default listing. RETIRO_VENCIDO is deliberately NOT here: it is listed only when filtered by explicitly. */
+/** Default listing excludes RETIRO_VENCIDO unless explicitly filtered. */
 const ESTADOS_LISTADO_ENTREGAS: EstadoReceta[] = ["PREPARADA", "ENVIADA_PEND_FIRMA"];
 
-/** Calendar days in the pharmacy's time zone, not UTC (fecha_ingreso is a timestamptz). */
+/** Interprets `YYYY-MM-DD` bounds in the tenant's time zone, not UTC. */
 async function rangoIngreso(tx: Prisma.TransactionClient, filter: ListEntregasPendientesFilter): Promise<Prisma.DateTimeFilter> {
   const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: filter.tenantId }, select: { zonaHoraria: true } });
   const { desde, hastaExclusivo } = rangoDeJornadas(filter.ingresoDesde, filter.ingresoHasta, tenant.zonaHoraria);
@@ -409,7 +330,6 @@ export async function listEntregasPendientes(tx: Prisma.TransactionClient, filte
       ? { numeroInterno: BigInt(filter.numeroInterno.trim().replace(/[^0-9]/g, "") || "-1") }
       : {}),
     ...(filter.ingresoDesde || filter.ingresoHasta ? { fechaIngreso: await rangoIngreso(tx, filter) } : {}),
-    // The paciente's nombre and apellido: the shared persona rule (every word, any order, accent-insensitive).
     ...(filter.search && filter.search.trim().length > 0
       ? { pacienteId: { in: await buscarPersonasPorNombre(tx, "paciente", filter.tenantId, filter.search) } }
       : {}),
@@ -456,11 +376,6 @@ export async function listEntregasPendientes(tx: Prisma.TransactionClient, filte
   };
 }
 
-// ============================================================================
-// Hoja de envíos de un repartidor (openspec/specs/envios-repartidores/spec.md E8-E10).
-// ============================================================================
-
-/** The tenant's zona horaria: turns "today" and a picked fecha de envío into a jornada (own copy, see module doc comment). */
 export async function zonaHorariaTenant(tx: Prisma.TransactionClient, tenantId: string): Promise<string> {
   const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { zonaHoraria: true } });
   return tenant.zonaHoraria;
@@ -472,7 +387,6 @@ export interface FarmaciaParaHoja {
   telefonoCelular: string | null;
 }
 
-/** The farmacia's name (nombre de fantasía, else razón social) and phones: who the repartidor calls (own copy of the tenant read the comprobante and the etiqueta headers do). */
 export async function getFarmaciaParaHoja(tx: Prisma.TransactionClient, tenantId: string): Promise<FarmaciaParaHoja> {
   const tenant = await tx.tenant.findUniqueOrThrow({
     where: { id: tenantId },
@@ -489,12 +403,10 @@ export interface EnvioDeRepartidor {
   pacienteNombre: string;
   pacienteDni: string | null;
   pacienteTelefono: string | null;
-  /** `domicilioDeEnvio` of the receta as it is now (not frozen at the envío). */
+  /** Current `domicilioDeEnvio` (not frozen at envío time). */
   domicilio: string | null;
   pagada: boolean;
-  /** Ítems entregables (`calcularItemsEntregables`): the ones whose asiento is still VIGENTE; the excluded ones are not delivered. */
   itemsPreparados: number;
-  /** Sum of each ítem's vigente cotización; null when nothing was cotizado or the price was not requested (`conPrecio` off). */
   precio: string | null;
   precioIncompleto: boolean;
 }
@@ -502,17 +414,12 @@ export interface EnvioDeRepartidor {
 export interface ListEnviosDeRepartidorFilter {
   tenantId: string;
   repartidorId: string;
-  /** YYYY-MM-DD jornada in the tenant's time zone, filtering `entrega.entregada_en`; null = every pending envío of the repartidor. */
+  /** YYYY-MM-DD in tenant time zone, or null for all pending envíos. */
   fecha: string | null;
-  /** Read the price only for a viewer with `cotizaciones.ver` (the use case decides, E10). */
   conPrecio: boolean;
 }
 
-/**
- * E8/E9: the envíos the repartidor carries that have not come back signed (receta ENVIADA_PEND_FIRMA), optionally of
- * one day. The day is the farmacia's calendar day, turned into an instant range with `rangoDeJornadas` exactly like the
- * other date filters of this module (`rangoIngreso`), never UTC midnight. Sorted by envío time, then Nº de receta.
- */
+/** E8/E9: pending envíos (ENVIADA_PEND_FIRMA), optionally filtered by a calendar day in the tenant's time zone. */
 export async function listEnviosDeRepartidor(tx: Prisma.TransactionClient, filter: ListEnviosDeRepartidorFilter): Promise<EnvioDeRepartidor[]> {
   let entregadaEn: Prisma.DateTimeFilter | undefined;
   if (filter.fecha) {

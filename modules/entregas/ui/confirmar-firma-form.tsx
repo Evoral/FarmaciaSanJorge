@@ -1,10 +1,6 @@
 "use client";
 
-/**
- * "Confirmar firma recibida" (11.2): the envío becomes ENTREGADA, so the receta must end up paid (openspec/specs/pago-receta/spec.md
- * P4) -- an unpaid one shows the same "Pagada" switch as the alta and the submit waits for it. Same
- * `shared/ui/simple-form.tsx`-wrapping shape as shared/ui/motivo-form.tsx.
- */
+/** "Confirmar firma recibida": requires payment before moving the envío to ENTREGADA (openspec/specs/pago-receta/spec.md P4). */
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { SimpleForm } from "@/shared/ui/simple-form";
@@ -14,9 +10,7 @@ import type { EntregaActionState } from "./action-state";
 export interface ConfirmarFirmaFormProps {
   action: (prevState: EntregaActionState, formData: FormData) => Promise<EntregaActionState>;
   recetaId: string;
-  /** The receta is already paid: the switch shows on and locked. */
   pagada: boolean;
-  /** Runs after a successful confirmation (the pop-up closes itself). */
   onSuccess?: () => void;
 }
 

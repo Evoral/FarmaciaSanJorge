@@ -1,10 +1,8 @@
 "use client";
 
 /**
- * The entrega action the receta's current estado allows (11.1/11.2), shared by the entrega pop-up
- * (`app/(app)/@modal/(.)entregas/[recetaId]`) and the full `/entregas/[recetaId]` page. Plain data only: the page has already read it.
- * Inside the pop-up a successful action closes it (`useRouteDialogClose`), except "Reactivar": the receta becomes Preparada
- * and the pop-up stays open on the entrega form, so the entrega can be registered right away.
+ * Delivery actions by receta estado. Successful actions close the route dialog, except "Reactivar" which keeps it open
+ * so the now-PREPARADA receta can be delivered immediately.
  */
 import { useState } from "react";
 import { Lock } from "lucide-react";
@@ -24,22 +22,14 @@ import { RegistrarEntregaForm } from "./registrar-entrega-form";
 export interface EntregaAccionesProps {
   recetaId: string;
   estado: EstadoReceta;
-  /** Migration 0071: the receta is already paid. */
   pagada: boolean;
   itemsExcluidos: number;
-  /** `receta.domicilio_paciente`: where an envío goes (openspec/specs/envios-repartidores/spec.md E4). */
   domicilioEnvio: string | null;
-  /** The entrega's repartidor; null for a retiro or an envío registered before migration 0093 (E7). */
   repartidor: RepartidorAsignado | null;
-  /** The tenant has at least one active repartidor to assign. */
   hayRepartidoresActivos: boolean;
-  /** `repartidores.gestionar`: only then the "No hay repartidores" notice links to the catalog. */
   puedeGestionarRepartidores: boolean;
-  /** `entregas.registrar` */
   puedeRegistrar: boolean;
-  /** `entregas.registrar` (single /entregas permiso, migration 0085) */
   puedeConfirmarFirma: boolean;
-  /** `EntregaEstado.retiroVencido`: set only for a RETIRO_VENCIDO receta. */
   retiroVencido: RetiroVencidoEstado | null;
 }
 
@@ -57,10 +47,7 @@ export function EntregaAcciones({
   retiroVencido,
 }: EntregaAccionesProps) {
   const cerrar = useRouteDialogClose();
-  // The action revalidates the receta, so the pop-up's props flip to the new estado (and unmount the form before its
-  // `onSuccess` runs) while it is still open: without this an envío would swap straight into the "confirmar firma"
-  // form, and a retiro or a confirmed retorno would show "Sin acciones de entrega en estado Entregada". So the pop-up
-  // closes on every success; `cerradoCon` is what it shows meanwhile.
+  // Revalidation flips `estado` while the dialog is still closing, which would flash the next estado's UI; `cerradoCon` holds a stable message.
   const [cerradoCon, setCerradoCon] = useState<string | null>(null);
 
   function cerrarTrasExito(result: EntregaActionState, mensaje: string): void {
@@ -137,8 +124,6 @@ export function EntregaAcciones({
     );
   }
 
-  // openspec/specs/retiro-vencido/spec.md: the retiro expired. Nothing to register until it is reactivated (RV4); once it is, the
-  // action's revalidation flips `estado` to PREPARADA and the pop-up stays open on the normal entrega form above.
   if (estado === "RETIRO_VENCIDO") {
     if (!puedeRegistrar || !retiroVencido) {
       return <p className="text-sm text-zinc-600">El plazo de retiro venció.</p>;

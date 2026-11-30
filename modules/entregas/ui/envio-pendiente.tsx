@@ -1,11 +1,6 @@
 "use client";
 
-/**
- * What the entrega panel shows for an envío waiting for its firma (ENVIADA_PEND_FIRMA, openspec/specs/envios-repartidores/spec.md):
- * the domicilio it goes to, its repartidor (nombre, apellido, teléfono) or "Sin repartidor asignado" for an envío
- * registered before migration 0093 (E7), and -- for whoever can register entregas -- the button that opens the
- * repartidor autocomplete (E5): "Cambiar repartidor", or "Asignar repartidor" when there is none.
- */
+/** Delivery details and repartidor assignment for an envío in ENVIADA_PEND_FIRMA (openspec/specs/envios-repartidores/spec.md E5/E7). */
 import { useState } from "react";
 import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
@@ -24,11 +19,8 @@ export interface EnvioPendienteProps {
   recetaId: string;
   domicilioEnvio: string | null;
   repartidor: RepartidorAsignado | null;
-  /** `entregas.registrar`: may change the repartidor. */
   puedeCambiar: boolean;
-  /** The tenant has at least one active repartidor to pick. */
   hayRepartidoresActivos: boolean;
-  /** `repartidores.gestionar`: the "No hay repartidores" notice links to the catalog only for who can open it. */
   puedeGestionarRepartidores: boolean;
   cambiarAction: (prevState: EntregaActionState, formData: FormData) => Promise<EntregaActionState>;
 }

@@ -1,11 +1,8 @@
 "use client";
 
 /**
- * "Anular entrega" on `/recetas/[id]` (openspec/specs/anular-entrega/spec.md): the mostrador picked the wrong receta when
- * registering a retiro or envío. Same `CollapsibleActionCard` + motivo shape as shared/ui/motivo-form.tsx, plus the
- * "Pagada" switch of the alta and the entrega (shown on, the user turns it off when the payment was a mistake too).
- * Deliberately NOT styled as a danger action: it only puts the receta back in /entregas and touches neither the
- * libro nor stock -- unlike anulling the receta or an asiento, which it must not be confused with.
+ * "Anular entrega" (openspec/specs/anular-entrega/spec.md): deliberately not styled as a danger action so it is not
+ * confused with annulling a receta or asiento (it only returns the receta to /entregas).
  */
 import { useState } from "react";
 import { SimpleForm } from "@/shared/ui/simple-form";
@@ -15,7 +12,6 @@ import { anularEntregaAction } from "./actions";
 
 export interface AnularEntregaFormProps {
   recetaId: string;
-  /** The receta is paid now: the switch starts on and can be turned off. */
   pagada: boolean;
 }
 

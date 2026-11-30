@@ -1,18 +1,7 @@
 /**
- * `confirmarFirmaRecibida` -- FASE 11 point 11.2 (M14). User decision 1
- * (2026-09-24): the courier brings back the patient's signed constancia.
- * This command, ATOMICALLY in ONE transaction: entrega.firma_recibida
- * = true + firma_recibida_en, and receta -> ENTREGADA. Permiso
- * `entregas.registrar` (the single /entregas permiso since 0085), audited. (Before migration 0051 it also set
- * the receta física attribute, which no longer exists.)
- *
- * Write order (see `modules/entregas/infrastructure/entrega-repository.ts`'s
- * `confirmarFirmaYEntregar` and migration 0040's header comment): entrega
- * UPDATE first, receta estado UPDATE second -- so migration 0040's
- * INV-ENT-002 trigger sees the right state at the right time.
- *
- * Payment (openspec/specs/pago-receta/spec.md P4): the receta becomes ENTREGADA here, so it must end up paid -- already paid,
- * or marked paid by this same command (`pagada` input, raise-only), BEFORE the estado UPDATE (INV-R14, migration 0076).
+ * `confirmarFirmaRecibida`: atomically records the returned signed constancia and moves the receta to ENTREGADA.
+ * Write order matters for DB invariants: mark paid if needed (INV-R14) -> update entrega.firma_recibida -> update receta
+ * estado (INV-ENT-002). See openspec/specs/pago-receta/spec.md P4.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -24,11 +13,10 @@ import { lockRecetaParaAccion, getRecetaParaEntrega, getEntregaPorReceta, confir
 
 const confirmarFirmaRecibidaInput = z.object({
   recetaId: uuid,
-  /** `true` marks the receta paid in this same transaction (raise-only, same as `registrarEntrega`'s `pagada`). */
+  /** Raise-only: marks the receta paid in this same transaction. */
   pagada: z.boolean().default(false),
 });
 
-/** Pre-default wire shape: `pagada` may be omitted (= false). */
 export type ConfirmarFirmaRecibidaInput = z.input<typeof confirmarFirmaRecibidaInput>;
 
 export const confirmarFirmaRecibidaCommand = defineCommand({

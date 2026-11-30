@@ -1,13 +1,8 @@
 "use client";
 
 /**
- * Search + results for `/entregas` (FASE 11, DP-24 discipline -- see buscar-entregas-action.ts's doc comment). Own
- * copy per module, same shape as modules/pacientes/ui/pacientes-buscador.tsx.
- *
- * The paciente search is an AUTOCOMPLETE over the same POST Server Action (the term never reaches a URL): typing lists
- * the matching pending recetas (paciente, Nº, estado) and picking one opens its entrega. Its last row ("Ver todas las
- * coincidencias") applies the term to the table below instead, through the same action; clearing the box shows the
- * full list again. The table stays visible (dimmed) while it updates.
+ * Search + results for `/entregas`: patient search runs only via POST Server Action (never in the URL); picking an item
+ * opens its entrega, while the action option filters the table below.
  */
 import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -24,12 +19,10 @@ import { Avatar } from "@/shared/ui/avatar";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { ESTADO_RECETA_LABELS } from "@/shared/labels/enum-labels";
 
-/** Row button once the envío left and the firma is awaited. */
 const ETIQUETA_ACCION_ENVIADA = "Esperando retorno";
 
 const numberFormat = new Intl.NumberFormat("es-AR");
 
-/** The row button: "Entregar" for a PREPARADA receta, a look-only "Ver" once the retiro expired (openspec/specs/retiro-vencido/spec.md). */
 function etiquetaAccion(estado: EntregaPendienteItem["estado"]): string {
   if (estado === "ENVIADA_PEND_FIRMA") return ETIQUETA_ACCION_ENVIADA;
   if (estado === "RETIRO_VENCIDO") return "Ver";
@@ -48,14 +41,10 @@ function etiquetaEstado(estado: string): string {
 export interface EntregasBuscadorProps {
   itemsIniciales: EntregaPendienteItem[];
   totalInicial: number;
-  /** The page's pagination of the default listing; hidden while a search is applied (the search shows page 1 only). */
   paginacion?: ReactNode;
-  /** The page's URL filters (`FilterForm`, none identifying a paciente); the POST search applies them too. */
   filtros: { estado: string; numero: string; ingresoDesde: string; ingresoHasta: string };
-  /** The `FilterForm` rendered next to the paciente search, and the active-filter chips under the bar. */
   controles?: ReactNode;
   chips?: ReactNode;
-  /** The viewer holds `cotizaciones.ver`: show the Precio column. */
   mostrarPrecio?: boolean;
 }
 
@@ -69,18 +58,14 @@ export function EntregasBuscador({ itemsIniciales, totalInicial, paginacion, fil
   const qRef = useRef<HTMLInputElement>(null);
   const [busquedaAplicada, setBusquedaAplicada] = useState("");
 
-  // An entrega registered from the pop-up refreshes the page's props, but `useActionState` keeps its first state: show
-  // the page's own (paginated) listing while no search applies -- also after a search is cleared -- and re-run an
-  // applied search so its rows are current too.
+  // Keep `itemsIniciales` when no search is active; if a search is active, re-run it when `itemsIniciales` refreshes after a dialog action.
   const conBusqueda = state.status !== "idle" && busquedaAplicada !== "";
   const items = conBusqueda ? state.items : itemsIniciales;
   const total = conBusqueda ? state.total : totalInicial;
   useEffect(() => {
-    // The hidden `q` input holds the applied search (see filtrarTabla).
     if (qRef.current?.value) formRef.current?.requestSubmit();
   }, [itemsIniciales]);
 
-  /** Applies `q` to the table (same POST action as before). */
   function filtrarTabla(q: string) {
     if (!qRef.current) return;
     qRef.current.value = q;
@@ -88,7 +73,6 @@ export function EntregasBuscador({ itemsIniciales, totalInicial, paginacion, fil
     formRef.current?.requestSubmit();
   }
 
-  // The autocomplete's source: the same action, read directly (its own request; the table is untouched).
   const { estado, numero, ingresoDesde, ingresoHasta } = filtros;
   const search = useCallback(async (q: string) => {
     const formData = new FormData();
