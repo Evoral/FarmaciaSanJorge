@@ -1,13 +1,6 @@
 /**
- * `darDeBajaUnidad` (M05, FASE 4 point 4.1, INV-G01). Sets `fecha_baja` +
- * `motivo_baja` -- the row is never deleted (INV-M03: DB trigger + no DELETE
- * grant). A unidad already given de baja cannot be given de baja again
- * (clear domain error instead of a silent no-op UPDATE).
- *
- * M3 (review finding): locks the target row FIRST (`lockUnidadParaAccion`)
- * and reads its current state with a FRESH statement only afterward -- see
- * modules/proveedores/application/dar-de-baja-proveedor.ts's doc comment
- * for the exact race this closes.
+ * Units are never deleted (`INV-M03`: DB trigger + no DELETE grant), only given de baja.
+ * Locks the row before reading its state to prevent a concurrent double-baja race.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";

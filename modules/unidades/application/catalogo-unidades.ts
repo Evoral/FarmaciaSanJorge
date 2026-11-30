@@ -1,14 +1,6 @@
 /**
- * `getCatalogoUnidades` -- the GLOBAL unit catalog (DP-39) shaped for
- * `shared/format/cantidad.ts`, so every screen that shows stock quantities
- * can pick a readable display unit. Read-only.
- *
- * Gated on `stock.ver` rather than `unidades.editar` (ADM-only, see
- * list-unidades.ts): every consumer is a screen that displays stock
- * quantities, and migration 0002's seed grants `stock.ver` to every role.
- *
- * Wrapped in React's `cache()`: several components of one request (a page
- * and its tables) share ONE query per server request.
+ * Global unit catalog shaped for `shared/format/cantidad.ts`.
+ * Gated on `stock.ver` (not `unidades.editar`) so every role viewing stock can format quantities; `cache()` deduplicates per request.
  */
 import { cache } from "react";
 import { z } from "zod";

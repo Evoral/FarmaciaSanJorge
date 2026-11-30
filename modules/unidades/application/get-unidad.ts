@@ -1,12 +1,4 @@
-/**
- * `getUnidad` (M05, FASE 4 point 4.1): single-row read for
- * `/catalogos/unidades/[id]`. Same permiso reuse as list-unidades.ts.
- *
- * m1 (review finding, DP-39): also returns `drogasQueLaUsan`, the TRUE
- * cross-tenant count of drogas referencing this unidad (via migration
- * 0028's `fsj.contar_drogas_por_unidad`) -- `usada` alone only says "at
- * least one", which is not enough for a truthful edit/baja warning.
- */
+/** Returns `drogasQueLaUsan` across all tenants via `fsj.contar_drogas_por_unidad` (`usada` alone is only a boolean). */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";

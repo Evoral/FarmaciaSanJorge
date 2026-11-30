@@ -1,10 +1,3 @@
-/**
- * `listUnidades` (M05, FASE 4 point 4.1). Read-only, global catalog (DP-39).
- * Gated on `unidades.editar` rather than a separate `unidades.ver` -- plan
- * §7's matrix for this module only defines `unidades.crear/editar/baja`
- * (all ADM-only, migration 0002's seed), with no dedicated read permission --
- * same precedent as `modules/directores-tecnicos/application/list-designaciones.ts`.
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { TIPOS_MAGNITUD } from "../domain/unidad";

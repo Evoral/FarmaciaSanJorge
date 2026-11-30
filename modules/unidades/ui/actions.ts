@@ -1,6 +1,5 @@
 "use server";
 
-/** Server Actions for `/catalogos/unidades` (FASE 4 point 4.1). */
 import { revalidatePath } from "next/cache";
 import { crearUnidad } from "@/modules/unidades/application/crear-unidad";
 import { editarUnidad } from "@/modules/unidades/application/editar-unidad";

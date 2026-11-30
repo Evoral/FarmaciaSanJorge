@@ -1,14 +1,6 @@
 /**
- * `crearUnidad` (M05, FASE 4 point 4.1, INV-M02). ADM only -- global catalog
- * (DP-39), so this command does NOT open a tenant-scoped transaction in any
- * special way; `shared/usecase.ts#defineCommand` still runs it inside
- * `withTenantTransaction(session.tenantId, ...)` (every command does, to get
- * a `tx` at all), but the handler never reads/writes `session.tenantId` --
- * `fsj.unidad_medida` has no such column.
- *
- * `esBase` on a magnitude that already has a base unit is rejected by
- * INV-M02 (migration 0006's partial unique index) -- not re-checked here,
- * surfaces as a `ConflictError` via `mapDbError`'s P2002 mapping.
+ * Global catalog (`fsj.unidad_medida` has no `tenant_id`).
+ * `INV-M02` partial unique index rejects a second base unit for the same magnitude.
  */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
@@ -17,7 +9,6 @@ import { nonEmptyString, positiveDecimalString } from "@/shared/validation";
 import { TIPOS_MAGNITUD, esBaseValido } from "../domain/unidad";
 import { existeCodigo, insertUnidad } from "../infrastructure/unidad-repository";
 
-/** Exported for tests/unit/unidades-validacion.test.ts -- same convention as modules/directores-tecnicos/application/designar-director-tecnico.ts's `designarDirectorTecnicoInput`. */
 export const crearUnidadInput = z.object({
   codigo: nonEmptyString.toUpperCase(),
   nombre: nonEmptyString,
@@ -27,15 +18,7 @@ export const crearUnidadInput = z.object({
   esBase: z.boolean().default(false),
 });
 
-/**
- * The PRE-parse shape (what a Server Action actually has on hand: raw
- * strings from `FormData`) -- deliberately NOT `z.infer<typeof
- * crearUnidadInput>`, whose `factorABase` is a `decimal.js` `Decimal` (the
- * zod schema's own transform, used by the handler). `execute()` still runs
- * the real zod parse/transform on whatever is passed in (it accepts
- * `unknown`); this type only describes the wrapper function's own public
- * signature so callers pass a `string`, not a pre-built `Decimal`.
- */
+/** Pre-parse shape (`factorABase` is a raw FormData `string`, whereas `crearUnidadInput` transforms it to `Decimal`). */
 export interface CrearUnidadInput {
   codigo: string;
   nombre: string;

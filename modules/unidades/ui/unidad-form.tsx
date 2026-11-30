@@ -1,11 +1,6 @@
 "use client";
 
-/**
- * Crear/editar unidad de medida form (FASE 4 point 4.1). DP-39 RESUELTA:
- * this catalog is GLOBAL -- a create/edit here affects EVERY tenant, so a
- * warning banner is always shown (task's binding decision: "Show that
- * clearly in the UI before confirming"). The page provides the surrounding panel.
- */
+/** Global catalog: create/edit affects every tenant, so the global warning banner is always shown. */
 import { Globe } from "lucide-react";
 import { crearUnidadAction, editarUnidadAction } from "./actions";
 import { SimpleForm } from "@/shared/ui/simple-form";
@@ -25,7 +20,7 @@ export interface UnidadFormProps {
     tipoMagnitud: string;
     factorABase: string;
     usada: boolean;
-    /** m1 (review finding): TRUE cross-tenant count (fsj.contar_drogas_por_unidad, migration 0028) -- not just the `usada` boolean. */
+    /** Cross-tenant count from `fsj.contar_drogas_por_unidad` (not just the `usada` boolean). */
     drogasQueLaUsan?: number;
   };
   disabled: boolean;

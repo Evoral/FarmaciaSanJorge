@@ -1,6 +1,5 @@
 "use server";
 
-/** Read-only suggestions for the `/catalogos/unidades` search: a thin wrapper over `listUnidades` (same `unidades.editar` permiso, same código/nombre/símbolo search). */
 import { listUnidades } from "@/modules/unidades/application/list-unidades";
 import type { SugerenciaNavegable } from "@/shared/ui/buscador-navegable";
 

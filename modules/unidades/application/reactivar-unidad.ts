@@ -1,16 +1,4 @@
-/**
- * `reactivarUnidad` (M05, FASE 4 point 4.1, INV-G01: "reactivar con motivo").
- * Plan §7's permission matrix only defines `unidades.crear/editar/baja` for
- * this module -- no dedicated `unidades.reactivar` permiso exists in the
- * seed (migration 0002) or in `modules/auth/domain/permisos.ts`. Reactivar is
- * the mirror-image state transition of baja (clears `fecha_baja`/`motivo_baja`
- * instead of setting them), so this command is gated on `unidades.baja`, the
- * matrix's own permiso for the baja/reactivación lifecycle of this table --
- * same precedent as `modules/directores-tecnicos/application/list-designaciones.ts`
- * reusing `dt.designar` for a read action the matrix does not name separately.
- * Same M3 lock-then-fresh-read fix as dar-de-baja-unidad.ts -- see that
- * file's doc comment.
- */
+/** Reuses `unidades.baja` (no separate reactivar permiso); locks the row before reading to prevent concurrent races. */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { DomainError, NotFoundError } from "@/shared/errors";
