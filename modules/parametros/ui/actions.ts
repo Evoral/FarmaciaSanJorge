@@ -1,6 +1,5 @@
 "use server";
 
-/** Server Action for `/admin/configuracion/parametros` (FASE 3 point 3.10b). */
 import { editarParametro } from "@/modules/parametros/application/editar-parametro";
 import { isParametroClave } from "@/modules/parametros/domain/parametros-registry";
 import { StepUpRequiredError } from "@/shared/errors";

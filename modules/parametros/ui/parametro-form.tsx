@@ -1,6 +1,5 @@
 "use client";
 
-/** `/admin/configuracion/parametros` per-parameter edit form (FASE 3 point 3.10b), one panel per parameter. An OPCION parametro is a `<select>`. */
 import { editarParametroAction } from "./actions";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";
 import { numeroParaInput } from "@/shared/decimal/numero-ingresado";

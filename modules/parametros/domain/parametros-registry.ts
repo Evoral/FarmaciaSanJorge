@@ -1,30 +1,6 @@
 /**
- * Typed registry of the per-tenant `fsj.parametro` rows this module knows
- * how to show/edit (FASE 3 point 3.10b, extended by FASE 5 point 5.7).
- * Deliberately NOT a generic arbitrary-key editor -- the plan says "list
- * and edit the per-tenant parameters that exist", and today that means the
- * two weighing parameters seeded by migration 0012 / scripts/create-tenant.ts
- * (`precision_balanza`, `exceso_pesada_porcentaje` -- openspec/specs/ficha-tecnica/spec.md
- * "ParametrosPesaje", rules R7/R8) plus `dias_alerta_vencimiento_partida`
- * (DP-14, plan §9 M00 "Parámetros iniciales" -- FASE 5 point 5.7's alerta
- * de vencimiento window). Adding a known parameter means adding an entry
- * here -- `editar-parametro.ts` rejects any `clave` not in this registry,
- * so there is no way to write an arbitrary key through this module.
- *
- * `dias_alerta_vencimiento_partida` needs NO migration (`fsj.parametro` is
- * a plain key/value table, `PRIMARY KEY (tenant_id, clave)`, migration
- * 0001) -- only a new seed row (scripts/create-tenant.ts) and this entry.
- * `modules/stock/infrastructure/partida-repository.ts#getDiasAlertaVencimiento`
- * reads it directly (stock cannot import this module's infrastructure
- * layer -- module boundary) with the SAME defensive-fallback discipline as
- * `list-parametros.ts` below, for any tenant created before this clave
- * existed.
- *
- * `validar` is pure (no I/O) so it is directly unit-testable
- * (tests/unit/parametros-validacion.test.ts) and reused by both
- * `editar-parametro.ts` (server-side enforcement) and, if a future UI wants
- * client-side feedback, by the form component -- one source of truth for
- * each parameter's rule.
+ * Closed registry of editable `fsj.parametro` keys (unknown keys are rejected).
+ * Seeded per tenant in `fsj.crear_tenant_interno`; defaults here are fallbacks.
  */
 import { Decimal } from "decimal.js";
 import { numeroONull } from "@/shared/decimal/numero-ingresado";
@@ -57,7 +33,7 @@ export function isParametroClave(value: string): value is ParametroClave {
   return PARAMETRO_CLAVE_SET.has(value);
 }
 
-/** `valor` is the normalized text that gets stored (a number in its `Decimal#toString` form, an option as listed). */
+/** Normalized text stored in DB (`Decimal#toString` for numbers, exact value for options). */
 export type ValidacionParametro = { ok: true; valor: string } | { ok: false; error: string };
 
 function parseDecimalOrNull(valorRaw: string): Decimal | null {
@@ -71,17 +47,8 @@ function parseDecimalOrNull(valorRaw: string): Decimal | null {
 }
 
 /**
- * `precision_balanza` (openspec/specs/pesada-real/spec.md: the expected PHYSICAL
- * weight of a línea is rounded to it on the balance; the ficha itself does not
- * round, openspec/specs/ficha-tecnica/spec.md R8). Must be >
- * 0 AND one of the exhaustive allowed set {0.1, 0.01, 0.001} -- per task
- * instruction ("such as 0.1, 0.01 o 0.001", treated as the exhaustive
- * allowed set; openspec/specs/ficha-tecnica/spec.md documents only the DEFAULT
- * (0.001) and uses 0.01 in test case T6, it does not itself define a wider
- * range, so there is no spec evidence for anything beyond this task's
- * explicit set). A value that is numerically a power of ten but NOT in this
- * set (e.g. 1, 0.0001) is rejected on purpose -- the task is explicit that
- * this is not "any power of ten", it is exactly these three.
+ * Balance rounding step (openspec/specs/pesada-real/spec.md, openspec/specs/ficha-tecnica/spec.md R8).
+ * Restricted to {0.1, 0.01, 0.001}, not arbitrary powers of ten.
  */
 const PRECISION_BALANZA_PERMITIDOS: readonly Decimal[] = ["0.1", "0.01", "0.001"].map((v) => new Decimal(v));
 
@@ -96,7 +63,7 @@ function validarPrecisionBalanza(valorRaw: string): ValidacionParametro {
   return { ok: true, valor: valor.toString() };
 }
 
-/** `exceso_pesada_porcentaje` (openspec/specs/ficha-tecnica/spec.md R7): a percentage, 0-100 inclusive. */
+/** openspec/specs/ficha-tecnica/spec.md R7 */
 function validarExcesoPesadaPorcentaje(valorRaw: string): ValidacionParametro {
   const valor = parseDecimalOrNull(valorRaw);
   if (!valor) return { ok: false, error: "Debe ser un número válido." };
@@ -106,7 +73,7 @@ function validarExcesoPesadaPorcentaje(valorRaw: string): ValidacionParametro {
   return { ok: true, valor: valor.toString() };
 }
 
-/** `tolerancia_pesada_porcentaje` (openspec/specs/pesada-real/spec.md): a percentage, 0-100 inclusive. */
+/** openspec/specs/pesada-real/spec.md */
 function validarToleranciaPesadaPorcentaje(valorRaw: string): ValidacionParametro {
   const valor = parseDecimalOrNull(valorRaw);
   if (!valor) return { ok: false, error: "Debe ser un número válido." };
@@ -116,7 +83,6 @@ function validarToleranciaPesadaPorcentaje(valorRaw: string): ValidacionParametr
   return { ok: true, valor: valor.toString() };
 }
 
-/** `dias_alerta_vencimiento_partida` (DP-14, FASE 5 point 5.7): a positive integer. */
 function validarDiasAlertaVencimientoPartida(valorRaw: string): ValidacionParametro {
   const valor = parseDecimalOrNull(valorRaw);
   if (!valor) return { ok: false, error: "Debe ser un número válido." };
@@ -126,7 +92,7 @@ function validarDiasAlertaVencimientoPartida(valorRaw: string): ValidacionParame
   return { ok: true, valor: valor.toString() };
 }
 
-/** `dias_relevamiento_inicial` (openspec/specs/existencia-inicial/spec.md R6): an integer between 1 and three months. */
+/** openspec/specs/existencia-inicial/spec.md R6 */
 function validarDiasRelevamientoInicial(valorRaw: string): ValidacionParametro {
   const valor = parseDecimalOrNull(valorRaw);
   if (!valor) return { ok: false, error: "Debe ser un número válido." };
@@ -136,13 +102,7 @@ function validarDiasRelevamientoInicial(valorRaw: string): ValidacionParametro {
   return { ok: true, valor: valor.toString() };
 }
 
-/**
- * `plazo_firma_dias` (DP-18 RESUELTA, FASE 10 point 10.1): an integer >= 0
- * -- days of grace, from the jornada's own date, within which signing it is
- * still "en término" (INV-C18, `fsj.cierre_diario_calcular_fuera_de_termino`,
- * migration 0038). Zero (the default) reproduces the original rule: only
- * the SAME jornada counts as on time.
- */
+/** Enforced by DB function `fsj.cierre_diario_calcular_fuera_de_termino` (0 = same jornada only). */
 function validarPlazoFirmaDias(valorRaw: string): ValidacionParametro {
   const valor = parseDecimalOrNull(valorRaw);
   if (!valor) return { ok: false, error: "Debe ser un número válido." };
@@ -152,16 +112,7 @@ function validarPlazoFirmaDias(valorRaw: string): ValidacionParametro {
   return { ok: true, valor: valor.toString() };
 }
 
-/**
- * `plazo_archivo_comun_anios` / `plazo_archivo_controladas_anios` (DP-26
- * PARCIAL, FASE 12 point 12.1): years of physical retention counted from a
- * lote's `periodo_hasta` (`vencimiento = periodo_hasta + N años`) before it
- * is eligible for destruction. Both must be integers >= 1 -- a lote is
- * always kept AT LEAST one full year, and "controladas" must plausibly stay
- * >= "comun" at the UI/business level, but that cross-field relationship is
- * NOT enforced here (each parametro is edited independently, same as every
- * other entry in this registry) -- only the individual bound.
- */
+/** Cross-field `controladas >= comun` is not enforced here; each parameter validates independently. */
 function validarPlazoArchivoAnios(valorRaw: string): ValidacionParametro {
   const valor = parseDecimalOrNull(valorRaw);
   if (!valor) return { ok: false, error: "Debe ser un número válido." };
@@ -171,14 +122,6 @@ function validarPlazoArchivoAnios(valorRaw: string): ValidacionParametro {
   return { ok: true, valor: valor.toString() };
 }
 
-/**
- * `meses_vencimiento_preparado` (DP-28 "Vencimiento", resolved 2026-10-07):
- * calendar months after its elaboración (the jornada of the confirmación)
- * that a preparado expires, snapshotted on `fsj.preparacion.fecha_vencimiento`
- * (migration 0068) when it is confirmed. An integer between 1 (a preparado
- * always expires some time after it is made) and
- * `MESES_VENCIMIENTO_PREPARADO_MAX` (a typo cannot push the date out of range).
- */
 function validarMesesVencimientoPreparado(valorRaw: string): ValidacionParametro {
   const valor = parseDecimalOrNull(valorRaw);
   if (!valor) return { ok: false, error: "Debe ser un número válido." };
@@ -188,11 +131,7 @@ function validarMesesVencimientoPreparado(valorRaw: string): ValidacionParametro
   return { ok: true, valor: valor.toString() };
 }
 
-/**
- * `dias_retiro_vencido` (openspec/specs/retiro-vencido/spec.md RV1/RV10): days, counted from `receta.preparada_en`, after which
- * a PREPARADA receta nobody picked up moves to RETIRO_VENCIDO. An integer between 0 (disabled) and
- * `DIAS_RETIRO_VENCIDO_MAX`. Changing it recalculates nothing: the next daily run applies the new value.
- */
+/** openspec/specs/retiro-vencido/spec.md RV1/RV10 */
 function validarDiasRetiroVencido(valorRaw: string): ValidacionParametro {
   const valor = parseDecimalOrNull(valorRaw);
   if (!valor) return { ok: false, error: "Debe ser un número válido." };
@@ -202,10 +141,7 @@ function validarDiasRetiroVencido(valorRaw: string): ValidacionParametro {
   return { ok: true, valor: valor.toString() };
 }
 
-/**
- * `alicuota_iva_porcentaje` (openspec/specs/costos-proveedor/spec.md R7a, migration 0107): the IVA a new costo de
- * proveedor starts with and a línea costed from partidas gets. Same rule as a costo's own alícuota (0-100), one source.
- */
+/** openspec/specs/costos-proveedor/spec.md R7a */
 function validarAlicuotaIvaPorcentaje(valorRaw: string): ValidacionParametro {
   const resultado = alicuotaIvaSchema.safeParse(valorRaw);
   if (!resultado.success) return { ok: false, error: resultado.error.issues[0]?.message ?? "Debe ser un número válido." };
@@ -217,10 +153,7 @@ export interface ParametroOpcion {
   label: string;
 }
 
-/**
- * An OPCION parametro is picked from a fixed list (a `<select>` in the form): only a listed `valor`, exact match, is
- * accepted. Stored with `tipo = 'TEXTO'` in `fsj.parametro`.
- */
+/** Stored as `tipo = 'TEXTO'` in `fsj.parametro`. */
 function validarOpcion(opciones: readonly ParametroOpcion[]): (valorRaw: string) => ValidacionParametro {
   return (valorRaw) =>
     opciones.some((opcion) => opcion.valor === valorRaw) ? { ok: true, valor: valorRaw } : { ok: false, error: "Elegí una de las opciones." };
@@ -230,7 +163,7 @@ interface ParametroDefinicionBase {
   clave: ParametroClave;
   label: string;
   descripcion: string;
-  /** Same default scripts/create-tenant.ts and migration 0012 seed for a new tenant -- used as a defensive fallback when a tenant somehow has no row yet (see list-parametros.ts). */
+  /** Must match `fsj.crear_tenant_interno` seed; fallback if row is missing. */
   valorPorDefecto: string;
   validar: (valorRaw: string) => ValidacionParametro;
 }

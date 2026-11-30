@@ -1,12 +1,3 @@
-/**
- * Prisma-backed access to `fsj.parametro` for FASE 3 point 3.10b. Every
- * function here runs inside an ALREADY OPEN tenant transaction (`tx`,
- * handed in by `shared/usecase.ts`'s `defineCommand`/`defineQuery`) --
- * nothing here opens its own transaction. `fsj.parametro` IS tenant-scoped
- * (RLS + INV-T01, migration 0001), but `tenantId` is still passed and
- * filtered on explicitly, same defense-in-depth discipline as every other
- * repository in this codebase (never rely on RLS alone).
- */
 import type { Prisma } from "@/generated/prisma/client";
 
 export interface ParametroRow {
@@ -17,7 +8,6 @@ export interface ParametroRow {
   actualizadoEn: Date;
 }
 
-/** Only the rows matching `claves` that actually exist for this tenant -- callers (list-parametros.ts) fall back to the domain registry's default for any missing clave. */
 export async function listParametrosTenant(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -42,7 +32,7 @@ export interface ActualizarParametroInput {
   valor: string;
 }
 
-/** `fsj_app` is only granted UPDATE (valor, descripcion, actualizado_en) on fsj.parametro (migration 0001) -- this never touches tipo or the (tenantId, clave) PK. */
+/** `fsj_app` only has column-level UPDATE on (valor, descripcion, actualizado_en) in `fsj.parametro`. */
 export async function updateParametroValor(tx: Prisma.TransactionClient, input: ActualizarParametroInput): Promise<void> {
   await tx.parametro.update({
     where: { tenantId_clave: { tenantId: input.tenantId, clave: input.clave } },
