@@ -1,9 +1,4 @@
-/**
- * `reactivarProveedor` (M06, FASE 4 point 4.3, INV-G01). Mirror of
- * `dar-de-baja-proveedor.ts`: clears `fecha_baja`/`motivo_baja`. Same M3
- * lock-then-fresh-read fix -- see that file's doc comment for the race this
- * closes.
- */
+/** Locks the row before reading so concurrent reactivations or bajas serialize instead of racing on stale state. */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { DomainError, NotFoundError } from "@/shared/errors";

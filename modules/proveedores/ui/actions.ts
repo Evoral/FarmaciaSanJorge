@@ -1,6 +1,5 @@
 "use server";
 
-/** Server Actions for `/proveedores` (FASE 4 point 4.3). */
 import { revalidatePath } from "next/cache";
 import { crearProveedor } from "@/modules/proveedores/application/crear-proveedor";
 import { editarProveedor } from "@/modules/proveedores/application/editar-proveedor";

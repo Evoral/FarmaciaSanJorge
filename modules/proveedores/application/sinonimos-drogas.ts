@@ -1,16 +1,11 @@
 /**
- * Synonyms for the droga pickers of this module's screens
- * (openspec/specs/sinonimos-droga/spec.md): the pickers filter their options
- * client-side, so they receive each droga's vigente synonyms as extra
- * search keywords. One query per screen, each behind that screen's own
- * permiso (a synonym is catalog data, nothing more sensitive than the droga
- * names those screens already show).
+ * Vigente droga synonyms for client-side picker filtering (openspec/specs/sinonimos-droga/spec.md),
+ * gated under the screen's own permiso as non-sensitive catalog data.
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { readSinonimosDrogas } from "../infrastructure/sinonimos-drogas-repository";
 
-/** droga id -> vigente synonyms. */
 export type SinonimosPorDroga = Record<string, string[]>;
 
 export const sinonimosDrogasTrayectoriaQuery = defineQuery({

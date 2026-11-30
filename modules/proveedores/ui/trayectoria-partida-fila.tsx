@@ -1,21 +1,6 @@
 /**
- * One partida (= one ingreso from the proveedor) of the Trayectoria as a row
- * of the partidas table. Two server components feed
- * `shared/ui/fila-desplegable.tsx` (the only client piece, which just holds
- * the open/closed state): `TrayectoriaPartidaCeldas` renders the summary cells
- * (droga, lote, ingreso, cantidad inicial -> disponible, vencimiento, derived
- * estado and, with `acceso.costos`, the costo unitario) and
- * `TrayectoriaPartidaDetalle` renders the expanded body (the latest movements
- * and the optional blocks).
- *
- * The summary cells carry no links on purpose (the whole row toggles on
- * click); the links live in the detail.
- *
- * Optional blocks follow `acceso` (openspec/specs/trayectoria-proveedor/spec.md,
- * "Permissions"): a block the session cannot see is omitted, and a link to a
- * detail page is rendered only when the session holds that page's permiso.
- * NEVER a link towards receta / paciente: a preparación is shown with its own
- * id, estado and dates only.
+ * Summary cells omit links so the entire row toggles on click; detail blocks follow
+ * `acceso` (openspec/specs/trayectoria-proveedor/spec.md) and never link to receta or paciente.
  */
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -45,17 +30,14 @@ interface PartidaFilaProps {
   catalogo: CatalogoUnidades;
 }
 
-/** Accessible name of a partida row (completes the toggle button's label). */
 export function etiquetaPartida(partida: PartidaTrayectoria): string {
   return `Partida lote ${partida.lote} de ${partida.drogaNombre}`;
 }
 
-/** Total column count of the partidas table: toggle + 6 fixed columns + costo (only with `acceso.costos`). */
 export function columnasTablaPartidas(acceso: AccesoTrayectoriaProveedor): number {
   return acceso.costos ? 8 : 7;
 }
 
-/** Cantidad inicial and disponible side by side: one unit for both. */
 function cantidadesPartida(partida: PartidaTrayectoria, catalogo: CatalogoUnidades) {
   const unidad = { id: partida.unidadBaseId, simbolo: partida.unidadBaseSimbolo };
   const [inicial, disponible] = formatCantidadesFila([partida.cantidadInicial, partida.cantidadDisponible], unidad, catalogo);
@@ -224,7 +206,6 @@ function ListaCorrecciones({
   );
 }
 
-/** The summary `<td>`s of a partida row, in the table's column order (after the toggle cell). */
 export function TrayectoriaPartidaCeldas({ partida, acceso, zonaHoraria, catalogo }: PartidaFilaProps) {
   const { inicial, disponible } = cantidadesPartida(partida, catalogo);
 
@@ -262,7 +243,6 @@ export function TrayectoriaPartidaCeldas({ partida, acceso, zonaHoraria, catalog
   );
 }
 
-/** The expanded body of a partida row. */
 export function TrayectoriaPartidaDetalle({ partida, acceso, zonaHoraria, catalogo }: PartidaFilaProps) {
   const { inicial, disponible } = cantidadesPartida(partida, catalogo);
 

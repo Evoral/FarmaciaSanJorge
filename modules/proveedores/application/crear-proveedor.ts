@@ -1,10 +1,3 @@
-/**
- * `crearProveedor` (M06, FASE 4 point 4.3). FAR/DT/ADM share ONE permiso,
- * `proveedores.gestionar` (plan §7: "proveedores.*"), for every action in
- * this module -- migration 0002's seed grants it identically to crear,
- * editar, baja and reactivar, so there is nothing to differentiate by
- * splitting it further.
- */
 import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
 import { ValidationError } from "@/shared/errors";

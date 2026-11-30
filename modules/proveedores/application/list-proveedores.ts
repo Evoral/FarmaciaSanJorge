@@ -1,8 +1,3 @@
-/**
- * `listProveedores` (M06, FASE 4 point 4.3). Read-only, gated on the same
- * single `proveedores.gestionar` permiso as every other action in this
- * module (plan §7: "proveedores.*").
- */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { listProveedores as listProveedoresRepo } from "../infrastructure/proveedor-repository";

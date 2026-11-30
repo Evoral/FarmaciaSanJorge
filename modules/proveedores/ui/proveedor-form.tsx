@@ -1,6 +1,5 @@
 "use client";
 
-/** Crear/editar proveedor form (FASE 4 point 4.3). The page provides the surrounding panel. */
 import { crearProveedorAction, editarProveedorAction } from "./actions";
 import { SimpleForm } from "@/shared/ui/simple-form";
 import { formatCuit } from "@/modules/proveedores/domain/proveedor";

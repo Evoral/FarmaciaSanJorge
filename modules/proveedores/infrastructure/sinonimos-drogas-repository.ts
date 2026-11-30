@@ -1,15 +1,7 @@
-/**
- * Vigente synonyms of the tenant's drogas (openspec/specs/sinonimos-droga/spec.md),
- * for the client-filtered droga picker of the proveedor Trayectoria: typing a
- * synonym finds the droga. A separate read
- * (not folded into `readDrogasConPartidas` / `readDrogasDisponibles`) so
- * those queries keep their exact shape; the rule itself lives in
- * `shared/db/busqueda-droga.ts`.
- */
+/** Kept separate from `readDrogasDisponibles` so that query keeps its exact shape (openspec/specs/sinonimos-droga/spec.md). */
 import type { Prisma } from "@/generated/prisma/client";
 import { listSinonimosVigentes } from "@/shared/db/busqueda-droga";
 
-/** droga id -> its vigente synonyms (as typed, alphabetical). */
 export async function readSinonimosDrogas(tx: Prisma.TransactionClient, tenantId: string): Promise<Record<string, string[]>> {
   return Object.fromEntries(await listSinonimosVigentes(tx, tenantId));
 }

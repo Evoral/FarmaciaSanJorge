@@ -1,17 +1,4 @@
-/**
- * Prisma-backed access to `fsj.proveedor` for M06 (FASE 4 point 4.3). Every
- * function runs inside an ALREADY OPEN tenant transaction. The DB is
- * authoritative for the cuit FORMAT check and per-tenant cuit uniqueness
- * (migration 0007); the check-digit algorithm lives in
- * `modules/proveedores/domain/proveedor.ts` (application layer, per that
- * migration's own header comment). `motivoBaja` (migration 0027) is this
- * module's only column beyond migration 0007's original three.
- */
 import type { Prisma } from "@/generated/prisma/client";
-
-// ============================================================================
-// Listing (4.3: search + soloVigentes + pagination)
-// ============================================================================
 
 export interface ListProveedoresFilter {
   tenantId: string;
@@ -70,7 +57,6 @@ export interface ProveedorOpcion {
   razonSocial: string;
 }
 
-/** Every vigente proveedor of the tenant, id + razón social only -- feeds `<select>` pickers (no pagination: see list-proveedores-opciones.ts). */
 export async function listProveedoresOpciones(tx: Prisma.TransactionClient, tenantId: string): Promise<ProveedorOpcion[]> {
   return tx.proveedor.findMany({
     where: { tenantId, fechaBaja: null },
@@ -78,10 +64,6 @@ export async function listProveedoresOpciones(tx: Prisma.TransactionClient, tena
     select: { id: true, razonSocial: true },
   });
 }
-
-// ============================================================================
-// Read for action handlers
-// ============================================================================
 
 export interface ProveedorParaAccion {
   id: string;
@@ -99,17 +81,8 @@ export async function getProveedorParaAccion(tx: Prisma.TransactionClient, tenan
 }
 
 /**
- * M3 (review finding): locks the target proveedor row (`SELECT ... FOR
- * UPDATE`) BEFORE any caller reads its current state -- same discipline as
- * `modules/usuarios/infrastructure/admin-guard.ts`'s header comment
- * ("lock rows in one ordered statement, then decide from a FRESH read").
- * Every editar/baja/reactivar command in this module calls this FIRST,
- * then re-reads via `getProveedorParaAccion` -- a FRESH statement, not the
- * locked snapshot's own columns -- so two concurrent bajas (or a baja
- * racing an edit) serialize instead of both reading stale "not yet given
- * de baja" state and both proceeding. Returns `false` when no row matches
- * (id not found, or not visible to this tenant) -- callers still do their
- * own NotFoundError from the subsequent read.
+ * Locks the target row (`FOR UPDATE`) so callers must re-read a fresh statement
+ * after acquiring the lock rather than acting on a stale pre-lock snapshot.
  */
 export async function lockProveedorParaAccion(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
@@ -118,7 +91,7 @@ export async function lockProveedorParaAccion(tx: Prisma.TransactionClient, tena
   return rows.length === 1;
 }
 
-/** `true` if some OTHER proveedor in the SAME tenant already has this cuit (unique per tenant regardless of baja -- the DB's own unique index has no partial WHERE, unlike droga/medico). */
+/** CUIT uniqueness per tenant includes bajas (the DB unique index has no partial WHERE, unlike droga/medico). */
 export async function existeCuit(tx: Prisma.TransactionClient, tenantId: string, cuit: string, excludeId?: string): Promise<boolean> {
   const row = await tx.proveedor.findFirst({
     where: { tenantId, cuit, ...(excludeId ? { id: { not: excludeId } } : {}) },
@@ -126,10 +99,6 @@ export async function existeCuit(tx: Prisma.TransactionClient, tenantId: string,
   });
   return row !== null;
 }
-
-// ============================================================================
-// Writes
-// ============================================================================
 
 export interface NuevoProveedorInput {
   tenantId: string;

@@ -1,7 +1,3 @@
-/**
- * Header of `/proveedores/[id]/historial`: breadcrumbs back to the list, razón social, estado (vigente / dado de baja
- * + motivo) and CUIT (formatted). Server component. Rendered only for sessions that passed `proveedores.gestionar`.
- */
 import { PageHeader } from "@/shared/ui/page-header";
 import { ToneBadge } from "@/shared/ui/status-badge";
 import { formatCuit } from "../domain/proveedor";

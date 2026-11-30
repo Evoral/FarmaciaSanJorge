@@ -1,16 +1,6 @@
 /**
- * `editarProveedor` (M06, FASE 4 point 4.3). Optimistic concurrency: same
- * compare-and-swap shape as modules/usuarios/application/editar-usuario.ts,
- * PLUS (M3 review finding) a row lock taken BEFORE the state is read: the
- * handler calls `lockProveedorParaAccion` first, then re-reads the row with
- * a FRESH statement (`getProveedorParaAccion`) -- so a concurrent baja/
- * reactivación/edit on the SAME proveedor serializes against this one
- * instead of both racing an unlocked read. Because the fresh read happens
- * only after the lock is held, it also now correctly detects "this
- * proveedor was given de baja by someone else while this edit was in
- * flight" (see the check right after the lock) -- previously the
- * compare-and-swap never looked at fechaBaja/motivoBaja at all, so an edit
- * and a baja could commit without ever noticing each other.
+ * Locks the row before reading its current state so concurrent edits, bajas, or
+ * reactivations serialize instead of racing on a stale snapshot.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
@@ -45,9 +35,7 @@ export const editarProveedorCommand = defineCommand({
     const actual = await getProveedorParaAccion(tx, session.tenantId, input.id);
     if (!actual) throw new NotFoundError("Proveedor no encontrado.");
 
-    // M3: a proveedor given de baja concurrently (after this edit's form
-    // was loaded, before it was submitted) is a conflict -- the DB row is
-    // no longer what the form was edited against.
+    // Rejects concurrent bajas that occurred while the edit form was open.
     if (actual.fechaBaja !== null) {
       throw new ConflictError(CONCURRENCY_MESSAGE);
     }

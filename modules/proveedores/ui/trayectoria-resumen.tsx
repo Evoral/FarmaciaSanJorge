@@ -1,12 +1,6 @@
 /**
- * "Resumen" strip of the proveedor Trayectoria: counters over ALL the proveedor's partidas (not just the visible page),
- * one cell each in a single panel. The money row exists only when `resumen.totales` is present (the session holds
- * `stock.valorizado.ver`). Quantities are never summed across drogas (different unidad base), so there is no "total
- * stock" cell. Server component.
- *
- * Amounts are NEVER wrapped (splitting "265.872.439.326.000,00" across lines is unreadable): they live in their own,
- * wider row and use `whitespace-nowrap`; if one is still wider than its cell it scrolls inside the cell instead of
- * breaking. `min-w-0` lets a grid cell shrink below its content's width.
+ * Quantities are never summed across drogas (incompatible base units). Money cells use
+ * `whitespace-nowrap` and `min-w-0` so large amounts scroll horizontally instead of wrapping mid-number.
  */
 import { formatFecha } from "@/shared/format/fecha";
 import { formatearMonto } from "@/shared/format/monto";
@@ -17,7 +11,6 @@ const numberFormat = new Intl.NumberFormat("es-AR");
 interface DatoProps {
   etiqueta: string;
   valor: string;
-  /** Signal tone: a swatch next to the label (and red digits for danger). */
   tone?: "danger" | "warn";
   monto?: boolean;
   className?: string;

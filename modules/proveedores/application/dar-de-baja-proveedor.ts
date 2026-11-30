@@ -1,17 +1,6 @@
 /**
- * `darDeBajaProveedor` (M06, FASE 4 point 4.3). Sets `fecha_baja` +
- * `motivo_baja` (migration 0027) -- never deleted (generic forbid_delete
- * trigger, migration 0007). A proveedor already de baja cannot be given de
- * baja again.
- *
- * M3 (review finding): locks the target row FIRST (`lockProveedorParaAccion`)
- * and reads its current state with a FRESH statement only afterward --
- * previously this read was unlocked, so two concurrent bajas on the same
- * proveedor could both read `fechaBaja === null`, both pass the check
- * below, and both write -- the second write's audit row would then record
- * a false "before: vigente" state for what was actually already a baja.
- * The lock makes the second transaction wait for the first to commit, then
- * its fresh read sees the real (now baja) state and correctly rejects.
+ * Soft-deletes a proveedor (the DB `forbid_delete` trigger blocks physical deletes).
+ * Locks the row before reading so concurrent bajas serialize instead of both writing a false "vigente" audit trail.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";

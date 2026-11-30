@@ -1,11 +1,8 @@
 "use client";
 
 /**
- * "Filtrar por droga" control of the proveedor Trayectoria partidas table (openspec/specs/trayectoria-proveedor/spec.md, "Filtro
- * por droga"). An AUTOCOMPLETE over the proveedor's drogas that are NOT selected yet (typing narrows them; picking one
- * adds it), plus one chip per selected droga (its × drops that droga). Same URL contract as before: repeated
- * `?droga=a&droga=b`, `page` dropped on every change. The options and the selection come from the use case (already
- * restricted to the proveedor's own drogas, split by the page with the domain helpers), never from the raw URL.
+ * Droga filter (openspec/specs/trayectoria-proveedor/spec.md). Resets `page` on every
+ * change and derives options/selection from server-validated data, never the raw URL.
  */
 import { useMemo } from "react";
 import Link from "next/link";
@@ -15,13 +12,9 @@ import { Combobox, filtrarOpciones } from "@/shared/ui/combobox";
 import type { DrogaOpcion } from "../domain/trayectoria";
 
 export interface TrayectoriaFiltroDrogasProps {
-  /** The proveedor's drogas currently filtered (`drogasSeleccionadas`). */
   elegidas: readonly DrogaOpcion[];
-  /** The proveedor's drogas not filtered yet (`drogasRestantes`), sorted by name. */
   restantes: readonly DrogaOpcion[];
-  /** The trayectoria's URL without query string. */
   baseHref: string;
-  /** droga id -> vigente synonyms: typing one also finds the droga (openspec/specs/sinonimos-droga/spec.md). */
   sinonimos?: Readonly<Record<string, readonly string[]>>;
 }
 
