@@ -1,4 +1,3 @@
-/** The pharmacy's contacto fields, shared by the alta and the "Editar contacto" form (one set, P10 / P12). */
 import { CONTACTO_NOMBRE_MAX, TELEFONO_MAX } from "../domain/farmacia";
 
 export interface ContactoValores {

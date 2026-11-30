@@ -1,4 +1,3 @@
-/** Suspend (motivo required) or reactivate a pharmacy (openspec/specs/plataforma/spec.md P11). */
 import { z } from "zod";
 import { uuid } from "@/shared/validation";
 import { definePlataforma } from "./define-plataforma";

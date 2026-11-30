@@ -1,7 +1,3 @@
-/**
- * `/plataforma` list (openspec/specs/plataforma/spec.md P8): paginated, searchable, with estado, saldo and the count of
- * open integrity incidents (one lookup for the whole page, same transaction).
- */
 import { z } from "zod";
 import { definePlataforma } from "./define-plataforma";
 import { INCIDENTES_LISTA_LIMITE, PAGINA_FARMACIAS, type FarmaciaListada } from "../domain/farmacia";

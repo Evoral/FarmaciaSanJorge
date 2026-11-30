@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * Cuenta corriente forms of a pharmacy (openspec/specs/plataforma/spec.md P13-P15): register a cargo, register a
- * pago, anular a movimiento. Each keeps what was typed on an error and marks the field (SimpleForm).
- */
 import { useState } from "react";
 import { SimpleForm } from "@/shared/ui/simple-form";
 import { NumeroInput } from "@/shared/ui/numero-input";
@@ -41,7 +37,7 @@ export function CargoForm({ tenantId, periodoActual }: { tenantId: string; perio
 }
 
 export function PagoForm({ tenantId, hoy }: { tenantId: string; hoy: string }) {
-  // One envioId per form instance: kept across error retries, renewed after a success (alta-receta-idempotente R1).
+  // One envioId per form instance: kept across error retries, renewed after a success (idempotency).
   const [envioId, setEnvioId] = useState(() => crypto.randomUUID());
   return (
     <SimpleForm className="@container" action={registrarPagoAction} submitLabel="Registrar pago" onSuccess={() => setEnvioId(crypto.randomUUID())}>

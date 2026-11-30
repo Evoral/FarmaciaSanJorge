@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * Suspend (motivo required) or reactivate a pharmacy (openspec/specs/plataforma/spec.md P11). A dada-de-baja
- * pharmacy gets neither (the page does not render this component for it).
- */
 import { SimpleForm } from "@/shared/ui/simple-form";
 import { CollapsibleActionCard, MotivoField } from "@/shared/ui/motivo-form";
 import type { EstadoFarmacia } from "../domain/farmacia";

@@ -1,4 +1,3 @@
-/** `/plataforma/farmacias/[id]` (openspec/specs/plataforma/spec.md P9, P16, P17): datos, platform history, cuenta corriente, saldo and integrity incidents. `null` = no such pharmacy. */
 import { z } from "zod";
 import { uuid } from "@/shared/validation";
 import { definePlataforma } from "./define-plataforma";

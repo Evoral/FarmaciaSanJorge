@@ -1,7 +1,4 @@
-/**
- * Pharmacy (tenant) as the platform sees it (openspec/specs/plataforma/spec.md, P8-P12). Pure: no I/O. The
- * platform only ever sees fsj.tenant's own columns, never a tenant-scoped table (D11).
- */
+/** Platform only sees `fsj.tenant` columns, never tenant-scoped tables (openspec/specs/plataforma/spec.md). */
 export type EstadoFarmacia = "ACTIVO" | "SUSPENDIDO";
 
 export const ESTADO_FARMACIA_LABEL: Readonly<Record<EstadoFarmacia, string>> = { ACTIVO: "Activa", SUSPENDIDO: "Suspendida" };
@@ -19,33 +16,25 @@ export interface FarmaciaListada {
   cuit: string;
   estado: EstadoFarmacia;
   dadaDeBaja: boolean;
-  /** Decimal as a string ("0.00"); positive = the pharmacy owes. */
+  /** Decimal string; positive = pharmacy owes. */
   saldo: string;
-  /** Open integrity incidents of its libros (P8); 0 when none or all resolved. */
   incidentesAbiertos: number;
 }
 
-/**
- * One integrity incident of a libro as the platform sees it (P17/P18): identifiers, libro tipo, the broken asiento
- * number, dates and counter. Never asiento content.
- */
+/** Integrity incident metadata; never includes asiento content. */
 export interface IncidenteIntegridad {
   id: string;
   tenantId: string;
   libroTipo: string;
-  /** First broken asiento number (bigint as a string). */
   primerQuiebreNumero: string;
   detectadoEn: Date;
   ultimaDeteccionEn: Date;
   detecciones: number;
-  /** `null` while the incident is open. */
   resueltoEn: Date | null;
 }
 
-/** Incidents shown in the detail section (P17). */
 export const INCIDENTES_DETALLE_LIMITE = 50;
-/** Upper bound for the list's open-incident lookup (the function clamps to 200). */
-// Real max is 75 (PAGINA_FARMACIAS 25 x 3 open libros): see design.md, Residual risks.
+/** Upper bound for open-incident lookup (SQL clamps to 200; 25 farmacias x 3 libros = 75 max). */
 export const INCIDENTES_LISTA_LIMITE = 200;
 
 export interface FarmaciaDetalle {
@@ -85,9 +74,6 @@ export const ACCION_PLATAFORMA_LABEL: Readonly<Record<string, string>> = {
   PAGO_ANULAR: "Pago anulado",
 };
 
-// ---------------------------------------------------------------------------
-// Cuenta corriente (P13-P16). Money travels as decimal strings, never JS numbers.
-// ---------------------------------------------------------------------------
 export const MEDIOS_PAGO = ["TRANSFERENCIA", "EFECTIVO", "MERCADO_PAGO", "OTRO"] as const;
 export type MedioPago = (typeof MEDIOS_PAGO)[number];
 export const MEDIO_PAGO_LABEL: Readonly<Record<MedioPago, string>> = {
@@ -104,9 +90,7 @@ export const ZONA_PLATAFORMA = "America/Argentina/Buenos_Aires";
 export interface MovimientoCuenta {
   tipo: "CARGO" | "PAGO";
   id: string;
-  /** ISO date: the período's first day for a cargo, the fecha for a pago. */
   fecha: string;
-  /** Concepto of a cargo, nota of a pago. */
   descripcion: string | null;
   medio: MedioPago | null;
   monto: string;
@@ -115,7 +99,6 @@ export interface MovimientoCuenta {
   anulacion: { en: Date; por: string; motivo: string } | null;
 }
 
-/** CUIT/CUIL digits only ("30-12345678-9" -> "30123456789"). */
 export function soloDigitos(valor: string): string {
   return valor.replace(/\D/g, "");
 }

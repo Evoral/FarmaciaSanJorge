@@ -1,7 +1,3 @@
-/**
- * "Integridad del libro" section of `/plataforma/farmacias/[id]` (openspec/specs/plataforma/spec.md P17, P19):
- * the integrity incidents of the pharmacy's libros, open first. View-only: no control changes an incident.
- */
 import { etiquetaLibro } from "@/modules/libro/domain/integridad";
 import { formatFechaHora } from "@/shared/format/fecha";
 import { ToneBadge } from "@/shared/ui/status-badge";

@@ -1,9 +1,8 @@
 "use server";
 
 /**
- * Server Actions for `/plataforma` (openspec/specs/plataforma/spec.md). Thin: each one reaches a use case, and
- * every use case calls `requireSuperAdmin()` first (spec P6) -- the `/plataforma` layout does not protect actions.
- * They live under the `/plataforma` path, so the browser sends the `fsj_plataforma` cookie (Path=/plataforma).
+ * Thin Server Actions under `/plataforma` so the browser sends the `fsj_plataforma` cookie (`Path=/plataforma`).
+ * Layout does not protect actions; every use case calls `requireSuperAdmin()` first.
  */
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -48,7 +47,6 @@ export async function crearFarmaciaAction(_prev: PlataformaActionState, formData
   }
 }
 
-/** `estado` is the TARGET estado (hidden input); `motivo` is required when suspending. */
 export async function cambiarEstadoFarmaciaAction(_prev: PlataformaActionState, formData: FormData): Promise<PlataformaActionState> {
   const estado = texto(formData, "estado");
   try {
@@ -85,7 +83,7 @@ export async function registrarCargoAction(_prev: PlataformaActionState, formDat
   }
 }
 
-/** `envioId` is generated once per form instance (renewed after a success): a repeated submit creates nothing (P14). */
+/** `envioId` is generated once per form instance (renewed after a success) for idempotency. */
 export async function registrarPagoAction(_prev: PlataformaActionState, formData: FormData): Promise<PlataformaActionState> {
   try {
     await registrarPago({

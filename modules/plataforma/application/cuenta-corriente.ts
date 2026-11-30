@@ -1,8 +1,4 @@
-/**
- * Cuenta corriente of a pharmacy (openspec/specs/plataforma/spec.md P13-P15): register a cargo, register a pago,
- * anular either. Money is a Decimal from `positiveDecimalString` (decimal.js, never JS numbers), sent to SQL as a
- * 2-decimal string. The SQL functions re-check everything (fecha futura, duplicate cargo, anulado once) and audit.
- */
+/** SQL functions enforce invariants (`INV-PLAT-*`) and audit; client checks here only mark form fields. */
 import { z } from "zod";
 import { fechaIso, nonEmptyString, positiveDecimalString, uuid } from "@/shared/validation";
 import { jornadaDe } from "@/shared/time/jornada";
@@ -18,7 +14,6 @@ const monto = positiveDecimalString
   .refine((valor) => valor.lessThanOrEqualTo(MONTO_MAXIMO), "El monto es demasiado grande.")
   .transform((valor) => valor.toFixed(2));
 
-/** `YYYY-MM` from `<input type="month">`. */
 const periodo = z
   .string()
   .trim()

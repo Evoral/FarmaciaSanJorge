@@ -1,7 +1,6 @@
 /**
- * Platform reads and writes (migrations 0124-0126). fsj_app has no privilege on the platform tables and RLS hides
- * every tenant row outside a tenant transaction, so EVERYTHING here is a call to a SECURITY DEFINER fsj.plataforma_*
- * function that receives the session token hash and re-validates it (spec P6).
+ * `fsj_app` has no privilege on platform tables and RLS hides tenant rows outside tenant txs, so all access goes
+ * through `SECURITY DEFINER` `fsj.plataforma_*` functions that re-validate `tokenHash` (openspec/specs/plataforma/spec.md P6).
  */
 import type { Prisma } from "@/generated/prisma/client";
 import type { EstadoFarmacia, EventoPlataforma, FarmaciaDetalle, FarmaciaListada, IncidenteIntegridad, MedioPago, MovimientoCuenta } from "../domain/farmacia";
@@ -34,10 +33,7 @@ export async function listarFarmacias(
   };
 }
 
-/**
- * Integrity incidents of the given pharmacies (migration 0129, spec P18), open first. The only platform read of
- * libro_incidente_integridad. `soloAbiertos` is the list's badge lookup.
- */
+/** Only platform read of `libro_incidente_integridad`, open incidents first. */
 export async function incidentesIntegridad(
   tx: Prisma.TransactionClient,
   tokenHash: string,
@@ -213,7 +209,6 @@ export async function cuentaCorriente(tx: Prisma.TransactionClient, tokenHash: s
   };
 }
 
-/** `monto` is a decimal string with 2 decimals; `periodo` an ISO date (any day of the month). */
 export async function registrarCargo(
   tx: Prisma.TransactionClient,
   tokenHash: string,
@@ -241,7 +236,7 @@ export async function anularMovimiento(tx: Prisma.TransactionClient, tokenHash: 
   await tx.$executeRaw`SELECT fsj.plataforma_anular_movimiento(${tokenHash}, ${tipo}, ${id}::uuid, ${motivo}, ${meta.ip}, ${meta.requestId})`;
 }
 
-/** Which field a unique violation raised by the alta belongs to (the race the pre-check cannot close), or `null`. */
+/** Maps unique violation from alta race (which the pre-check cannot close) to its form field. */
 export function campoDeConflictoDeAlta(error: unknown): "cuit" | "adminEmail" | "adminDni" | null {
   const textos: string[] = [];
   for (let actual: unknown = error, i = 0; actual && i < 5; actual = (actual as { cause?: unknown }).cause, i++) {

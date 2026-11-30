@@ -1,14 +1,7 @@
 /**
- * The platform use-case pipeline (openspec/specs/plataforma/spec.md P6):
- *
- *   requireSuperAdmin() -> zod -> withPlatformTransaction(handler) -> mapDbError
- *
- * Why not `defineCommand` / `defineQuery` (shared/usecase.ts): those require a tenant session and a permiso, and open a
- * tenant transaction; the superadmin has neither a tenant nor permisos. There is no `audit` step either: every platform
- * SQL function audits itself, in the same transaction, after deriving the actor from `actor.tokenHash` again
- * (fsj.plataforma_actor). So the guard here is the first gate, never the only one.
- *
- * This file is the only place in modules/plataforma allowed to open a transaction (eslint.config.mjs).
+ * Platform pipeline (openspec/specs/plataforma/spec.md P6): `requireSuperAdmin() -> zod -> withPlatformTransaction -> mapDbError`.
+ * Superadmin has NO tenant or permisos, so `defineCommand` does not apply; every `fsj.plataforma_*` SQL function
+ * re-derives the actor from `actor.tokenHash` (`fsj.plataforma_actor`) and audits in the same tx (guard is first gate, not only gate).
  */
 import type { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -21,7 +14,6 @@ export interface PlataformaHandlerArgs<TInput> {
   tx: Prisma.TransactionClient;
   actor: SuperAdminSession;
   input: TInput;
-  /** For the platform audit row. */
   meta: { ip: string | null; requestId: string | null };
 }
 
