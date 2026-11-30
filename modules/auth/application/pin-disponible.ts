@@ -1,8 +1,6 @@
 /**
- * No two usuarios of a farmacia share a PIN (user decision 2026-10-26): the PIN identifies its owner in a cuenta de
- * sector. PINs are stored as argon2id hashes (salted), so there is no unique index: the new PIN is verified against
- * every other usuario's hash (in parallel -- a farmacia has few usuarios). The error never says the PIN belongs to
- * someone; it only asks for another one. Called by `configurarPin` and `configurarPinObligatorio` before hashing.
+ * No two usuarios of a farmacia share a PIN (used to identify the acting empleado in a cuenta de sector).
+ * PINs are salted argon2id hashes so there is no unique index; the new PIN is verified against all other hashes in parallel, and the error never reveals ownership.
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { ValidationError } from "@/shared/errors";

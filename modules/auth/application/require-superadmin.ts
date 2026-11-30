@@ -1,13 +1,6 @@
 /**
- * The platform guard (openspec/specs/plataforma/spec.md P6). Fails closed: a missing cookie, a dead
- * session, an INACTIVO superadmin or ANY error (database down included) means "not a superadmin".
- *
- * `superAdminActual()` never throws (for the `/plataforma` layout, which decides between redirect and notFound);
- * `requireSuperAdmin()` throws `AuthenticationError` (first gate of every platform use case). The session lifecycle
- * itself is checked only in SQL (`fsj.plataforma_validar_sesion`), one place. Memoized per request (React `cache`),
- * like `requireSession()`.
- *
- * This is the first gate, not the only one: every platform SQL function validates the token hash again.
+ * Platform guard (openspec/specs/plataforma/spec.md P6). Fails closed on missing/dead session or any error; memoized per request (`React.cache`).
+ * Lifecycle is checked in SQL (`fsj.plataforma_validar_sesion`), and every platform SQL function re-validates the token hash.
  */
 import { cache } from "react";
 import { unstable_rethrow } from "next/navigation";
@@ -28,8 +21,7 @@ export const superAdminActual = cache(async function superAdminActual(): Promise
     const identidad = await withPlatformTransaction((tx) => validarSesionPlataforma(tx, tokenHash));
     return identidad ? { ...identidad, tokenHash } : null;
   } catch (error) {
-    // `cookies()` signals "this route is dynamic" by throwing during prerender; swallowing it makes
-    // `next build` prerender /plataforma and crash on the logger's env parse. Let Next's own errors through.
+    // `cookies()` throws during prerender to mark a route dynamic; rethrow Next's own errors so `next build` doesn't swallow them.
     unstable_rethrow(error);
     getLogger().error({ err: error }, "plataforma: session validation failed, treated as no session");
     return null;
@@ -44,7 +36,7 @@ export async function requireSuperAdmin(): Promise<SuperAdminSession> {
   return sesion;
 }
 
-/** Revokes the platform session (audits LOGOUT when it was live) and expires the cookie. Never fails for a dead session. */
+/** Revokes the platform session and expires the cookie; never fails for a dead session. */
 export async function logoutPlataforma(): Promise<void> {
   const rawToken = await readPlataformaCookie();
   if (rawToken) {

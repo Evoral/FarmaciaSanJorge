@@ -1,11 +1,6 @@
 /**
- * `cambiarPasswordTemporal(nueva, nuevaRepeat)` (openspec/specs/contrasena-temporal/spec.md,
- * step 1). A usuario whose password was set by an administrator
- * (`debeCambiarPassword`) replaces it with their own. It does not ask for the
- * current password: the session was just opened with the temporary one. It
- * opts in to `permitirPasosPendientes` because this is the very flow that
- * resolves the pending step. The authoritative "is a change pending?" check
- * reads the DB row inside the transaction, never the session snapshot.
+ * Temporary password change (openspec/specs/contrasena-temporal/spec.md, step 1).
+ * Opts into `permitirPasosPendientes` to resolve the pending step, reading the authoritative flag from the DB row inside the transaction.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
@@ -38,7 +33,6 @@ export const cambiarPasswordTemporalCommand = defineCommand({
   handler: async ({ tx, session, input }) => {
     const usuario = await loadUsuarioParaPassword(tx, session.usuario.id);
     if (!usuario) {
-      // Should be unreachable (the session's own usuario row always exists).
       throw new DomainError("No se pudo actualizar la contraseña.");
     }
     if (!usuario.debeCambiarPassword) {

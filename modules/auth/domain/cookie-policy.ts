@@ -1,10 +1,3 @@
-/**
- * Pure shape of the session cookie's options (M02, plan §8: "cookie
- * httpOnly; Secure; SameSite=Lax"). Split out from
- * `modules/auth/infrastructure/cookie-store.ts` (which actually calls
- * `next/headers`) so the `secure`-in-production rule is unit-testable
- * without a Next.js request context.
- */
 export const SESSION_COOKIE_NAME = "fsj_session";
 
 export interface SessionCookieOptions {
@@ -25,9 +18,8 @@ export function buildSessionCookieOptions(nodeEnv: string): SessionCookieOptions
 }
 
 /**
- * Platform (superadmin) session cookie (openspec/specs/plataforma/spec.md P4). Scoped to `/plataforma`, so
- * the browser never sends the platform token to a pharmacy route, and kept apart from `fsj_session` so one browser
- * never holds both kinds (the login clears the other one).
+ * Platform (superadmin) session cookie (openspec/specs/plataforma/spec.md P4).
+ * Scoped to `/plataforma` so browsers never send it to pharmacy routes, and separate from `fsj_session` so login clears the other.
  */
 export const PLATAFORMA_COOKIE_NAME = "fsj_plataforma";
 export const PLATAFORMA_PATH = "/plataforma";

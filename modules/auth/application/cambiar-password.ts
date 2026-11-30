@@ -1,10 +1,6 @@
 /**
- * `cambiarPassword(actual, nueva, nuevaRepeat)` (M02, FASE 2 point 2.4).
- * Always has a session (a logged-in usuario changing their own password),
- * so unlike `login` this goes through the normal
- * `defineCommand` pipeline. A cuenta de sector never changes its own
- * password (openspec/specs/cuentas-de-sector/spec.md): the Administrador sets
- * it from Usuarios; «Mi cuenta» hides the form and this rejects it as well.
+ * A cuenta de sector never changes its own password (openspec/specs/cuentas-de-sector/spec.md):
+ * the Administrador sets it from Usuarios; rejected here too.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
@@ -37,8 +33,6 @@ export const cambiarPasswordCommand = defineCommand({
   handler: async ({ tx, session, input }) => {
     const usuario = await loadUsuarioParaPassword(tx, session.usuario.id);
     if (!usuario) {
-      // Should be unreachable (the session's own usuario row always
-      // exists), but never trust it silently.
       throw new DomainError("No se pudo actualizar la contraseña.");
     }
     if (session.sector || usuario.esSector) {
@@ -57,8 +51,7 @@ export const cambiarPasswordCommand = defineCommand({
     const revocadas = await revokeOtherSesionesForUsuario(tx, session.tenantId, session.usuario.id, session.sesionId, now);
 
     return {
-      // Never include a hash/token in output or in the audit
-      // valorAnterior/valorNuevo -- see shared/audit's module doc comment.
+      // Never include a hash/token in output or audit valorAnterior/valorNuevo.
       output: { sesionesRevocadas: revocadas },
       audit: {
         entidadId: session.usuario.id,
@@ -72,6 +65,4 @@ export async function cambiarPassword(actual: string, nueva: string, nuevaRepeat
   return cambiarPasswordCommand.execute({ actual, nueva, nuevaRepeat });
 }
 
-// Re-export so callers can reference the resolved minimum length without
-// re-importing shared/auth/policy directly (UI convenience only).
 export const MIN_PASSWORD_LENGTH = AUTH_POLICY.minPasswordLength;

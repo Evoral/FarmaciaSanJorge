@@ -1,7 +1,4 @@
-/**
- * Superadmin login and platform sessions (migration 0124). fsj_app has no privilege on the platform tables: every call
- * here goes through a SECURITY DEFINER function. No Prisma model maps them on purpose.
- */
+/** Platform tables have no Prisma model and no `fsj_app` grants: every call goes through a `SECURITY DEFINER` function. */
 import type { Prisma } from "@/generated/prisma/client";
 import { getPrismaClient } from "@/shared/db/client";
 
@@ -12,7 +9,6 @@ export interface SuperadminLoginCandidate {
   bloqueadoHasta: Date | null;
 }
 
-/** Called by `login()` only when no usuario has this email. `null` for an unknown email. */
 export async function resolveSuperadminLoginByEmail(email: string): Promise<SuperadminLoginCandidate | null> {
   const rows = await getPrismaClient().$queryRaw<
     { superadmin_id: string; password_hash: string; estado: string; bloqueado_hasta: Date | null }[]
@@ -28,14 +24,12 @@ export interface MetaSolicitud {
   requestId: string | null;
 }
 
-/** Correct password already verified. Creates the session and audits LOGIN; returns its absolute expiry. */
 export async function iniciarSesionPlataforma(tx: Prisma.TransactionClient, superadminId: string, tokenHash: string, meta: MetaSolicitud): Promise<Date> {
   const rows = await tx.$queryRaw<{ expira_en: Date }[]>`
     SELECT fsj.plataforma_iniciar_sesion(${superadminId}::uuid, ${tokenHash}, ${meta.ip}, ${meta.userAgent}, ${meta.requestId}) AS expira_en`;
   return rows[0]!.expira_en;
 }
 
-/** Wrong password: counts it, locks at `maxIntentos`. Returns the consecutive failures. */
 export async function registrarLoginFallidoPlataforma(
   tx: Prisma.TransactionClient,
   superadminId: string,
@@ -47,7 +41,6 @@ export async function registrarLoginFallidoPlataforma(
   return rows[0]?.intentos ?? 0;
 }
 
-/** The identity of a live platform session, `null` otherwise (lifecycle checked in SQL only). */
 export async function validarSesionPlataforma(
   tx: Prisma.TransactionClient,
   tokenHash: string,

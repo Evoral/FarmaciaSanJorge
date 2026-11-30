@@ -1,20 +1,8 @@
 "use client";
 
 /**
- * "Nueva contraseña" + "Repetir contraseña" pair with a live requirements
- * checklist. Every form where a usuario chooses a password (/cuenta,
- * the forced password change, the admin forms) renders this, and the checklist iterates
- * `PASSWORD_REQUIREMENTS` -- the same list the server validates against
- * (shared/auth/policy.ts) -- so the UI can never drift from the real rule.
- * The Administrador's forms (alta, "Restablecer credencial") pass
- * `TEMPORARY_PASSWORD_REQUIREMENTS` through `requirements`: they set a
- * temporary password, which the server validates with the lighter policy.
- *
- * The checklist appears as soon as either field has content. The parent
- * disables its submit button until `onValidityChange(true)`; the server
- * still re-validates (this is a convenience, not the enforcement point).
- * Inputs are controlled so their values survive a failed server action
- * (React resets uncontrolled form fields after every action).
+ * "Nueva contraseña" + "Repetir contraseña" pair with a live requirements checklist (`PASSWORD_REQUIREMENTS` or
+ * `TEMPORARY_PASSWORD_REQUIREMENTS`). Controlled inputs preserve values across failed server actions; the server still re-validates.
  */
 import { useEffect, useId, useState } from "react";
 import { Check, X } from "lucide-react";
@@ -22,14 +10,12 @@ import { PASSWORD_REQUIREMENTS, type PasswordRequirement } from "@/shared/auth/p
 import { PasswordInput } from "@/shared/ui/password-input";
 
 export interface NewPasswordFieldsProps {
-  /** Form field name of the new password (e.g. "password", "nueva"). */
   name: string;
-  /** Form field name of the confirmation (e.g. "passwordRepeat", "nuevaRepeat"). */
   repeatName: string;
   label?: string;
   repeatLabel?: string;
   onValidityChange: (valid: boolean) => void;
-  /** Rules for the live checklist and the submit gate; must match what the server validates. Defaults to the full policy. */
+  /** Rules for the live checklist and submit gate; must match the server's policy. */
   requirements?: readonly PasswordRequirement[];
 }
 

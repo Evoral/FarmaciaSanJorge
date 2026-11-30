@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * "PIN" + "Repetir PIN" pair, the PIN counterpart of `NewPasswordFields`.
- * Every form where a usuario chooses their PIN (/cuenta, the mandatory
- * `/configurar-pin` step) renders this, so the length/pattern always follow
- * `AUTH_POLICY.pinLength`. Submits `pin` and `pinRepeat`. Renders the two
- * fields only: the parent decides the layout (stacked or a grid).
- */
 import { AUTH_POLICY } from "@/shared/auth/policy";
 import { PasswordInput } from "@/shared/ui/password-input";
 

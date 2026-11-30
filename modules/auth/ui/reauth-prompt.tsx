@@ -1,24 +1,6 @@
 "use client";
 
-/**
- * Reusable step-up (re-authentication) prompt (M02, FASE 2 point 2.5,
- * INV-X02; PIN mode added by the PIN re-auth feature, user decision
- * 2026-09-23). Deliberately generic: it asks for a credential, calls
- * `reautenticar`, and on success tells the caller "you're re-authenticated
- * now, go ahead and retry" -- it does not know or execute the original
- * action itself. A future caller (confirmar preparación, firmar cierre --
- * FASE 8/10) catches its own `StepUpRequiredError` (shared/errors), shows
- * this component, and on `onReauthenticated` re-invokes whatever it was
- * trying to do. Styled with the shared `card` / `btn` / `alert` classes so it
- * matches every other dialog.
- *
- * PIN MODE: on mount, checks `pinDisponibleAction()` (whether the CURRENT
- * usuario has an active, non-blocked PIN) and, if so, defaults to a
- * PIN input with a "Usar contraseña" toggle -- every OTHER existing caller
- * of this component (`./reauth-aware-form.tsx` and the inline reauth
- * forms) needs no changes: this check happens internally, not via
- * a new required prop.
- */
+/** Generic step-up re-authentication dialog. Checks `pinDisponibleAction()` on mount to default to PIN mode with a password toggle when available. */
 import { useEffect, useRef, useState, useTransition } from "react";
 import { CircleAlert } from "lucide-react";
 import { AUTH_POLICY } from "@/shared/auth/policy";
@@ -26,19 +8,11 @@ import { reautenticarAction, pinDisponibleAction } from "./actions";
 import { PasswordInput } from "@/shared/ui/password-input";
 
 export interface ReauthPromptProps {
-  /** Called once re-authentication succeeds -- the caller retries its original action from here. */
   onReauthenticated: () => void;
-  /** Called when the user dismisses the prompt without re-authenticating. */
   onCancel: () => void;
 }
 
-/**
- * Whether a caller's `ReauthPrompt` is open, and how to dismiss it. The
- * prompt opens on `{ status: "reauth-required" }`, but `useActionState`
- * keeps that state until the next submit, so "Cancelar" cannot clear it:
- * it remembers WHICH state object was dismissed instead. A new submit
- * returns a new state object, so a later "reauth-required" opens it again.
- */
+/** Tracks which `{ status: "reauth-required" }` state object was dismissed so "Cancelar" hides the prompt until a new submit returns a new state. */
 export function useReauthPrompt(state: { status: string }): { abierto: boolean; cancelar: () => void } {
   const [descartado, setDescartado] = useState<object | null>(null);
   return {

@@ -1,20 +1,7 @@
 /**
- * `configurarPin(passwordActual, pin, pinRepeat)` (PIN re-auth feature,
- * user decision 2026-09-23). Sets OR changes the usuario's own PIN --
- * both are the same write (upsert the hash, reset the counter/block).
- * Requires the CURRENT full password in the same form (task requirement),
- * same shape as `cambiar-password.ts`: always has a session, goes through
- * the normal `defineCommand` pipeline, no `requireRecentReauth` (the
- * inline password check IS the proof of identity, exactly like
- * `cambiarPassword`).
- *
- * `permiso: "auth.password.cambiar"` is a deliberate reuse (same reasoning
- * as `reautenticar`'s reuse of `auth.login`): this is the closest existing
- * permission for "manage my own credential", granted to every role.
- *
- * Cuentas de sector and usuarios whose only role is Administrador have no
- * PIN (openspec/specs/contrasena-temporal/spec.md, CT6/CT9): «Mi cuenta» hides the
- * panel for them, and this command rejects them server-side as well.
+ * Sets or changes the usuario's own PIN; the inline password check serves as proof of identity.
+ * Reuses `auth.password.cambiar` (granted to every role).
+ * Cuentas de sector and admin-only usuarios have no PIN (openspec/specs/contrasena-temporal/spec.md, CT6/CT9).
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
@@ -47,7 +34,6 @@ export const configurarPinCommand = defineCommand({
   handler: async ({ tx, session, input }) => {
     const usuario = await loadUsuarioParaPassword(tx, session.usuario.id);
     if (!usuario) {
-      // Should be unreachable (the session's own usuario row always exists), but never trust it silently.
       throw new DomainError("No se pudo configurar el PIN.");
     }
     if (session.sector || usuario.esSector) {
@@ -64,8 +50,6 @@ export const configurarPinCommand = defineCommand({
 
     await assertPinDisponible(tx, session.tenantId, session.usuario.id, input.pin);
 
-    // Same argon2id setup as the real password (task requirement) --
-    // `hashPassword` is generic over the string it hashes.
     const pinHash = await hashPassword(input.pin);
     const now = new Date();
     await setPinHash(tx, session.usuario.id, pinHash, now);
@@ -74,7 +58,7 @@ export const configurarPinCommand = defineCommand({
       output: {},
       audit: {
         entidadId: session.usuario.id,
-        // Never log the PIN value or its hash (see shared/audit's module doc comment).
+        // Never log the PIN value or its hash.
         motivo: usuario.pinHash === null ? "Configuración de PIN de reautenticación rápida por el propio usuario." : "Cambio de PIN de reautenticación rápida por el propio usuario.",
       },
     };

@@ -1,10 +1,3 @@
-/**
- * Prisma-backed access to `fsj.sesion` / `fsj.usuario` / `fsj.tenant` for
- * M02 session lifecycle. All tenant-scoped reads/writes go through
- * `withTenantTransaction` (INV-T01); `resolveSessionTenant` is the one
- * deliberate exception -- see migration
- * 0009_sesion_tenant_resolver for why it has to be.
- */
 import type { Prisma } from "@/generated/prisma/client";
 import { getPrismaClient } from "@/shared/db/client";
 import { withTenantTransaction } from "@/shared/db/transaction";
@@ -42,7 +35,7 @@ const SESION_ROW_SELECT = {
   reautenticadaEn: true,
 } as const;
 
-/** Inserts a new `fsj.sesion` row using an ALREADY OPEN tenant transaction -- factored out of `insertSesion` so callers that must create a session as part of a larger atomic operation (e.g. `login()`, which also increments/resets `intentos_fallidos` in the same commit) can do so without nesting a second top-level Prisma transaction (which would open a second, independent connection/transaction against the pooler -- see modules/auth/application/login.ts for why that would be unsafe). */
+/** Uses an already-open tenant transaction so callers (e.g. `login()`) stay atomic without nesting a second Prisma transaction. */
 export async function insertSesionInTx(tx: Prisma.TransactionClient, row: NewSesionRow): Promise<SesionRow> {
   return tx.sesion.create({
     data: {
@@ -57,24 +50,15 @@ export async function insertSesionInTx(tx: Prisma.TransactionClient, row: NewSes
   });
 }
 
-/** Inserts a new `fsj.sesion` row, opening its own tenant transaction. `tenantId` MUST already come from an authenticated/verified source (the usuario record), never from client input. */
+/** `tenantId` must come from an authenticated/verified source, never from client input. */
 export async function insertSesion(row: NewSesionRow): Promise<SesionRow> {
   return withTenantTransaction(row.tenantId, (tx) => insertSesionInTx(tx, row));
 }
 
 /**
- * RLS bootstrap ONLY: resolves which tenant a (hashed) session token
- * belongs to, via the SECURITY DEFINER function from migration
- * 0009_sesion_tenant_resolver. Returns `null` if no session with that
- * hash exists at all (this leaks only "a session with this hash exists
- * somewhere", not anything about its validity -- every real validity
- * check happens afterwards, through the normal tenant-scoped path).
- *
- * Deliberately does NOT use `withTenantTransaction` (there is no tenant
- * to set yet) or `withPlatformTransaction` (RLS would then hide the row
- * regardless of the SECURITY DEFINER function's own privileges, since the
- * SELECT that matters happens inside that function, not in this query).
- * Runs directly against the shared Prisma client.
+ * RLS bootstrap only: resolves a session's tenant via `fsj.sesion_resolve_tenant` (`SECURITY DEFINER`)
+ * without `withTenantTransaction` (no tenant yet) or `withPlatformTransaction` (RLS would hide the row).
+ * All actual validity checks run afterwards inside the tenant-scoped path.
  */
 export async function resolveSessionTenant(tokenHash: string): Promise<string | null> {
   const prisma = getPrismaClient();
@@ -91,29 +75,17 @@ export interface UsuarioConPermisos {
   nombre: string;
   apellido: string;
   estado: string;
-  /** Migration 0077: a cuenta de sector (shared session per work area, openspec/specs/cuentas-de-sector/spec.md). */
+  /** Shared session per work area (openspec/specs/cuentas-de-sector/spec.md). */
   esSector: boolean;
   esTecnico: boolean;
-  /** `usuario.debe_cambiar_password`: the password was set by someone else and must be changed (openspec/specs/contrasena-temporal/spec.md). */
   debeCambiarPassword: boolean;
-  /** Whether a PIN is configured; the hash itself is never exposed. */
+  /** Hash itself is never exposed. */
   tienePin: boolean;
-  /** Every role is the locked ADMINISTRADOR (`esSoloAdministrador`): no PIN step (openspec/specs/contrasena-temporal/spec.md, CT9). */
   soloAdministrador: boolean;
   permisos: ReadonlySet<Permiso>;
 }
 
-/**
- * Loads a usuario plus the UNION of permissions across every role assigned
- * to them (M03 §7), inside an already-open tenant transaction. A role with
- * `esAdministrador` (the locked ADMINISTRADOR, migration 0054 / DP-03)
- * contributes every `consulta`/`gestion` permiso of the CATALOG
- * (`PERMISOS_DE_ADMINISTRADOR` -- never an `operativo` one) instead of its
- * (always empty) rol_permiso rows, so a non-operativo permiso added to the
- * catalog later reaches it with no data change. Operativo permisos come
- * only from roles that list them explicitly. A cuenta de sector never holds
- * `PERMISOS_VEDADOS_A_SECTOR` (`permisosEfectivos`, ../domain/permisos.ts).
- */
+/** Loads usuario with effective permission union (`esAdministrador` expands to `PERMISOS_DE_ADMINISTRADOR`; sector accounts exclude `PERMISOS_VEDADOS_A_SECTOR`). */
 export async function loadUsuarioConPermisos(
   tx: Prisma.TransactionClient,
   usuarioId: string,
@@ -151,17 +123,15 @@ const USUARIO_CON_PERMISOS_SELECT = {
 
 type UsuarioConPermisosRow = Prisma.UsuarioGetPayload<{ select: typeof USUARIO_CON_PERMISOS_SELECT }>;
 
-/** Everything `validateSession` needs, read in ONE statement (relationJoins): the sesion, its usuario with permisos, and the tenant's `fecha_baja`. */
 export interface SesionCompleta {
   sesion: SesionRow;
   usuario: UsuarioConPermisos;
-  /** `null` while the tenant is active. */
   tenantFechaBaja: Date | null;
-  /** Migration 0125: a SUSPENDIDO tenant's sessions are rejected (openspec/specs/plataforma/spec.md P11). */
+  /** SUSPENDIDO tenants' sessions are rejected (openspec/specs/plataforma/spec.md P11). */
   tenantEstado: "ACTIVO" | "SUSPENDIDO";
 }
 
-/** Single-round-trip replacement for `findSesionByTokenHash` + `loadUsuarioConPermisos` + the tenant's `fecha_baja`, inside an already tenant-scoped transaction (fsj.tenant is RLS-scoped since 0119, so it must be the session's own tenant). */
+/** Single-round-trip read inside a tenant-scoped transaction (`fsj.tenant` is RLS-scoped). */
 export async function findSesionCompletaByTokenHash(tx: Prisma.TransactionClient, tokenHash: string): Promise<SesionCompleta | null> {
   const fila = await tx.sesion.findUnique({
     where: { tokenHash },
@@ -201,7 +171,7 @@ function toUsuarioConPermisos(usuario: UsuarioConPermisosRow): UsuarioConPermiso
   };
 }
 
-/** The acciones this farmacia asks an empleado's PIN for (`fsj.accion_con_pin`, migration 0077, plus `PERMISOS_CON_PIN_SIEMPRE`), read with the session of a cuenta de sector. */
+/** Acciones requiring an empleado's PIN in a cuenta de sector (`fsj.accion_con_pin` plus `PERMISOS_CON_PIN_SIEMPRE`). */
 export async function loadPermisosConPin(tx: Prisma.TransactionClient, tenantId: string): Promise<ReadonlySet<Permiso>> {
   const filas = await tx.accionConPin.findMany({ where: { tenantId }, select: { permiso: { select: { codigo: true } } } });
   const permisos = new Set<Permiso>(PERMISOS_CON_PIN_SIEMPRE);
@@ -211,7 +181,6 @@ export async function loadPermisosConPin(tx: Prisma.TransactionClient, tenantId:
   return permisos;
 }
 
-/** Reads `fsj.sesion` by (tenant-scoped) id. */
 export async function findSesionById(tx: Prisma.TransactionClient, sesionId: string): Promise<SesionRow | null> {
   return tx.sesion.findUnique({
     where: { id: sesionId },
@@ -219,7 +188,6 @@ export async function findSesionById(tx: Prisma.TransactionClient, sesionId: str
   });
 }
 
-/** Reads `fsj.sesion` by (globally unique) token hash, inside an already tenant-scoped transaction. */
 export async function findSesionByTokenHash(tx: Prisma.TransactionClient, tokenHash: string): Promise<SesionRow | null> {
   return tx.sesion.findUnique({
     where: { tokenHash },
@@ -227,17 +195,16 @@ export async function findSesionByTokenHash(tx: Prisma.TransactionClient, tokenH
   });
 }
 
-/** Idle refresh: bumps `ultimo_uso_en` to `now`. Does NOT touch `expira_en` (fixed at creation, see migration 0004 comment) -- only `ultimo_uso_en`, `revocada_en`, `reautenticada_en` are grantable columns. */
+/** Bumps `ultimo_uso_en` only (`expira_en` is fixed at creation; only `ultimo_uso_en`, `revocada_en`, `reautenticada_en` are grantable columns). */
 export async function touchSesion(tx: Prisma.TransactionClient, sesionId: string, now: Date): Promise<void> {
   await tx.sesion.update({ where: { id: sesionId }, data: { ultimoUsoEn: now } });
 }
 
-/** Revokes one session (logout / admin-initiated). Idempotent: revoking an already-revoked session just re-sets the same-shaped timestamp. */
 export async function revokeSesion(tx: Prisma.TransactionClient, sesionId: string, now: Date): Promise<void> {
   await tx.sesion.update({ where: { id: sesionId }, data: { revocadaEn: now } });
 }
 
-/** Revokes every currently-active session for a usuario (password change, suspend/baja, credential reset -- INV-U08). Returns the number of rows revoked. */
+/** Revokes all active sessions for a usuario (password change, suspend/baja, credential reset). */
 export async function revokeAllSesionesForUsuario(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -251,7 +218,7 @@ export async function revokeAllSesionesForUsuario(
   return result.count;
 }
 
-/** Revokes every currently-active session for a usuario EXCEPT `keepSesionId` (FASE 2 point 2.4: `cambiarPassword` keeps the session that just performed the change alive, revokes every other one). Returns the number of rows revoked. */
+/** Revokes all active sessions for a usuario except `keepSesionId` (`cambiarPassword` keeps the current session alive). */
 export async function revokeOtherSesionesForUsuario(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -266,7 +233,6 @@ export async function revokeOtherSesionesForUsuario(
   return result.count;
 }
 
-/** Sets `reautenticada_en` to `now` (FASE 2 point 2.5, INV-X02 -- `reautenticar()`). */
 export async function marcarReautenticada(tx: Prisma.TransactionClient, sesionId: string, now: Date): Promise<void> {
   await tx.sesion.update({ where: { id: sesionId }, data: { reautenticadaEn: now } });
 }

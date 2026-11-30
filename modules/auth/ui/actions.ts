@@ -1,10 +1,5 @@
 "use server";
 
-/**
- * Server Actions backing `modules/auth/ui/reauth-prompt.tsx` (FASE 2 point
- * 2.5; PIN branch + `pinDisponibleAction` added by the PIN re-auth
- * feature, user decision 2026-09-23).
- */
 import { reautenticar } from "@/modules/auth/application/reautenticar";
 import { pinDisponible } from "@/modules/auth/application/pin-status";
 import { actionErrorMessage } from "@/shared/ui/action-error";
@@ -14,7 +9,6 @@ export interface ReautenticarActionResult {
   message: string;
 }
 
-/** `credential` is either the full password or the PIN -- never both, see `reautenticar()`'s input union. */
 export async function reautenticarAction(credential: { password: string } | { pin: string }): Promise<ReautenticarActionResult> {
   try {
     await reautenticar(credential);
@@ -24,7 +18,7 @@ export async function reautenticarAction(credential: { password: string } | { pi
   }
 }
 
-/** Whether the current session's usuario has an active PIN -- lets the prompt default to a PIN input. Never throws: any failure (should be unreachable -- the prompt only renders for an already-authenticated session) falls back to `false` (password input), the safer default. */
+/** Falls back to `false` (password input) on error as the safer default. */
 export async function pinDisponibleAction(): Promise<boolean> {
   try {
     return await pinDisponible();

@@ -1,7 +1,6 @@
 /**
- * A validated platform (superadmin) session (openspec/specs/plataforma/spec.md P4/P6). The superadmin has no
- * tenant: nothing here can open a tenant transaction. `tokenHash` travels to every platform SQL function, which
- * derives the actor from it again (fsj.plataforma_actor) instead of trusting `superadminId`.
+ * Validated platform (superadmin) session (openspec/specs/plataforma/spec.md P4/P6).
+ * Has no tenant; `tokenHash` is passed to every platform SQL function so `fsj.plataforma_actor` re-derives the actor.
  */
 export interface SuperAdminSession {
   superadminId: string;

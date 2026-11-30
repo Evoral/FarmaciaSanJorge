@@ -1,14 +1,6 @@
 /**
- * `configurarPinObligatorio(pin, pinRepeat)` (openspec/specs/contrasena-temporal/spec.md,
- * step 2). A usuario with no PIN yet sets their first one right after the
- * password step, without being asked for the current password: that was just
- * set by them in step 1. Like `cambiarPasswordTemporal` it opts in to
- * `permitirPasosPendientes` because it is part of the flow that resolves the
- * pending steps. Changing an existing PIN stays in `configurarPin` («Mi
- * cuenta»), which does ask for the current password.
- *
- * Every precondition is read from the DB row inside the transaction, never
- * from the session snapshot, and checked before any write.
+ * Mandatory first-time PIN setup (openspec/specs/contrasena-temporal/spec.md, step 2).
+ * Opts into `permitirPasosPendientes` and reads preconditions from the DB row inside the transaction, never from the session snapshot.
  */
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
@@ -41,7 +33,6 @@ export const configurarPinObligatorioCommand = defineCommand({
   handler: async ({ tx, session, input }) => {
     const usuario = await loadUsuarioParaPassword(tx, session.usuario.id);
     if (!usuario) {
-      // Should be unreachable (the session's own usuario row always exists), but never trust it silently.
       throw new DomainError("No se pudo configurar el PIN.");
     }
     if (session.sector || usuario.esSector) {
@@ -59,7 +50,6 @@ export const configurarPinObligatorioCommand = defineCommand({
 
     await assertPinDisponible(tx, session.tenantId, session.usuario.id, input.pin);
 
-    // Same argon2id setup as the real password -- `hashPassword` is generic over the string it hashes.
     const pinHash = await hashPassword(input.pin);
     await setPinHash(tx, session.usuario.id, pinHash, new Date());
 
@@ -67,7 +57,7 @@ export const configurarPinObligatorioCommand = defineCommand({
       output: {},
       audit: {
         entidadId: session.usuario.id,
-        // Never log the PIN value or its hash (see shared/audit's module doc comment).
+        // Never log the PIN value or its hash.
         motivo: "Configuración de PIN de reautenticación rápida por el propio usuario.",
       },
     };
