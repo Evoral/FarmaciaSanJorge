@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { ImportarRecetaPdf } from "./importar-receta-pdf";
 import { ImportarRecetaQr } from "./importar-receta-qr";
-import { RecetaForm } from "./receta-form";
+import { RecetaForm } from "./receta-form/receta-form";
 import type { FuenteImportacion, VistaPreviaImportacion } from "../domain/importacion-receta";
 import type { ModoLectorQr } from "../domain/modo-lector-qr";
 import type { UnidadOpcion } from "../infrastructure/formulario-queries";

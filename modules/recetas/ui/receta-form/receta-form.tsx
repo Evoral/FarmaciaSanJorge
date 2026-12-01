@@ -4,221 +4,57 @@
  * Crear/editar/importar receta form (openspec/specs/importacion-receta-pdf/spec.md).
  * Client-side checks mirror domain/receta.ts for instant feedback; the server command remains authoritative.
  */
-import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle, Plus, RotateCcw, Save, Trash2, TriangleAlert } from "lucide-react";
+import { AlertCircle, Plus, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
 import { ToneBadge } from "@/shared/ui/status-badge";
 import { NumeroInput } from "@/shared/ui/numero-input";
 import { agregarYEnfocar, filaDeLista } from "@/shared/ui/enfocar-al-agregar";
 import { RecordarSinonimoSwitch } from "@/shared/ui/recordar-sinonimo-switch";
-import { crearRecetaAction, domiciliosPacienteParaRecetaAction, editarRecetaAction, importarRecetaAction } from "./actions";
-import { IDLE_STATE } from "./action-state";
-import type { RecetaActionState } from "./action-state";
-import { PacientePicker } from "./paciente-picker";
-import { MedicoPicker } from "./medico-picker";
-import { DrogaPicker } from "./droga-picker";
-import { PresupuestoPanel } from "./presupuesto-panel";
-import { AdvertenciasImportacion, PanelPersona, ResumenImportacion } from "./importacion-paneles";
-import type { VistaPreviaImportacion } from "../domain/importacion-receta";
+import { crearRecetaAction, domiciliosPacienteParaRecetaAction, editarRecetaAction, importarRecetaAction } from "../actions";
+import { IDLE_STATE } from "../action-state";
+import type { RecetaActionState } from "../action-state";
+import { PacientePicker } from "../paciente-picker";
+import { MedicoPicker } from "../medico-picker";
+import { DrogaPicker } from "../droga-picker";
+import { PresupuestoPanel } from "../presupuesto-panel";
+import { AdvertenciasImportacion, PanelPersona, ResumenImportacion } from "../importacion-paneles";
+import type { VistaPreviaImportacion } from "../../domain/importacion-receta";
 import { JURISDICCIONES_MATRICULA, JURISDICCION_MATRICULA_LABELS } from "@/modules/medicos/domain/medico";
 import type { JurisdiccionMatricula } from "@/modules/medicos/domain/medico";
-import { FORMAS_FARMACEUTICAS, MAX_DOMICILIO_PACIENTE, MODOS_EXPRESION, ORIGEN_RECETA_LABELS, esFormaCapsular, fechaPrescripcionMinima, ultimoDiaDelMes, validarItemsReceta } from "../domain/receta";
+import { FORMAS_FARMACEUTICAS, MAX_DOMICILIO_PACIENTE, MODOS_EXPRESION, ORIGEN_RECETA_LABELS, esFormaCapsular, fechaPrescripcionMinima, ultimoDiaDelMes, validarItemsReceta } from "../../domain/receta";
 import { FORMA_FARMACEUTICA_LABELS, MODO_EXPRESION_LABELS } from "@/shared/labels/enum-labels";
-import type { FormaFarmaceutica, ModoExpresion, OrigenReceta } from "../domain/receta";
-import type { UnidadOpcion } from "../infrastructure/formulario-queries";
-import type { ImportarRecetaWireInput } from "../application/importar-receta";
+import type { FormaFarmaceutica, ModoExpresion, OrigenReceta } from "../../domain/receta";
+import type { UnidadOpcion } from "../../infrastructure/formulario-queries";
+import type { ImportarRecetaWireInput } from "../../application/importar-receta";
 import { jornadaDe } from "@/shared/time/jornada";
 import { DateInput } from "@/shared/ui/date-input";
 import { errorFieldsOf } from "@/shared/ui/form-parts";
 import { useFieldErrors } from "@/shared/ui/field-errors";
 import { useFormSubmit } from "@/shared/ui/use-form-submit";
-import { interpretarNumero } from "@/shared/decimal/numero-ingresado";
-
-interface ComponenteState {
-  id?: string;
-  drogaId: string;
-  drogaNombre: string;
-  drogaAliasId?: string | null;
-  sinonimo?: string | null;
-  cantidad: string;
-  unidadMedidaId: string;
-  modoExpresion: ModoExpresion;
-  /** CONCENTRACION only: denominator unit (e.g. mL in "5 mg/mL"); "" = %. */
-  unidadReferenciaId?: string;
-  unidadBaseId?: string;
-  seDosificaEnUi?: boolean;
-  drogaTexto?: string;
-  sinMatch?: boolean;
-  recordar?: boolean;
-}
-
-interface ItemState {
-  id?: string;
-  descripcion: string;
-  formaFarmaceutica: FormaFarmaceutica;
-  cantidadUnidades: string;
-  fraccionDosisPorUnidad: string;
-  cantidadTotal: string;
-  unidadTotalId: string;
-  observaciones: string;
-  posologia: string;
-  duracionTratamientoDias: string;
-  componentes: ComponenteState[];
-  /** UI only: prevents duration auto-fill from overwriting user-entered cantidad. */
-  cantidadUnidadesEditada?: boolean;
-}
-
-const UNIDAD_POR_FORMA: Partial<Record<FormaFarmaceutica, string>> = {
-  CAPSULA: "cápsulas",
-  COMPRIMIDO: "comprimidos",
-  OVULO: "óvulos",
-  SUPOSITORIO: "supositorios",
-};
-
-function nuevoComponente(defaultUnidadMedidaId = ""): ComponenteState {
-  return { drogaId: "", drogaNombre: "", cantidad: "", unidadMedidaId: defaultUnidadMedidaId, modoExpresion: "POR_DOSIS" };
-}
-
-function nuevoItem(defaultUnidadMedidaId = ""): ItemState {
-  return {
-    descripcion: "",
-    formaFarmaceutica: "CAPSULA",
-    cantidadUnidades: "1",
-    fraccionDosisPorUnidad: "1",
-    cantidadTotal: "",
-    unidadTotalId: "",
-    observaciones: "",
-    posologia: "",
-    duracionTratamientoDias: "",
-    componentes: [nuevoComponente(defaultUnidadMedidaId)],
-  };
-}
-
-function SubmitButton({ label, pending, sinGuardar = false, compacto = false, sinCambios = false }: { label: string; pending: boolean; sinGuardar?: boolean; compacto?: boolean; sinCambios?: boolean }) {
-  return (
-    <button type="submit" disabled={pending || sinCambios} title={sinCambios ? "No hay cambios para guardar." : undefined} className={compacto ? "btn btn-primary" : "btn btn-primary w-full"}>
-      {pending ? <span className="spinner border-white/40 border-t-white" aria-hidden /> : <Save className="size-4" aria-hidden />}
-      {pending ? "Guardando…" : label}
-      {!pending && sinGuardar ? (
-        <>
-          <TriangleAlert className="size-4 text-amber-300" aria-hidden />
-          <span className="sr-only">(cambios sin guardar)</span>
-        </>
-      ) : null}
-    </button>
-  );
-}
-
-const FRACCIONES_DOSIS = [
-  { valor: "1", etiqueta: "Dosis entera" },
-  { valor: "0.5", etiqueta: "Media dosis (1/2)" },
-  { valor: "0.333333", etiqueta: "Un tercio de dosis (1/3)" },
-  { valor: "0.25", etiqueta: "Un cuarto de dosis (1/4)" },
-] as const;
-
-/** Matches stored fraction strings (e.g. "0.50") to option values. */
-function opcionFraccion(valor: string): string {
-  return FRACCIONES_DOSIS.find((f) => Number(f.valor) === Number(valor))?.valor ?? valor;
-}
-
-/** Semisolid and powder formas are prepared by mass; other non-capsular formas by volume. */
-const FORMAS_EN_GRAMOS: ReadonlySet<FormaFarmaceutica> = new Set(["CREMA", "GEL", "UNGUENTO", "POLVO"]);
-
-interface UnidadesTotalPorDefecto {
-  gramoId: string;
-  mililitroId: string;
-}
-
-function unidadTotalPorDefecto(forma: FormaFarmaceutica, defaults: UnidadesTotalPorDefecto): string {
-  if (esFormaCapsular(forma)) return "";
-  return FORMAS_EN_GRAMOS.has(forma) ? defaults.gramoId : defaults.mililitroId;
-}
-
-/** Clears forma-specific fields when switching; preserves user-chosen total unit. */
-function cambioDeForma(item: ItemState, formaFarmaceutica: FormaFarmaceutica, defaults: UnidadesTotalPorDefecto): Partial<ItemState> {
-  if (esFormaCapsular(formaFarmaceutica)) return { formaFarmaceutica, cantidadTotal: "", unidadTotalId: "" };
-  const elegidaPorUsuario = item.unidadTotalId !== "" && item.unidadTotalId !== unidadTotalPorDefecto(item.formaFarmaceutica, defaults);
-  return {
-    formaFarmaceutica,
-    fraccionDosisPorUnidad: "1",
-    unidadTotalId: elegidaPorUsuario ? item.unidadTotalId : unidadTotalPorDefecto(formaFarmaceutica, defaults),
-  };
-}
-
-function FormSection({ title, description, children, id }: { title: string; description?: string; children: ReactNode; id: string }) {
-  return (
-    <section aria-labelledby={id} className="panel">
-      <div className="panel-header">
-        <h2 id={id}>{title}</h2>
-        {description ? <p>{description}</p> : null}
-      </div>
-      <div className="panel-body">{children}</div>
-    </section>
-  );
-}
-
-function itemParaEnvio(it: ItemState) {
-  return {
-    id: it.id,
-    descripcion: it.descripcion.trim().length > 0 ? it.descripcion.trim() : null,
-    formaFarmaceutica: it.formaFarmaceutica,
-    cantidadUnidades: Number.parseInt(it.cantidadUnidades, 10),
-    fraccionDosisPorUnidad: it.fraccionDosisPorUnidad.trim() || "1",
-    cantidadTotal: it.cantidadTotal.trim().length > 0 ? it.cantidadTotal.trim() : null,
-    unidadTotalId: it.unidadTotalId.trim().length > 0 ? it.unidadTotalId.trim() : null,
-    observaciones: it.observaciones.trim().length > 0 ? it.observaciones.trim() : null,
-    posologia: it.posologia.trim().length > 0 ? it.posologia.trim() : null,
-    duracionTratamientoDias: it.duracionTratamientoDias.trim().length > 0 ? Number(it.duracionTratamientoDias.trim()) : null,
-    componentes: it.componentes.map((c) => ({
-      drogaId: c.drogaId,
-      drogaAliasId: c.drogaAliasId ?? null,
-      cantidad: c.cantidad.trim().length > 0 ? c.cantidad.trim() : null,
-      unidadMedidaId: c.unidadMedidaId,
-      modoExpresion: c.modoExpresion,
-      unidadReferenciaId: c.modoExpresion === "CONCENTRACION" && c.unidadReferenciaId ? c.unidadReferenciaId : null,
-    })),
-  };
-}
-
-export type ItemRecetaBorrador = ReturnType<typeof itemParaEnvio>;
-
-/** Normalizes es-AR decimals before client `validarItemsReceta` (which uses `new Decimal` and rejects commas). */
-function itemsConNumerosCanonicos(items: ItemRecetaBorrador[]): ItemRecetaBorrador[] {
-  const leer = (texto: string | null, donde: string): string | null => {
-    if (texto === null) return null;
-    const numero = interpretarNumero(texto);
-    if (!numero.ok) throw new Error(`${donde}: ${numero.mensaje}`);
-    return numero.valor;
-  };
-  return items.map((it, i) => ({
-    ...it,
-    cantidadTotal: leer(it.cantidadTotal, `Ítem ${i + 1}, cantidad total`),
-    componentes: it.componentes.map((c, j) => ({ ...c, cantidad: leer(c.cantidad, `Ítem ${i + 1}, componente ${j + 1}`) })),
-  }));
-}
-
-export interface BorradorReceta {
-  items: ItemRecetaBorrador[];
-  sinGuardar: boolean;
-  itemsModificados: string[];
-}
-
-function compararBorrador(itemsJson: string, guardadosJson: string): BorradorReceta {
-  const items = JSON.parse(itemsJson) as ItemRecetaBorrador[];
-  const guardados = JSON.parse(guardadosJson) as ItemRecetaBorrador[];
-  const borradorPorId = new Map(items.flatMap((item) => (item.id ? [[item.id, JSON.stringify(item)] as const] : [])));
-  return {
-    items,
-    sinGuardar: itemsJson !== guardadosJson,
-    itemsModificados: guardados.flatMap((guardado) => (guardado.id && borradorPorId.get(guardado.id) !== JSON.stringify(guardado) ? [guardado.id] : [])),
-  };
-}
-
-function fechaVisible(iso: string): string {
-  const [y, m, d] = iso.split("-");
-  return y && m && d ? `${d}/${m}/${y}` : "";
-}
+import { FormSection, OpcionesUnidad, SubmitButton } from "./campos";
+import {
+  cambioDeForma,
+  compararBorrador,
+  esPorcentaje,
+  fechaVisible,
+  FRACCIONES_DOSIS,
+  itemParaEnvio,
+  itemsConNumerosCanonicos,
+  itemsDesdeVistaPrevia,
+  magnitudDe,
+  nuevoComponente,
+  nuevoItem,
+  opcional,
+  opcionFraccion,
+  PORCENTAJE,
+  referenciaPorDefecto,
+  referenciasSegunTotal,
+  UNIDAD_POR_FORMA,
+  unidadDePorcentaje,
+} from "./receta-form-estado";
+import type { BorradorReceta, ComponenteState, ItemState, UnidadesTotalPorDefecto } from "./receta-form-estado";
 
 export interface RecetaFormInicial {
   pacienteId: string;
@@ -236,44 +72,6 @@ export interface RecetaFormInicial {
   items: ItemState[];
 }
 
-function magnitudDe(unidadId: string, unidades: readonly UnidadOpcion[]): string | undefined {
-  return unidades.find((u) => u.id === unidadId)?.tipoMagnitud;
-}
-
-/** Defaults concentration "por" unit to the total's unit (V11 requires same magnitude), else mL. */
-function referenciaPorDefecto(unidadTotalId: string, unidades: readonly UnidadOpcion[], mililitroId: string): string {
-  const magnitud = magnitudDe(unidadTotalId, unidades);
-  return magnitud === "MASA" || magnitud === "VOLUMEN" ? unidadTotalId : mililitroId;
-}
-
-function referenciasSegunTotal(componentes: ComponenteState[], unidadTotalId: string, unidades: readonly UnidadOpcion[]): ComponenteState[] {
-  const magnitud = magnitudDe(unidadTotalId, unidades);
-  if (magnitud !== "MASA" && magnitud !== "VOLUMEN") return componentes;
-  return componentes.map((c) =>
-    c.modoExpresion === "CONCENTRACION" && c.unidadReferenciaId && magnitudDe(c.unidadReferenciaId, unidades) !== magnitud ? { ...c, unidadReferenciaId: unidadTotalId } : c,
-  );
-}
-
-/** UI sentinel for "% del total" (not a unit id, never submitted). */
-const PORCENTAJE = "%";
-
-/** `%` concentrations use the droga's base unit, not a user-chosen unit. */
-function esPorcentaje(c: Pick<ComponenteState, "modoExpresion" | "unidadReferenciaId">): boolean {
-  return c.modoExpresion === "CONCENTRACION" && !c.unidadReferenciaId;
-}
-
-function unidadDePorcentaje(c: ComponenteState): Partial<ComponenteState> {
-  return esPorcentaje(c) && c.unidadBaseId ? { unidadMedidaId: c.unidadBaseId } : {};
-}
-
-function OpcionesUnidad({ unidades }: { unidades: UnidadOpcion[] }) {
-  return unidades.map((u) => (
-    <option key={u.id} value={u.id}>
-      {u.nombre} ({u.simbolo})
-    </option>
-  ));
-}
-
 export interface RecetaFormProps {
   mode: "crear" | "editar" | "importar";
   unidades: UnidadOpcion[];
@@ -286,41 +84,6 @@ export interface RecetaFormProps {
   volverA?: string;
   encabezadoFijo?: boolean;
   onBorradorChange?: (borrador: BorradorReceta) => void;
-}
-
-function itemsDesdeVistaPrevia(vista: VistaPreviaImportacion, defaults: UnidadesTotalPorDefecto): ItemState[] {
-  return vista.borrador.items.map((item, itemIdx) => ({
-    descripcion: "",
-    formaFarmaceutica: item.formaFarmaceutica ?? "COMPRIMIDO",
-    cantidadUnidades: item.cantidadUnidades !== null ? String(item.cantidadUnidades) : "",
-    fraccionDosisPorUnidad: item.fraccionDosisPorUnidad,
-    cantidadTotal: "",
-    unidadTotalId: unidadTotalPorDefecto(item.formaFarmaceutica ?? "COMPRIMIDO", defaults),
-    observaciones: "",
-    posologia: item.posologia ?? "",
-    duracionTratamientoDias: item.duracionTratamientoDias !== null ? String(item.duracionTratamientoDias) : "",
-    componentes: item.componentes.map((c, compIdx) => {
-      const match = vista.componentes[itemIdx]?.[compIdx];
-      return {
-        drogaId: match?.drogaId ?? "",
-        drogaNombre: match?.drogaNombre ?? "",
-        drogaAliasId: match?.drogaAliasId ?? null,
-        sinonimo: match?.sinonimo ?? null,
-        cantidad: c.cantidad,
-        unidadMedidaId: match?.unidadMedidaId ?? "",
-        modoExpresion: c.modoExpresion,
-        seDosificaEnUi: match?.seDosificaEnUi ?? false,
-        drogaTexto: c.drogaTexto,
-        sinMatch: !match?.drogaId,
-        recordar: false,
-      };
-    }),
-  }));
-}
-
-/** Maps `null` to `undefined` because JSON.stringify drops `undefined` for optional schema fields. */
-function opcional(valor: string | null | undefined): string | undefined {
-  return valor ?? undefined;
 }
 
 /** Permissions exercised on submit (includes `fichas.generar` for post-commit auto-generation), used by `conOperador`. */

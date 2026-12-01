@@ -116,7 +116,7 @@ describe("P53 -- confirming a QR import never refetches RCTA (import graph)", ()
   });
 
   it("receta-form.tsx does not import the RCTA adapter or the QR reader directly", () => {
-    const directos = importsDirectos(join(RAIZ, "modules/recetas/ui/receta-form.tsx")).map(relativo);
+    const directos = importsDirectos(join(RAIZ, "modules/recetas/ui/receta-form/receta-form.tsx")).map(relativo);
     expect(directos.length).toBeGreaterThan(0);
     for (const prohibido of PROHIBIDOS) expect(directos).not.toContain(prohibido);
   });

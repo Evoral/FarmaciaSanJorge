@@ -4,7 +4,7 @@ import { can } from "@/shared/auth/authorize";
 import { getReceta } from "@/modules/recetas/application/get-receta";
 import { listUnidadesParaReceta } from "@/modules/recetas/application/list-unidades-para-receta";
 import { esEstadoEditable } from "@/modules/recetas/domain/receta";
-import { RecetaForm } from "@/modules/recetas/ui/receta-form";
+import { RecetaForm } from "@/modules/recetas/ui/receta-form/receta-form";
 import { inicialDesdeReceta } from "@/modules/recetas/ui/receta-form-inicial";
 import { PageHeader } from "@/shared/ui/page-header";
 

@@ -4,8 +4,9 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Pencil } from "lucide-react";
 import { ToneBadge } from "@/shared/ui/status-badge";
-import { RecetaForm } from "@/modules/recetas/ui/receta-form";
-import type { BorradorReceta, ItemRecetaBorrador, RecetaFormInicial, RecetaFormProps } from "@/modules/recetas/ui/receta-form";
+import { RecetaForm } from "@/modules/recetas/ui/receta-form/receta-form";
+import type { RecetaFormInicial, RecetaFormProps } from "@/modules/recetas/ui/receta-form/receta-form";
+import type { BorradorReceta, ItemRecetaBorrador } from "@/modules/recetas/ui/receta-form/receta-form-estado";
 import { itemsListosParaPresupuesto } from "@/modules/recetas/domain/presupuesto";
 import type { FichaPrevista } from "../application/previsualizar-fichas";
 import { previsualizarFichasAction } from "./actions";

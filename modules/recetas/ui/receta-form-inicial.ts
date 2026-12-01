@@ -1,5 +1,5 @@
 import type { RecetaDetalle } from "../application/get-receta";
-import type { RecetaFormInicial } from "./receta-form";
+import type { RecetaFormInicial } from "./receta-form/receta-form";
 import { numeroParaInput } from "@/shared/decimal/numero-ingresado";
 
 export function inicialDesdeReceta(receta: RecetaDetalle): RecetaFormInicial {
