@@ -1,7 +1,6 @@
 /**
  * Gated on `reportes.ver` (not `recetas.crear`, so SOLO_CONSULTA can access).
- * Report filters avoid free-text paciente/médico params so GET URLs never carry patient text;
- * XLSX export audits only filter metadata and row counts, never paciente/médico text.
+ * The XLSX export audits only filter metadata and row counts, never paciente/médico text.
  */
 import { z } from "zod";
 import { defineQuery, defineCommand, TipoAccion } from "@/shared/usecase";
