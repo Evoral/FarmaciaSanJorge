@@ -47,7 +47,6 @@ vi.mock("@/modules/libro/infrastructure/contralor-repository", () => ({
 
 vi.mock("@/modules/recetas/infrastructure/receta-repository", () => ({
   countRecetasPorEstado: vi.fn(async () => []),
-  listRecetasPorEstado: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 20 })),
   listRecetas: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 20, zonaHoraria: "America/Argentina/Mendoza" })),
 }));
 
@@ -79,8 +78,6 @@ const CASES: ReadonlyArray<{ name: string; permiso: Permiso; input: unknown }> =
   { name: "stock.kardex.exportar.auditar", permiso: "stock.ver", input: { filtroResumen: "Sin filtros", cantidadFilas: 0, truncated: false } },
   { name: "libro.contralor.exportar.datos", permiso: "libro.exportar", input: {} },
   { name: "libro.contralor.exportar.auditar", permiso: "libro.exportar", input: { formato: "XLSX", filtroResumen: "Sin filtros", cantidadFilas: 0, truncated: false } },
-  { name: "reportes.recetas.porEstado", permiso: "reportes.ver", input: {} },
-  { name: "reportes.recetas.listar", permiso: "reportes.ver", input: {} },
   { name: "reportes.recetas.exportar.datos", permiso: "reportes.ver", input: {} },
   { name: "reportes.recetas.exportar.auditar", permiso: "reportes.ver", input: { filtroResumen: "Sin filtros", cantidadFilas: 0, truncated: false } },
   { name: "recetas.resumenPorEstado", permiso: "recetas.crear", input: {} },
@@ -143,8 +140,8 @@ describe("FASE 13 explicit requirement -- ATENCION_PUBLICO and SOLO_CONSULTA den
 });
 
 describe("FASE 13 explicit requirement -- ADMINISTRADOR denied reportes.ver", () => {
-  it("ADMINISTRADOR is denied reportes.recetas.porEstado", async () => {
-    const entry = listRegisteredUseCasesForTests().find((e) => e.name === "reportes.recetas.porEstado")!;
+  it("ADMINISTRADOR is denied reportes.recetas.exportar.datos", async () => {
+    const entry = listRegisteredUseCasesForTests().find((e) => e.name === "reportes.recetas.exportar.datos")!;
     const rejectedWith = await entry.execute({}, { session: sessionForRol("ADMINISTRADOR") }).catch((e) => e);
     expect(rejectedWith).toBeInstanceOf(AuthorizationError);
   });

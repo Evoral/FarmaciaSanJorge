@@ -8,71 +8,17 @@ import { defineQuery, defineCommand, TipoAccion } from "@/shared/usecase";
 import { fechaIso } from "@/shared/validation";
 import { ESTADOS_RECETA } from "../domain/receta";
 import { FILTROS_PAGO_RECETA, FILTRO_PAGO_RECETA_LABELS } from "../domain/pago";
-import { countRecetasPorEstado, listRecetas, listRecetasPorEstado } from "../infrastructure/receta-repository";
+import { listRecetas } from "../infrastructure/receta-repository";
 import type { RecetaListItem } from "../infrastructure/receta-repository";
 
 export type { RecetaListItem };
 
 export const MAX_EXPORT_ROWS = 5000;
 
-export interface ConteoPorEstado {
-  estado: (typeof ESTADOS_RECETA)[number];
-  cantidad: number;
-}
-
-export const reporteRecetasPorEstadoQuery = defineQuery({
-  name: "reportes.recetas.porEstado",
-  permiso: "reportes.ver",
-  input: z.object({}),
-  handler: async ({ tx, session }): Promise<ConteoPorEstado[]> => {
-    const rows = await countRecetasPorEstado(tx, session.tenantId);
-    const porEstado = new Map(rows.map((r) => [r.estado, r.cantidad]));
-    return ESTADOS_RECETA.map((estado) => ({ estado, cantidad: porEstado.get(estado) ?? 0 }));
-  },
-});
-
-export async function reporteRecetasPorEstado(): Promise<ConteoPorEstado[]> {
-  return reporteRecetasPorEstadoQuery.execute({});
-}
-
-const listRecetasReporteInput = z.object({
+const exportarRecetasInput = z.object({
   estado: z.enum(ESTADOS_RECETA).optional(),
   ingresoDesde: fechaIso.optional(),
   ingresoHasta: fechaIso.optional(),
-  page: z.number().int().min(1).default(1),
-  pageSize: z.number().int().min(1).max(100).default(20),
-});
-
-export type ListRecetasReporteInput = z.input<typeof listRecetasReporteInput>;
-
-export interface ListRecetasReporteResult {
-  items: (RecetaListItem & { fechaIngreso: Date })[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
-export const listRecetasReporteQuery = defineQuery({
-  name: "reportes.recetas.listar",
-  permiso: "reportes.ver",
-  input: listRecetasReporteInput,
-  handler: async ({ tx, session, input }): Promise<ListRecetasReporteResult> => {
-    return listRecetasPorEstado(tx, {
-      tenantId: session.tenantId,
-      estado: input.estado,
-      ingresoDesde: input.ingresoDesde,
-      ingresoHasta: input.ingresoHasta,
-      page: input.page,
-      pageSize: input.pageSize,
-    });
-  },
-});
-
-export async function listRecetasReporte(input: ListRecetasReporteInput): Promise<ListRecetasReporteResult> {
-  return listRecetasReporteQuery.execute(input);
-}
-
-const exportarRecetasInput = listRecetasReporteInput.omit({ page: true, pageSize: true }).extend({
   numeroInterno: z.string().trim().optional(),
   paciente: z.string().trim().max(100).optional(),
   medico: z.string().trim().max(100).optional(),
