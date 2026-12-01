@@ -47,7 +47,7 @@ const numberFormat = new Intl.NumberFormat("es-AR");
 export default async function ReporteKardexPage({ searchParams }: ReporteKardexPageProps) {
   const params = await searchParams;
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
-  const tipo = params.tipo === "INGRESO_COMPRA" || params.tipo === "INGRESO_INICIAL" || params.tipo === "INGRESO_ELABORACION" || params.tipo === "EGRESO_PREPARACION" || params.tipo === "EGRESO_ELABORACION" || params.tipo === "AJUSTE" || params.tipo === "CORRECCION_INICIAL_SUMA" || params.tipo === "CORRECCION_INICIAL_RESTA" ? params.tipo : undefined;
+  const tipo = params.tipo && Object.hasOwn(TIPO_MOVIMIENTO_LABELS, params.tipo) ? (params.tipo as keyof typeof TIPO_MOVIMIENTO_LABELS) : undefined;
   const drogaIdTexto = params.drogaId?.trim() ?? "";
   const drogaIdIncompleto = drogaIdTexto !== "" && !UUID_PATTERN.test(drogaIdTexto);
   const desde = filtroFechaIso(params.desde);
@@ -241,10 +241,19 @@ export default async function ReporteKardexPage({ searchParams }: ReporteKardexP
                       <td className="hidden whitespace-nowrap px-3 py-2.5 font-mono text-xs tabular-nums sm:table-cell">{formatFechaHora(mov.registradoEn, result.zonaHoraria)}</td>
                       <td className="px-2.5 py-2.5 sm:px-3">
                         <span className="font-medium text-zinc-900">{mov.drogaNombre}</span>
-                        <span className="block font-mono text-xs text-zinc-500 sm:hidden">Lote {mov.lote}</span>
+                        <span className="block font-mono text-xs text-zinc-500 sm:hidden">
+                          Lote{" "}
+                          <Link href={`/partidas/${mov.partidaId}`} className="underline-offset-2 hover:underline">
+                            {mov.lote}
+                          </Link>
+                        </span>
                         <span className="block text-xs text-zinc-400 tabular-nums sm:hidden">{formatFechaHora(mov.registradoEn, result.zonaHoraria)}</span>
                       </td>
-                      <td className="hidden whitespace-nowrap px-3 py-2.5 font-mono sm:table-cell">{mov.lote}</td>
+                      <td className="hidden whitespace-nowrap px-3 py-2.5 font-mono sm:table-cell">
+                        <Link href={`/partidas/${mov.partidaId}`} className="font-semibold underline-offset-2 hover:underline">
+                          {mov.lote}
+                        </Link>
+                      </td>
                       <td className="px-2.5 py-2.5 sm:px-3">
                         <ToneBadge tone={TONO_TIPO[mov.tipo] ?? "neutral"}>{etiquetaDe(TIPO_MOVIMIENTO_LABELS, mov.tipo)}</ToneBadge>
                       </td>
