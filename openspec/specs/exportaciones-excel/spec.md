@@ -108,6 +108,17 @@ Text MUST always be stored as a string cell; the builder never writes formulas, 
 - **WHEN** it is exported
 - **THEN** the cell is a string cell, not a formula
 
+### Requirement: Kardex signed quantities and running balance
+
+The Kardex Excel export (`/api/stock/kardex/export/xlsx`) SHALL write signed quantities, with the same sign rule as
+the kardex views (`openspec/specs/historial-partidas/spec.md`, "Kardex signed quantities"), and a **Saldo del lote**
+column with the partida's running balance after each movement.
+
+#### Scenario: Exporting the kardex
+
+- **WHEN** the user exports the kardex from `/partidas/kardex`
+- **THEN** the `Cantidad` column contains signed values and `Saldo del lote` shows the running balance
+
 ## Exports
 
 | Report | Route | Page |

@@ -170,6 +170,38 @@ resultados" with a "Limpiar filtros" link.
 - **WHEN** the filters match no partida
 - **THEN** the page shows "Sin resultados" with a "Limpiar filtros" link
 
+### Requirement: Kardex signed quantities
+
+Kardex views (`/partidas/kardex` and the kardex table on `/partidas/[id]`) SHALL show each movement's quantity
+signed by its `tipo`, mirroring `fsj.movimiento_stock_aplicar()`: `INGRESO_COMPRA`, `INGRESO_INICIAL`,
+`INGRESO_ELABORACION`, and `CORRECCION_INICIAL_SUMA` add (`+`), while all other tipos subtract (`-`), including
+`AJUSTE`. `movimiento_stock.cantidad` in the database MUST remain strictly positive.
+
+#### Scenario: Signed quantities on ingreso and ajuste
+
+- **GIVEN** a partida with an `INGRESO_COMPRA` of 100 followed by an `AJUSTE` of 30
+- **WHEN** the user opens `/partidas/kardex` or `/partidas/[id]`
+- **THEN** the `INGRESO_COMPRA` row shows `+100` and the `AJUSTE` row shows `-30`
+
+### Requirement: Kardex Saldo del lote
+
+Kardex views (`/partidas/kardex` and `/partidas/[id]`) SHALL show a **Saldo del lote** column ("Saldo" on
+`/partidas/[id]`) with the partida's running balance right after each movement, computed over its full history
+ordered by `(registrado_en, id)` **before** date or `tipo` filters. On mobile (`< sm`), the saldo appears under
+the signed quantity.
+
+#### Scenario: Running balance on ingreso and ajuste
+
+- **GIVEN** a partida with an `INGRESO_COMPRA` of 100 followed by an `AJUSTE` of 30
+- **WHEN** the user opens `/partidas/kardex` or `/partidas/[id]`
+- **THEN** the `INGRESO_COMPRA` row shows saldo `100` and the `AJUSTE` row shows saldo `70`
+
+#### Scenario: Filtered kardex preserves the real balance
+
+- **GIVEN** the same partida with an `INGRESO_COMPRA` of 100 and a later `AJUSTE` of 30
+- **WHEN** the user filters `/partidas/kardex` by a date range or `tipo` that hides the `INGRESO_COMPRA`
+- **THEN** the `AJUSTE` row still shows saldo `70`
+
 ## Status
 
 Status: implemented 2026-10-13.
@@ -205,11 +237,12 @@ Status: implemented 2026-10-13.
 
 ## Code
 
-- Page: `app/(app)/partidas/page.tsx`
-- Use case: `modules/stock/application/list-partidas.ts` (`listPartidas`,
-  query name `stock.partidas.historial`)
+- Pages: `app/(app)/partidas/page.tsx`, `app/(app)/partidas/kardex/page.tsx`, `app/(app)/partidas/[id]/page.tsx`
+- Use cases: `modules/stock/application/list-partidas.ts` (`listPartidas`,
+  query name `stock.partidas.historial`), `modules/stock/application/kardex-movimientos.ts`
+- Domain & UI helpers: `modules/stock/domain/movimiento.ts` (`TIPOS_MOVIMIENTO_QUE_SUMAN`, `signoMovimiento`, `cantidadConSigno`), `modules/stock/ui/cantidad-movimiento.ts`
 - Repository: `modules/stock/infrastructure/partida-repository.ts`
-  (`listPartidasHistorial`)
+  (`listPartidasHistorial`, `saldosLoteTrasMovimientos`)
 - Droga autocomplete: `modules/stock/ui/kardex-droga-filtro.tsx`
 - Sidebar: `app/(app)/sidebar-nav.tsx`
 
