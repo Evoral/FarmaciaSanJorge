@@ -17,7 +17,6 @@ import { partidasCompatiblesConLinea } from "../../domain/reparto-linea";
 import { AvisoBajoLaBalanza } from "../aviso-bajo-la-balanza";
 import type { PesadaDeLinea } from "../linea-pantalla.utils";
 import { CantidadFicha, LotesVencidos, Vacio, conExceso } from "../lineas-ficha-tabla";
-import { reservarStockAction } from "../actions";
 import { usePesaje } from "./pesaje-contexto";
 import { FilaExcipiente } from "./excipiente";
 import { FilasInsumos } from "./insumos";

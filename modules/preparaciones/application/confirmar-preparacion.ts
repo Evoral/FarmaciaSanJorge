@@ -13,7 +13,7 @@ import { defineCommand, TipoAccion } from "@/shared/usecase";
 import type { AuthenticatedSession } from "@/shared/auth/session";
 import { DomainError, NotFoundError, InvariantViolationError, mapDbError } from "@/shared/errors";
 import { uuid, nonEmptyString, decimalString } from "@/shared/validation";
-import { dec, type Decimal } from "@/shared/decimal";
+import type { Decimal } from "@/shared/decimal";
 import { ESTADOS_RECETA_EN_LABORATORIO } from "../domain/toma";
 import { formatearFormulaPrescripcion } from "../domain/formula-prescripcion";
 import { validarConfirmacionIndividual, type DetalleDeItem } from "../domain/asiento-receta";
@@ -42,7 +42,6 @@ import {
 } from "../infrastructure/confirmacion-repository";
 import { deleteReservasDePreparacion, listReservasDePreparacion } from "../infrastructure/reserva-repository";
 import type { RecetaContextoAsiento } from "../infrastructure/asiento-repository";
-import type { LineaParaPantalla } from "../infrastructure/confirmacion-repository";
 import { planificarConsumoEnTx, type SeleccionDePartidas } from "./planificar-consumo";
 import { registrarAsientoRecetaEnTx } from "./registrar-asiento-receta";
 import { autorizacionDePesadaReal } from "./co-firma-pesada-real";

@@ -7,7 +7,7 @@ import { NumeroInput } from "@/shared/ui/numero-input";
 import { Combobox, filtrarOpciones, type ComboboxOption } from "@/shared/ui/combobox";
 import { avisoExcipienteUi, textoDesglosePorUnidad } from "../../domain/excipiente-por-unidad";
 import { cantidadValida } from "../linea-pantalla.utils";
-import { CLAVE_EXCIPIENTE, usePesaje, type PesajeContexto } from "./pesaje-contexto";
+import { CLAVE_EXCIPIENTE, usePesaje } from "./pesaje-contexto";
 import { TextoSinStock } from "./pesaje-tabla";
 import { excipienteAPesar, faltanteDeStock } from "./pesaje.utils";
 

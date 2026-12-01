@@ -14,7 +14,6 @@ import { CoFirmaDt } from "@/shared/ui/co-firma-dt";
 import { confirmarPreparacionAction, recalcularReservaStockAction, reservarStockAction } from "../actions";
 import { TipoVencimientoSelect } from "../tipo-vencimiento-select";
 import type { DatosConfirmacion } from "@/modules/preparaciones/application/datos-confirmacion";
-import { partidasCompatiblesConLinea, requiereElegirPartida } from "@/modules/preparaciones/domain/reparto-linea";
 import { unidadDePesada } from "@/modules/preparaciones/domain/pesada-real";
 import { AvisoBajoLaBalanza } from "../aviso-bajo-la-balanza";
 import { numeroParaInput } from "@/shared/decimal/numero-ingresado";
