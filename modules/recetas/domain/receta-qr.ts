@@ -3,7 +3,7 @@
  * Scanned text is never a fetch target: only the 64-hex hash is extracted against a constant endpoint,
  * and URLs on foreign hosts are rejected outright.
  */
-import type { AdvertenciaParser, BorradorReceta } from "./receta-pdf-parser";
+import type { AdvertenciaParser, BorradorReceta } from "./borrador-receta";
 
 export type CodigoErrorQr = "QR_INVALIDO" | "RCTA_NO_DISPONIBLE" | "FORMATO_INESPERADO";
 

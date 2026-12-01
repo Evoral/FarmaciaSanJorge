@@ -3,7 +3,7 @@
  * Runs in `prepare` outside any transaction; never exposes token or response body in errors.
  */
 import type { CodigoErrorQr } from "../domain/receta-qr";
-import type { AdvertenciaParser, BorradorReceta } from "../domain/receta-pdf-parser";
+import type { AdvertenciaParser, BorradorReceta } from "../domain/borrador-receta";
 import { mapearRecetaMisrx } from "../domain/receta-misrx";
 import { consultarRecetaMisrx } from "../infrastructure/receta-misrx-api.server";
 import { errorDeLecturaRcta } from "./lectura-rcta";

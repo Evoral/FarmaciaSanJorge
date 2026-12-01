@@ -16,7 +16,7 @@ import { parsearRecetaPdf } from "../domain/receta-pdf-parser";
 import { hashDeLinksPdf, MENSAJES_LECTURA_PDF } from "../domain/receta-qr";
 import { conNombrePacienteDelPdf } from "../domain/receta-rcta-json";
 import { leerRecetaRcta } from "./lectura-rcta";
-import type { AdvertenciaParser, BorradorReceta } from "../domain/receta-pdf-parser";
+import type { AdvertenciaParser, BorradorReceta } from "../domain/borrador-receta";
 import {
   CAMPOS_MEDICO_IMPORTABLES,
   CAMPOS_PACIENTE_IMPORTABLES,

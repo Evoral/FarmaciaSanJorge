@@ -5,7 +5,7 @@
  */
 import { DomainError, ValidationError } from "@/shared/errors";
 import type { CodigoErrorQr } from "../domain/receta-qr";
-import type { AdvertenciaParser, BorradorReceta } from "../domain/receta-pdf-parser";
+import type { AdvertenciaParser, BorradorReceta } from "../domain/borrador-receta";
 import { mapearRecetaRcta } from "../domain/receta-rcta-json";
 import { consultarRecetaRcta } from "../infrastructure/receta-rcta-api.server";
 

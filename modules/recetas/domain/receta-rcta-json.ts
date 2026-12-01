@@ -4,25 +4,18 @@
  */
 import { z } from "zod";
 import { esDiagnosticoCodigoValido, normalizarDiagnosticoCodigo } from "./receta";
-import {
-  clasificarRenglonCuerpo,
-  colapsar,
-  conItem,
-  domicilioDesdeRenglon,
-  parsearCuerpo,
-  parsearFechaDdMmAaaa,
-  RE_TOKEN_UNIDAD_DOSIS,
-  separarBloquesCuerpo,
-  leerContactoMedico,
-  urlVerificacionRcta,
-  type AdvertenciaParser,
-  type BorradorItem,
-  type BorradorMedico,
-  type BorradorPaciente,
-  type BorradorReceta,
-  type JurisdiccionMatriculaPdf,
-  type NombreSeparado,
-} from "./receta-pdf-parser";
+import type {
+  AdvertenciaParser,
+  BorradorItem,
+  BorradorMedico,
+  BorradorPaciente,
+  BorradorReceta,
+  JurisdiccionMatriculaPdf,
+  NombreSeparado,
+} from "./borrador-receta";
+import { colapsar, domicilioDesdeRenglon, parsearFechaDdMmAaaa } from "./texto-receta";
+import { clasificarRenglonCuerpo, conItem, parsearCuerpo, RE_TOKEN_UNIDAD_DOSIS, separarBloquesCuerpo } from "./cuerpo-receta";
+import { leerContactoMedico, urlVerificacionRcta } from "./receta-pdf-parser";
 import { MENSAJES_LECTURA_QR, type CodigoErrorQr, type ResultadoLecturaQr } from "./receta-qr";
 
 const texto = z

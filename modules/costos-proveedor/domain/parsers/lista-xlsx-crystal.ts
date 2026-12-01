@@ -4,7 +4,7 @@
  */
 import { dec } from "@/shared/decimal";
 import { ValidationError } from "@/shared/errors";
-import { parsearDecimalEsAr } from "@/modules/recetas/domain/receta-pdf-parser";
+import { parsearDecimalEsAr } from "@/modules/recetas/domain/texto-receta";
 import { MAX_FILAS_LISTA } from "../archivo-lista";
 
 export type CeldaCruda = string | number | null;

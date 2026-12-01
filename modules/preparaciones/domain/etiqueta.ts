@@ -6,7 +6,7 @@ import { dec } from "@/shared/decimal";
 import { formatNumero } from "@/shared/format/cantidad";
 import { FORMA_FARMACEUTICA_LABELS } from "@/shared/labels/enum-labels";
 import { ordenarComponentes } from "@/modules/elaboracion/domain/orden-componentes";
-import { dosisPorTomaDePosologia, tomasPorDiaDePosologia } from "@/modules/recetas/domain/receta-pdf-parser";
+import { dosisPorTomaDePosologia, tomasPorDiaDePosologia } from "@/modules/recetas/domain/cuerpo-receta";
 import type { ModoExpresion } from "@/modules/recetas/domain/receta";
 import { esTipoVencimientoEnDias, type TipoVencimientoPreparado } from "./vencimiento";
 

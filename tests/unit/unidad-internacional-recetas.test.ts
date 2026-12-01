@@ -13,7 +13,7 @@ import {
 } from "@/modules/recetas/domain/receta";
 import { crearRecetaInput } from "@/modules/recetas/application/crear-receta";
 import { resolverUnidad, type UnidadCandidata } from "@/modules/recetas/domain/importacion-receta";
-import { parsearCuerpo } from "@/modules/recetas/domain/receta-pdf-parser";
+import { parsearCuerpo } from "@/modules/recetas/domain/cuerpo-receta";
 
 const DROGA_UI_ID = "11111111-1111-4111-8111-111111111111";
 const DROGA_MASA_ID = "22222222-2222-4222-8222-222222222222";

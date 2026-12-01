@@ -8,22 +8,16 @@
  * convention) with FICTITIOUS personal data only. No PDF is read here.
  */
 import { describe, it, expect } from "vitest";
+import type { LinkLite, RecetaPdfInput, TextItemLite } from "@/modules/recetas/domain/borrador-receta";
+import { agruparRenglones, colapsar, parsearDecimalEsAr, parsearFechaDdMmAaaa, separarNombre } from "@/modules/recetas/domain/texto-receta";
+import { clasificarRenglonCuerpo, controlarUnidadesVsDuracion, parsearCuerpo } from "@/modules/recetas/domain/cuerpo-receta";
 import {
-  agruparRenglones,
-  clasificarRenglonCuerpo,
-  colapsar,
-  controlarUnidadesVsDuracion,
   esUrlVerificacionDeEmisor,
-  parsearCuerpo,
-  parsearDecimalEsAr,
-  parsearFechaDdMmAaaa,
   parsearRecetaPdf,
   leerContactoMedico,
   separarContactoMedico,
-  separarNombre,
   urlVerificacionRcta,
 } from "@/modules/recetas/domain/receta-pdf-parser";
-import type { LinkLite, RecetaPdfInput, TextItemLite } from "@/modules/recetas/domain/receta-pdf-parser";
 import { coincideNormalizado, normalizarTexto } from "@/modules/recetas/domain/normalizar";
 
 // ============================================================================

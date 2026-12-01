@@ -19,7 +19,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { AuthenticatedSession } from "@/shared/auth/session";
 import { AuthorizationError, ConflictError, DomainError, ValidationError } from "@/shared/errors";
-import { parsearRecetaPdf, type TextItemLite } from "@/modules/recetas/domain/receta-pdf-parser";
+import { parsearRecetaPdf } from "@/modules/recetas/domain/receta-pdf-parser";
+import type { TextItemLite } from "@/modules/recetas/domain/borrador-receta";
 import { MENSAJES_LECTURA_PDF } from "@/modules/recetas/domain/receta-qr";
 import { MENSAJE_QR_SIN_NOMBRE_PACIENTE } from "@/modules/recetas/domain/receta-rcta-json";
 

@@ -3,7 +3,7 @@
  * Exact normalized matching only (never fuzzy); existing paciente/médico only fill empty fields without overwriting.
  */
 import { normalizarTexto } from "./normalizar";
-import type { AdvertenciaParser, BorradorReceta } from "./receta-pdf-parser";
+import type { AdvertenciaParser, BorradorReceta } from "./borrador-receta";
 
 export const CAMPOS_PACIENTE_IMPORTABLES = ["dni", "cuil", "sexo", "fechaNacimiento", "nroCredencial"] as const;
 export type CampoPacienteImportable = (typeof CAMPOS_PACIENTE_IMPORTABLES)[number];

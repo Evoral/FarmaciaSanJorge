@@ -3,19 +3,10 @@
  * Scanned text is never a fetch target: only the extracted UUID token is used (PDFs are image-only, decoded via QR).
  */
 import { z } from "zod";
-import {
-  clasificarRenglonCuerpo,
-  colapsar,
-  conItem,
-  domicilioDesdeRenglon,
-  MISRX_HOST,
-  parsearCuerpo,
-  urlVerificacionMisrx,
-  type AdvertenciaParser,
-  type BorradorItem,
-  type JurisdiccionMatriculaPdf,
-  type NombreSeparado,
-} from "./receta-pdf-parser";
+import type { AdvertenciaParser, BorradorItem, JurisdiccionMatriculaPdf, NombreSeparado } from "./borrador-receta";
+import { colapsar, domicilioDesdeRenglon } from "./texto-receta";
+import { clasificarRenglonCuerpo, conItem, parsearCuerpo } from "./cuerpo-receta";
+import { MISRX_HOST, urlVerificacionMisrx } from "./receta-pdf-parser";
 import type { CodigoErrorQr, ResultadoLecturaQr } from "./receta-qr";
 import { esObjetoVacio, fechaNacimientoIso, normalizarCodigoDiagnostico, sexoDesdeCodigo, soloDigitos } from "./receta-rcta-json";
 

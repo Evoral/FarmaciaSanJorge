@@ -14,7 +14,8 @@ import { crearPacienteHandler, crearPacienteInput } from "@/modules/pacientes/ap
 import { crearMedicoHandler, crearMedicoInput } from "@/modules/medicos/application/crear-medico";
 import { diagnosticoCodigoOpcional, domicilioPacienteOpcional, esFechaPrescripcionValida, esFechaPrescripcionVigente, esFechaValidaDesdeVigente, conUnidadBaseEnPorcentajes, resumirItemsReceta, validarComponentesUi, validarConcentracionesReceta, validarCorduraConcentraciones, validarItemsReceta, validarOrigenHabilitado } from "../domain/receta";
 import type { ComponenteInput, ItemInput } from "../domain/receta";
-import { CODIGOS_EMISOR, esUrlVerificacionDeEmisor } from "../domain/receta-pdf-parser";
+import { CODIGOS_EMISOR } from "../domain/borrador-receta";
+import { esUrlVerificacionDeEmisor } from "../domain/receta-pdf-parser";
 import { limpiarSinonimo } from "@/modules/drogas/domain/sinonimo";
 import {
   CAMPOS_MEDICO_IMPORTABLES,
