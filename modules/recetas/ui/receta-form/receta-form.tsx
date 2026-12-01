@@ -15,25 +15,20 @@ import { RecordarSinonimoSwitch } from "@/shared/ui/recordar-sinonimo-switch";
 import { crearRecetaAction, domiciliosPacienteParaRecetaAction, editarRecetaAction, importarRecetaAction } from "../actions";
 import { IDLE_STATE } from "../action-state";
 import type { RecetaActionState } from "../action-state";
-import { PacientePicker } from "../paciente-picker";
-import { MedicoPicker } from "../medico-picker";
 import { DrogaPicker } from "../droga-picker";
 import { PresupuestoPanel } from "../presupuesto-panel";
-import { AdvertenciasImportacion, PanelPersona, ResumenImportacion } from "../importacion-paneles";
 import type { VistaPreviaImportacion } from "../../domain/importacion-receta";
-import { JURISDICCIONES_MATRICULA, JURISDICCION_MATRICULA_LABELS } from "@/modules/medicos/domain/medico";
 import type { JurisdiccionMatricula } from "@/modules/medicos/domain/medico";
-import { FORMAS_FARMACEUTICAS, MAX_DOMICILIO_PACIENTE, MODOS_EXPRESION, ORIGEN_RECETA_LABELS, esFormaCapsular, fechaPrescripcionMinima, ultimoDiaDelMes, validarItemsReceta } from "../../domain/receta";
+import { FORMAS_FARMACEUTICAS, MODOS_EXPRESION, ORIGEN_RECETA_LABELS, esFormaCapsular, validarItemsReceta } from "../../domain/receta";
 import { FORMA_FARMACEUTICA_LABELS, MODO_EXPRESION_LABELS } from "@/shared/labels/enum-labels";
 import type { FormaFarmaceutica, ModoExpresion, OrigenReceta } from "../../domain/receta";
 import type { UnidadOpcion } from "../../infrastructure/formulario-queries";
 import type { ImportarRecetaWireInput } from "../../application/importar-receta";
-import { jornadaDe } from "@/shared/time/jornada";
-import { DateInput } from "@/shared/ui/date-input";
 import { errorFieldsOf } from "@/shared/ui/form-parts";
 import { useFieldErrors } from "@/shared/ui/field-errors";
 import { useFormSubmit } from "@/shared/ui/use-form-submit";
-import { FormSection, OpcionesUnidad, SubmitButton } from "./campos";
+import { OpcionesUnidad, SubmitButton } from "./campos";
+import { PanelesImportacion, SeccionDatosReceta, SeccionPacienteMedico } from "./encabezado";
 import {
   cambioDeForma,
   compararBorrador,
@@ -355,43 +350,6 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
     });
   }
 
-  const campoDomicilioPaciente = (
-    <div className="field">
-      <label htmlFor={domicilioPacienteId} className="field-label">
-        Domicilio receta
-      </label>
-      <input
-        id={domicilioPacienteId}
-        name="domicilioPaciente"
-        value={domicilioPaciente}
-        onChange={(e) => setDomicilioPaciente(e.target.value)}
-        disabled={disabled}
-        placeholder="Opcional"
-        maxLength={MAX_DOMICILIO_PACIENTE}
-        autoComplete="off"
-        className="input w-full"
-      />
-    </div>
-  );
-  const campoDomicilioEntrega = (
-    <div className="field">
-      <label htmlFor={domicilioEntregaId} className="field-label">
-        Domicilio de entrega <span className="font-normal text-zinc-500">(opcional)</span>
-      </label>
-      <input
-        id={domicilioEntregaId}
-        name="domicilioEntrega"
-        value={domicilioEntrega}
-        onChange={(e) => setDomicilioEntrega(e.target.value)}
-        disabled={disabled}
-        placeholder="Vacío = domicilio receta"
-        maxLength={MAX_DOMICILIO_PACIENTE}
-        autoComplete="off"
-        className="input w-full"
-      />
-    </div>
-  );
-
   return (
     <form ref={formRef} action={formAction} onSubmit={handleSubmit} noValidate className={encabezadoOculto ? "flex flex-col gap-6" : "split-layout"}>
       {mode === "editar" && recetaId ? <input type="hidden" name="id" value={recetaId} /> : null}
@@ -432,245 +390,66 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
 
       <div className="flex min-w-0 flex-col gap-6">
         {importacion ? (
-          <>
-            <ResumenImportacion vistaPrevia={importacion} />
-            <AdvertenciasImportacion advertencias={importacion.advertencias} />
-            <PanelPersona
-              titulo="Paciente"
-              existente={importacion.paciente.existente ? `${importacion.paciente.existente.nombre} ${importacion.paciente.existente.apellido}` : null}
-              dadoDeBaja={importacion.paciente.existente?.dadoDeBaja}
-              completar={importacion.paciente.completar}
-              datos={[
-                { etiqueta: "DNI", valor: importacion.borrador.paciente.dni },
-                { etiqueta: "CUIL", valor: importacion.borrador.paciente.cuil },
-                { etiqueta: "Sexo", valor: importacion.borrador.paciente.sexo },
-                { etiqueta: "Nacimiento", valor: importacion.borrador.paciente.fechaNacimiento },
-                { etiqueta: "Credencial", valor: importacion.borrador.paciente.nroCredencial },
-              ]}
-            >
-              {importacion.paciente.existente ? null : (
-                <>
-                  <NombreAConfirmar
-                    idBase={`${personaIdBase}-paciente`}
-                    quien="paciente"
-                    nombreCompleto={importacion.borrador.paciente.nombre?.nombreCompleto ?? null}
-                    requiereConfirmacion={importacion.borrador.paciente.nombre?.requiereConfirmacion ?? false}
-                    valor={pacienteNuevo}
-                    onChange={(patch) => setPacienteNuevo((prev) => ({ ...prev, ...patch }))}
-                  />
-                  <div className="mt-3 grid gap-3 @sm:grid-cols-2">
-                    {importacion.borrador.paciente.dni ? null : (
-                      // Document brings no DNI: new paciente requires one (openspec/specs/dni-obligatorio/spec.md).
-                      <div className="field">
-                        <label htmlFor={`${personaIdBase}-paciente-dni`} className="field-label">
-                          DNI
-                        </label>
-                        <input
-                          id={`${personaIdBase}-paciente-dni`}
-                          name="pacienteDni"
-                          inputMode="numeric"
-                          required
-                          autoComplete="off"
-                          value={pacienteNuevo.dni}
-                          onChange={(e) => setPacienteNuevo((prev) => ({ ...prev, dni: e.target.value }))}
-                          className="input font-mono"
-                        />
-                      </div>
-                    )}
-                    <div className="field">
-                      <label htmlFor={`${personaIdBase}-paciente-telefono`} className="field-label">
-                        Teléfono (opcional)
-                      </label>
-                      <input
-                        id={`${personaIdBase}-paciente-telefono`}
-                        type="tel"
-                        autoComplete="off"
-                        value={pacienteNuevo.telefono}
-                        onChange={(e) => setPacienteNuevo((prev) => ({ ...prev, telefono: e.target.value }))}
-                        className="input"
-                      />
-                    </div>
-                  </div>
-                </>
-              )}
-              <div className="mt-3 grid gap-3 @sm:grid-cols-2">
-                {campoDomicilioPaciente}
-                {campoDomicilioEntrega}
-              </div>
-            </PanelPersona>
-            <PanelPersona
-              titulo="Médico"
-              existente={importacion.medico.existente ? `${importacion.medico.existente.nombre} ${importacion.medico.existente.apellido} (matrícula ${importacion.medico.existente.matricula})` : null}
-              completar={importacion.medico.completar}
-              datos={[
-                { etiqueta: "Especialidad", valor: importacion.borrador.medico.especialidad },
-                { etiqueta: "Teléfono", valor: importacion.borrador.medico.telefono },
-                { etiqueta: "Dirección", valor: importacion.borrador.medico.direccionRegistrada },
-                { etiqueta: "Email", valor: importacion.borrador.medico.email },
-              ]}
-            >
-              {importacion.medico.existente ? null : (
-                <>
-                  <NombreAConfirmar
-                    idBase={`${personaIdBase}-medico`}
-                    quien="médico"
-                    nombreCompleto={importacion.borrador.medico.nombre?.nombreCompleto ?? null}
-                    requiereConfirmacion={importacion.borrador.medico.nombre?.requiereConfirmacion ?? false}
-                    valor={medicoNuevo}
-                    onChange={(patch) => setMedicoNuevo((prev) => ({ ...prev, ...patch }))}
-                  />
-                  <div className="mt-3 grid gap-3 @sm:grid-cols-2">
-                    <div className="field">
-                      <label htmlFor={`${personaIdBase}-medico-matricula`} className="field-label">
-                        Matrícula
-                      </label>
-                      <input
-                        id={`${personaIdBase}-medico-matricula`}
-                        value={medicoNuevo.matricula}
-                        readOnly={importacion.borrador.medico.matricula !== null}
-                        onChange={(e) => setMedicoNuevo((prev) => ({ ...prev, matricula: e.target.value }))}
-                        className="input"
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor={`${personaIdBase}-medico-jurisdiccion`} className="field-label">
-                        Jurisdicción
-                      </label>
-                      <select
-                        id={`${personaIdBase}-medico-jurisdiccion`}
-                        value={medicoNuevo.matriculaJurisdiccion}
-                        disabled={importacion.borrador.medico.matriculaJurisdiccion !== null}
-                        onChange={(e) => setMedicoNuevo((prev) => ({ ...prev, matriculaJurisdiccion: e.target.value as JurisdiccionMatricula }))}
-                        className="input"
-                      >
-                        {JURISDICCIONES_MATRICULA.map((j) => (
-                          <option key={j} value={j}>
-                            {JURISDICCION_MATRICULA_LABELS[j]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </>
-              )}
-            </PanelPersona>
-          </>
+          <PanelesImportacion
+            importacion={importacion}
+            personaIdBase={personaIdBase}
+            pacienteNuevo={pacienteNuevo}
+            onPacienteNuevoChange={(patch) => setPacienteNuevo((prev) => ({ ...prev, ...patch }))}
+            medicoNuevo={medicoNuevo}
+            onMedicoNuevoChange={(patch) => setMedicoNuevo((prev) => ({ ...prev, ...patch }))}
+            disabled={disabled}
+            domicilioPacienteId={domicilioPacienteId}
+            domicilioPaciente={domicilioPaciente}
+            onDomicilioPacienteChange={setDomicilioPaciente}
+            domicilioEntregaId={domicilioEntregaId}
+            domicilioEntrega={domicilioEntrega}
+            onDomicilioEntregaChange={setDomicilioEntrega}
+          />
         ) : encabezadoOculto ? null : (
-          <FormSection id={`${personaIdBase}-personas`} title="Paciente y médico" description="Escribí para buscar. Si no existe, lo creás desde la misma lista.">
-            <div className="@container">
-            <div className="grid gap-5 @3xl:grid-cols-2">
-              <PacientePicker
-                selectedId={pacienteId}
-                selectedLabel={pacienteLabel}
-                onSelect={elegirPaciente}
-                disabled={disabled}
-              />
-              <MedicoPicker
-                selectedId={medicoId}
-                selectedLabel={medicoLabel}
-                onSelect={(id, label) => {
-                  setMedicoId(id);
-                  setMedicoLabel(label);
-                }}
-                disabled={disabled}
-              />
-              {pacienteId ? (
-                <>
-                  {campoDomicilioPaciente}
-                  {campoDomicilioEntrega}
-                </>
-              ) : null}
-            </div>
-            </div>
-          </FormSection>
+          <SeccionPacienteMedico
+            personaIdBase={personaIdBase}
+            disabled={disabled}
+            pacienteId={pacienteId}
+            pacienteLabel={pacienteLabel}
+            onElegirPaciente={elegirPaciente}
+            medicoId={medicoId}
+            medicoLabel={medicoLabel}
+            onElegirMedico={(id, label) => {
+              setMedicoId(id);
+              setMedicoLabel(label);
+            }}
+            domicilioPacienteId={domicilioPacienteId}
+            domicilioPaciente={domicilioPaciente}
+            onDomicilioPacienteChange={setDomicilioPaciente}
+            domicilioEntregaId={domicilioEntregaId}
+            domicilioEntrega={domicilioEntrega}
+            onDomicilioEntregaChange={setDomicilioEntrega}
+          />
         )}
 
         {encabezadoOculto ? null : (
-          <FormSection id={`${personaIdBase}-datos`} title="Datos de la receta">
-            {/* `@container` prevents the `auto` fecha track from collapsing the `fr` tracks in narrow split columns. */}
-            <div className="@container">
-            <div className="grid gap-4 @lg:grid-cols-2 @5xl:grid-cols-[auto_minmax(0,1fr)_8rem_minmax(0,2fr)]">
-              <div className="flex flex-wrap items-end gap-4">
-                <div className="field">
-                  <label htmlFor={fechaId} className="field-label">
-                    Fecha de prescripción
-                  </label>
-                  <DateInput
-                    id={fechaId}
-                    name="fechaPrescripcion"
-                    required
-                    disabled={disabled}
-                    value={fechaPrescripcion}
-                    onValueChange={setFechaPrescripcion}
-                    min={mode === "editar" || conValidaDesde || importacion?.borrador.fechaValidaDesde ? undefined : fechaPrescripcionMinima(jornadaDe(new Date()))}
-                    max={jornadaDe(new Date())}
-                  />
-                </div>
-                {mode !== "importar" && conValidaDesde ? (
-                  <div className="field">
-                    <label htmlFor={fechaValidaDesdeId} className="field-label">
-                      Válida desde
-                    </label>
-                    <DateInput
-                      id={fechaValidaDesdeId}
-                      name="fechaValidaDesde"
-                      required
-                      disabled={disabled}
-                      value={fechaValidaDesde}
-                      onValueChange={setFechaValidaDesde}
-                      // Unchanged `fechaValidaDesde` on edit is not re-checked (bounded only by prescription); changed dates must be within 1 month back to end of current month.
-                      min={mode === "editar" && fechaValidaDesde === inicial?.fechaValidaDesde ? fechaPrescripcion : [fechaPrescripcion, fechaPrescripcionMinima(jornadaDe(new Date()))].sort().at(-1)}
-                      max={mode === "editar" && fechaValidaDesde === inicial?.fechaValidaDesde ? undefined : ultimoDiaDelMes(jornadaDe(new Date()))}
-                    />
-                  </div>
-                ) : null}
-                {mode !== "importar" ? (
-                  <label className="toggle-switch max-w-64 text-[0.8125rem] leading-snug text-zinc-500" aria-label="La receta tiene una fecha de validez distinta de su fecha de prescripción">
-                    <input type="checkbox" role="switch" checked={conValidaDesde} disabled={disabled} onChange={(e) => setConValidaDesde(e.target.checked)} />
-                    {conValidaDesde ? null : "La receta tiene una fecha de validez distinta de su fecha de prescripción."}
-                  </label>
-                ) : null}
-              </div>
-
-              <div className="field">
-                <span className="field-label">Origen</span>
-                <p className="flex min-h-[2.375rem] items-center text-sm text-zinc-700">{ORIGEN_RECETA_LABELS[origen]}</p>
-              </div>
-
-              <div className="field">
-                <label htmlFor={diagnosticoCodigoId} className="field-label">
-                  CIE-10
-                </label>
-                <input
-                  id={diagnosticoCodigoId}
-                  name="diagnosticoCodigo"
-                  value={diagnosticoCodigo}
-                  onChange={(e) => setDiagnosticoCodigo(e.target.value)}
-                  disabled={disabled}
-                  placeholder="Ej.: E66.0"
-                  maxLength={10}
-                  aria-label="Diagnóstico (código CIE-10)"
-                  className="input w-full font-mono"
-                />
-              </div>
-
-              <div className="field">
-                <label htmlFor={diagnosticoDescripcionId} className="field-label">
-                  Diagnóstico
-                </label>
-                <input
-                  id={diagnosticoDescripcionId}
-                  name="diagnosticoDescripcion"
-                  value={diagnosticoDescripcion}
-                  onChange={(e) => setDiagnosticoDescripcion(e.target.value)}
-                  disabled={disabled}
-                  aria-label="Diagnóstico (descripción)"
-                  className="input w-full"
-                />
-              </div>
-            </div>
-            </div>
-          </FormSection>
+          <SeccionDatosReceta
+            mode={mode}
+            disabled={disabled}
+            origen={origen}
+            personaIdBase={personaIdBase}
+            fechaId={fechaId}
+            fechaPrescripcion={fechaPrescripcion}
+            onFechaPrescripcionChange={setFechaPrescripcion}
+            conValidaDesde={conValidaDesde}
+            onConValidaDesdeChange={setConValidaDesde}
+            fechaValidaDesdeId={fechaValidaDesdeId}
+            fechaValidaDesde={fechaValidaDesde}
+            onFechaValidaDesdeChange={setFechaValidaDesde}
+            inicialFechaValidaDesde={inicial?.fechaValidaDesde}
+            importacionFechaValidaDesde={importacion?.borrador.fechaValidaDesde}
+            diagnosticoCodigoId={diagnosticoCodigoId}
+            diagnosticoCodigo={diagnosticoCodigo}
+            onDiagnosticoCodigoChange={setDiagnosticoCodigo}
+            diagnosticoDescripcionId={diagnosticoDescripcionId}
+            diagnosticoDescripcion={diagnosticoDescripcion}
+            onDiagnosticoDescripcionChange={setDiagnosticoDescripcion}
+          />
         )}
 
         <section aria-labelledby="items-heading" className="flex flex-col gap-4">
@@ -1127,47 +906,5 @@ export function RecetaForm({ mode, unidades, disabled, recetaId, inicial, vistaP
         </aside>
       )}
     </form>
-  );
-}
-
-interface NombreAConfirmarProps {
-  idBase: string;
-  quien: "paciente" | "médico";
-  nombreCompleto: string | null;
-  requiereConfirmacion: boolean;
-  valor: { nombre: string; apellido: string; confirmado: boolean };
-  onChange: (patch: Partial<{ nombre: string; apellido: string; confirmado: boolean }>) => void;
-}
-
-/** For 3+ word names the split is a guess (spec "Separación de nombres"); explicit checkbox unlocks submit. */
-function NombreAConfirmar({ idBase, quien, nombreCompleto, requiereConfirmacion, valor, onChange }: NombreAConfirmarProps) {
-  return (
-    <div className="flex flex-col gap-3">
-      {nombreCompleto ? (
-        <p className="text-sm text-zinc-700">
-          En la receta: <strong className="text-zinc-900">{nombreCompleto}</strong>
-        </p>
-      ) : null}
-      <div className="grid gap-3 @sm:grid-cols-2">
-        <div className="field">
-          <label htmlFor={`${idBase}-nombre`} className="field-label">
-            Nombre
-          </label>
-          <input id={`${idBase}-nombre`} value={valor.nombre} onChange={(e) => onChange({ nombre: e.target.value })} className="input" />
-        </div>
-        <div className="field">
-          <label htmlFor={`${idBase}-apellido`} className="field-label">
-            Apellido
-          </label>
-          <input id={`${idBase}-apellido`} value={valor.apellido} onChange={(e) => onChange({ apellido: e.target.value })} className="input" />
-        </div>
-      </div>
-      {requiereConfirmacion ? (
-        <label className="toggle-switch font-medium text-zinc-900">
-          <input type="checkbox" role="switch" checked={valor.confirmado} onChange={(e) => onChange({ confirmado: e.target.checked })} />
-          Confirmo el nombre y el apellido del {quien}
-        </label>
-      ) : null}
-    </div>
   );
 }
