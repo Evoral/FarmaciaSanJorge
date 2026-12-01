@@ -254,10 +254,9 @@ aplicado y si se aplicó el precio mínimo.
 ### Requirement: Solo recetas en curso admiten cotización (INV-R15)
 
 Solo se SHALL calcular o recalcular la cotización de un ítem mientras su receta siga en curso (`esRecetaEnCurso`:
-`PENDIENTE_PREPARACION`, `EN_PREPARACION`, `PREPARADA`, `ENVIADA_PEND_FIRMA`). Cuando la receta está `ENTREGADA`,
-`ANULADA` o `RETIRO_VENCIDO`, el cálculo MUST rechazarse en aplicación (`DomainError`) y en base de datos (trigger
-`BEFORE INSERT` en `fsj.cotizacion`, **INV-R15**), y la pantalla de cotización MUST ocultar la acción de
-calcular/recalcular y mostrar un aviso de solo lectura.
+`PENDIENTE_PREPARACION`, `EN_PREPARACION`, `PREPARADA`, `ENVIADA_PEND_FIRMA`). Fuera de curso (`ENTREGADA`,
+`ANULADA`, `RETIRO_VENCIDO`) el cálculo MUST rechazarse en aplicación (`DomainError`) y en base de datos (trigger
+`BEFORE INSERT` en `fsj.cotizacion`), y la pantalla MUST ocultar calcular/recalcular con un aviso de solo lectura.
 
 #### Scenario: Receta fuera de curso no admite recálculo
 
