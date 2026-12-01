@@ -206,6 +206,7 @@ export interface EtiquetaDeItemParaImprimir {
   /** Why it can no longer be printed (R22); listed disabled with this reason. */
   noImprimible?: string | null;
   colorFondo?: string | null;
+  impresa?: boolean;
 }
 
 export interface ConfirmacionDeEtiquetas {
@@ -224,9 +225,10 @@ export interface SeleccionarEtiquetasDialogProps {
   hoja: HojaEtiqueta;
   abrirAlMontar?: boolean;
   confirmacion?: ConfirmacionDeEtiquetas;
+  onConfirmadasEImpresas?: () => void;
 }
 
-export function SeleccionarEtiquetasDialog({ etiquetas, tamanos, hoja, abrirAlMontar = false, confirmacion }: SeleccionarEtiquetasDialogProps) {
+export function SeleccionarEtiquetasDialog({ etiquetas, tamanos, hoja, abrirAlMontar = false, confirmacion, onConfirmadasEImpresas }: SeleccionarEtiquetasDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cierrePorFondo = useCierrePorFondo(dialogRef);
   const tituloId = useId();
@@ -267,6 +269,7 @@ export function SeleccionarEtiquetasDialog({ etiquetas, tamanos, hoja, abrirAlMo
   const filas: readonly EtiquetaDeItemParaImprimir[] = confirmacion ? confirmacion.items : etiquetas;
   const imprimibles = etiquetas.filter((e) => !e.noImprimible);
   const todasImpresas = !confirmacion && imprimibles.length > 0 && imprimibles.every((e) => impresas.has(e.preparacionId));
+  const yaImpresas = !confirmacion && imprimibles.length > 0 && imprimibles.every((e) => e.impresa || impresas.has(e.preparacionId));
 
   // Before confirming, rows share one sheet (R14); on reprint, R11 defaults after the last printed cell.
   const estados = new Map<string, { tamano: EtiquetaTamano; celda: Celda }>();
@@ -331,6 +334,8 @@ export function SeleccionarEtiquetasDialog({ etiquetas, tamanos, hoja, abrirAlMo
     if (ventana) {
       ventana.location.href = href;
       cerrar();
+      setImpresas(new Set(confirmacion!.items.map((i) => i.preparacionId)));
+      onConfirmadasEImpresas?.();
     } else {
       setPdfBloqueado(href);
     }
@@ -429,7 +434,7 @@ export function SeleccionarEtiquetasDialog({ etiquetas, tamanos, hoja, abrirAlMo
     <>
       <button type="button" onClick={() => dialogRef.current?.showModal()} aria-haspopup="dialog" disabled={confirmacion?.deshabilitado} className="btn btn-primary">
         <Printer className="size-4" aria-hidden />
-        Imprimir etiquetas
+        {yaImpresas ? "Reimprimir etiquetas" : "Imprimir etiquetas"}
       </button>
       <dialog ref={dialogRef} aria-labelledby={tituloId} {...cierrePorFondo} onClose={alCerrar} className={`${CLASE_DIALOG} max-w-xl overflow-y-auto`}>
         <div className="p-5">

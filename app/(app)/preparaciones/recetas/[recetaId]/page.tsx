@@ -138,6 +138,7 @@ export default async function TomaRecetaPage({ params, searchParams }: TomaRecet
             numero: i + 1,
             nombre: nombreDeItem(item),
             noImprimible: item.preparacion.etiquetaNoImprimible,
+            impresa: item.preparacion.etiquetaImpresa,
             colorFondo: colorFondoEtiqueta(item.formaFarmaceutica, fondoConfig),
           },
         ]

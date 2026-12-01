@@ -66,6 +66,7 @@ export interface PreparacionDeItemToma {
   /** True when all reserved quantities still fit their partidas and none expired; `false` prompts "Modificar reserva". */
   reservaAlcanza: boolean;
   etiquetaGenerada: boolean;
+  etiquetaImpresa: boolean;
   asientoSinEfecto: boolean;
   excipiente: string | null;
   insumos: { tipo: TipoInsumo; texto: string }[];
@@ -156,7 +157,7 @@ export async function getRecetaDeToma(tx: Prisma.TransactionClient, tenantId: st
       excipienteDrogaId: true,
       excipienteCantidad: true,
       excipienteCantidadPorUnidad: true,
-      etiqueta: { select: { id: true } },
+      etiqueta: { select: { id: true, impresa: true } },
       asientosRecetario: { where: { origen: "SISTEMA" }, take: 1, select: SELECT_ASIENTO_SIN_EFECTO },
       asientoPreparacion: { select: { asiento: { select: SELECT_ASIENTO_SIN_EFECTO } } },
     },
@@ -242,6 +243,7 @@ export async function getRecetaDeToma(tx: Prisma.TransactionClient, tenantId: st
       excipiente: textoExcipienteUsado(elegida, receta.items.find((i) => i.id === itemId) ?? null, drogasExcipiente),
       insumos: confirmada ? [] : insumos.filter((i) => i.preparacionId === elegida.id).map((i) => ({ tipo: i.tipo, texto: i.texto })),
       etiquetaGenerada: confirmada && elegida.etiqueta !== null,
+      etiquetaImpresa: confirmada && (elegida.etiqueta?.impresa ?? false),
       asientoSinEfecto: confirmada && asiento !== undefined && (asiento.estado === "ANULADO" || asiento._count.rectificativos > 0),
     };
   };

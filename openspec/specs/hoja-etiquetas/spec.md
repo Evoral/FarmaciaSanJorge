@@ -633,17 +633,23 @@ resolves it per etiqueta so one sheet mixes red and white; the PDF fills each ro
 - **WHEN** `getFondoEtiquetaParaImprimir` or `getFondoEtiqueta` is read
 - **THEN** `formasFondoRojo` is `[]` and `tonoFondoRojo` is `"pastel"`
 
-### Requirement: R17 — Printed state and next step on the preparación screen
+### Requirement: R17 — Printed state and next step
 
-On the preparación screen (`/preparaciones/[id]`), an etiqueta already printed SHALL show "Reimprimir" and the text
-"La etiqueta ya se imprimió.". After "Imprimir" opens the PDF there, the button SHALL switch to "Reimprimir" and a
-dialog SHALL offer to go to Confirmadas, Pendientes or En curso, or to stay. The Preparaciones list does not show
-that dialog.
+A print button SHALL read "Reimprimir" once its etiqueta is printed, both right after printing and on later visits,
+and printing or reprinting SHALL NOT leave the current page: the toma's "Imprimir etiquetas" (as "Reimprimir
+etiquetas" once every printable etiqueta is printed), and "Imprimir etiqueta" in Confirmadas and on the preparación
+screen (where the text also says "La etiqueta ya se imprimió."). Only after the toma's first print (R14, which
+confirms the receta) SHALL a dialog offer to go to Pendientes, En curso or Confirmadas, or to close it.
 
-#### Scenario: Back from the PDF
+#### Scenario: Toma first print
 
-- **WHEN** the user prints the etiqueta from the preparación screen and returns to the app
-- **THEN** the button reads "Reimprimir" and a dialog offers Confirmadas, Pendientes, En curso and "Quedarme acá"
+- **WHEN** the user prints from the toma's "Imprimir etiquetas" and the PDF opens
+- **THEN** the button reads "Reimprimir etiquetas" and a dialog offers Pendientes, En curso, Confirmadas and "Cerrar"
+
+#### Scenario: Printing from Confirmadas
+
+- **WHEN** the user prints a confirmed etiqueta from Confirmadas
+- **THEN** its button reads "Reimprimir" and the page stays on Confirmadas, with no dialog
 
 #### Scenario: Opening an already printed etiqueta
 

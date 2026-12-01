@@ -169,7 +169,6 @@ async function EtiquetaSeccion({ preparacionId }: { preparacionId: string }) {
           preparacionId={preparacionId}
           generada={etiqueta !== null}
           impresa={datosEtiqueta?.impresa ?? false}
-          siguientePaso
           puedeGenerar={can(session, "etiquetas.generar")}
           puedeImprimir={puedeImprimir}
           tamanos={tamanos}

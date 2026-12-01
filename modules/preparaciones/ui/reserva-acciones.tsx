@@ -14,6 +14,7 @@ import { MOTIVO_AJUSTE_LABELS } from "@/modules/stock/domain/partida";
 import { MOTIVOS_PERDIDA } from "../domain/perdida";
 import { confirmarReservasRecetaAction, liberarReservaStockAction, recalcularReservaStockAction, registrarPerdidaReservaAction } from "./actions";
 import type { PreparacionActionState } from "./action-state";
+import { EtiquetaImpresaDialog } from "./etiqueta-impresa-dialog";
 import { SeleccionarEtiquetasDialog, type EtiquetaDeItemParaImprimir } from "./imprimir-etiqueta-dialog";
 
 /** Toast fired here on resolve rather than in onSuccess because revalidatePath unmounts the form before the effect runs. */
@@ -79,6 +80,7 @@ export function EtiquetasDeReceta({
   incluirExcipientesPredeterminado,
 }: EtiquetasDeRecetaProps) {
   const [incluirExcipientes, setIncluirExcipientes] = useState(incluirExcipientesPredeterminado);
+  const [aperturaSiguiente, setAperturaSiguiente] = useState(0);
 
   async function confirmar(prevState: PreparacionActionState, formData: FormData): Promise<PreparacionActionState> {
     const state = await confirmarReservasRecetaAction(prevState, formData);
@@ -122,7 +124,9 @@ export function EtiquetasDeReceta({
             ? { recetaId, items: aConfirmar, mesesVencimiento, confirmar, deshabilitado: !todasReservadas || sinAlcance.length > 0, incluirExcipientes }
             : undefined
         }
+        onConfirmadasEImpresas={() => setAperturaSiguiente((n) => n + 1)}
       />
+      <EtiquetaImpresaDialog apertura={aperturaSiguiente} />
     </div>
   );
 }

@@ -12,7 +12,7 @@ const DESTINOS = [
   { href: HREF_EN_CURSO, label: "En curso" },
 ] as const;
 
-/** Opens each time `apertura` grows: the next step after printing from the preparación screen (hoja-etiquetas R17). */
+/** Opens each time `apertura` grows: the next step after the toma's first print (hoja-etiquetas R17). */
 export function EtiquetaImpresaDialog({ apertura }: { apertura: number }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cierrePorFondo = useCierrePorFondo(dialogRef);
@@ -33,7 +33,7 @@ export function EtiquetaImpresaDialog({ apertura }: { apertura: number }) {
         <p className="mb-4 text-[0.8125rem] text-zinc-500">¿A dónde querés ir?</p>
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" onClick={() => dialogRef.current?.close()} className="btn btn-secondary btn-sm">
-            Quedarme acá
+            Cerrar
           </button>
           {DESTINOS.map((destino) => (
             <Link key={destino.href} href={destino.href} className="btn btn-primary btn-sm">
