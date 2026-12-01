@@ -84,6 +84,7 @@ modules/preparaciones/
 6. Touch another module only when the split requires it (an importer outside the module, a shared type).
 7. Before pushing, run locally: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
    Push and merge only when all four pass; then start the next module.
+8. A module's `app/` pages may go in a second branch of the same module; the next module starts only after both are merged.
 
 ## Plan and status
 
@@ -93,7 +94,7 @@ Files under `app/` move with the module whose screens they render.
 | # | Module | Files over 500 lines | Status |
 |---|---|---|---|
 | 0 | Rules | `AGENTS.md`, this document, ESLint `max-lines` | done |
-| 1 | preparaciones | `infrastructure/preparacion-repository.ts` (2553), `ui/pesaje-en-toma.tsx` (1343), `application/confirmar-preparacion.ts` (709), `ui/confirmar-form.tsx` (662), `app/(app)/preparaciones/page.tsx` (672), `app/(app)/preparaciones/recetas/[recetaId]/page.tsx` (574) | pending |
+| 1 | preparaciones | `infrastructure/preparacion-repository.ts` (2553), `ui/pesaje-en-toma.tsx` (1343), `application/confirmar-preparacion.ts` (709), `ui/confirmar-form.tsx` (662), `app/(app)/preparaciones/page.tsx` (672), `app/(app)/preparaciones/recetas/[recetaId]/page.tsx` (574) | in progress: app pages pending (branch 2) |
 | 2 | recetas | `ui/receta-form.tsx` (1410), `infrastructure/receta-repository.ts` (1100), `domain/receta-pdf-parser.ts` (792) | pending |
 | 3 | stock | `ui/planilla-existencia-inicial.tsx` (1891, verify it in the browser before splitting), `infrastructure/partida-repository.ts` (1500), `ui/importar-factura-form.tsx` (714), `ui/elaborar-lote-form.tsx` (646), `application/importar-planilla-excel.ts` (579), `app/(app)/partidas/[id]/page.tsx` (551) | pending |
 | 4 | costos-proveedor | `infrastructure/costo-proveedor-repository.ts` (778), `ui/importar-lista-form.tsx` (598) | pending |
