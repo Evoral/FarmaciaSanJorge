@@ -8,7 +8,7 @@
  * Personal data below is fictitious.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { AuthenticatedSession } from "@/shared/auth/session";
 
@@ -115,8 +115,11 @@ describe("P53 -- confirming a QR import never refetches RCTA (import graph)", ()
     for (const prohibido of PROHIBIDOS) expect(alcanzado).not.toContain(prohibido);
   });
 
-  it("receta-form.tsx does not import the RCTA adapter or the QR reader directly", () => {
-    const directos = importsDirectos(join(RAIZ, "modules/recetas/ui/receta-form/receta-form.tsx")).map(relativo);
+  it("receta-form folder does not import the RCTA adapter or the QR reader directly", () => {
+    const carpeta = join(RAIZ, "modules/recetas/ui/receta-form");
+    const archivos = readdirSync(carpeta).filter((f) => f.endsWith(".ts") || f.endsWith(".tsx"));
+    expect(archivos.length).toBeGreaterThanOrEqual(6);
+    const directos = archivos.flatMap((f) => importsDirectos(join(carpeta, f)).map(relativo));
     expect(directos.length).toBeGreaterThan(0);
     for (const prohibido of PROHIBIDOS) expect(directos).not.toContain(prohibido);
   });
