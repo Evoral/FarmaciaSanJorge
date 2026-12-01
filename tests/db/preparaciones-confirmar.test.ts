@@ -105,7 +105,7 @@ async function seedParaConfirmacion(tx: Client, suffix: string, cantidadAPesar =
  * INV-L22 requires >= 1 detalle already present when the SISTEMA asiento
  * is inserted, and INV-L23 rejects a detalle inserted once its asiento
  * already exists. Mirrors the new order in
- * modules/preparaciones/infrastructure/preparacion-repository.ts#insertAsientoRecetario.
+ * modules/preparaciones/infrastructure/asiento-repository.ts#insertAsientoRecetario.
  */
 /** The receta of the preparación passed as $3 (D8: a SISTEMA asiento is por receta, migration 0082). */
 const RECETA_DE_PREPARACION =

@@ -19,14 +19,12 @@ import { generarEtiquetaEnTx } from "./generar-etiqueta";
 import {
   listItemIdsDeReceta,
   listPreparacionesVivasDeItems,
-  listReservasDePreparacion,
-  listReservasSinLinea,
-  lockPartidasParaConfirmacion,
   lockPreparacionesParaAccion,
   lockRecetaParaTransicion,
-  type RecetaContextoAsiento,
-  type ReservaDePreparacion,
 } from "../infrastructure/preparacion-repository";
+import type { RecetaContextoAsiento } from "../infrastructure/asiento-repository";
+import { lockPartidasParaConfirmacion } from "../infrastructure/confirmacion-repository";
+import { listReservasDePreparacion, listReservasSinLinea, type ReservaDePreparacion } from "../infrastructure/reserva-repository";
 
 /** Per-preparación tipo (openspec/specs/vencimiento-preparado/spec.md R10); missing defaults to `ESTANDAR`. */
 const confirmarReservasRecetaInput = z.object({

@@ -9,17 +9,14 @@ import { Decimal, dec } from "@/shared/decimal";
 import { DomainError } from "@/shared/errors";
 import { claseAdmitida, drogaRepetida, nombreTipoInsumo, textoInsumo, type TipoInsumo } from "../domain/insumo";
 import { planificarSinLinea } from "./excipiente-preparacion";
+import { insertEgresoPreparacion, listPartidasElegiblesDroga } from "../infrastructure/confirmacion-repository";
 import {
-  deleteReservasSinLinea,
   getDrogaExcipiente,
   getExcipienteDePreparacion,
-  insertEgresoPreparacion,
   insertInsumosPreparacion,
-  insertReservasSinLinea,
   listInsumosDePreparacion,
-  listPartidasElegiblesDroga,
-  listReservasSinLinea,
-} from "../infrastructure/preparacion-repository";
+} from "../infrastructure/insumos-repository";
+import { deleteReservasSinLinea, insertReservasSinLinea, listReservasSinLinea } from "../infrastructure/reserva-repository";
 
 type DrogaInsumo = NonNullable<Awaited<ReturnType<typeof getDrogaExcipiente>>>;
 

@@ -8,7 +8,7 @@ import type { AuthenticatedSession } from "@/shared/auth/session";
 import { dec } from "@/shared/decimal";
 import { confirmarPreparacionEnTx, type ConfirmacionDeItem, type LineaReservada } from "./confirmar-preparacion";
 import type { TipoVencimientoPreparado } from "../domain/vencimiento";
-import type { ReservaDePreparacion } from "../infrastructure/preparacion-repository";
+import type { ReservaDePreparacion } from "../infrastructure/reserva-repository";
 
 export async function confirmarDesdeReservasEnTx(
   tx: Prisma.TransactionClient,

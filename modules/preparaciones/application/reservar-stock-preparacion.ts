@@ -22,7 +22,8 @@ import { partidasCandidatasExcipienteEnTx, reservarExcipienteEnTx } from "./exci
 import { partidasCandidatasInsumosEnTx, reservarInsumosEnTx } from "./insumos-preparacion";
 import { INSUMOS_MAX } from "./guardar-insumos-borrador";
 import { TIPOS_INSUMO, type TipoInsumo } from "../domain/insumo";
-import { insertReservas, jornadaActualTenant, type ReservaDePreparacion } from "../infrastructure/preparacion-repository";
+import { jornadaActualTenant } from "../infrastructure/preparacion-repository";
+import { insertReservas, type ReservaDePreparacion } from "../infrastructure/reserva-repository";
 
 const reservarStockPreparacionInput = z.object({
   fichaTecnicaId: uuid,

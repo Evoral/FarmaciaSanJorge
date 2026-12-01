@@ -7,7 +7,8 @@ import { defineCommand, TipoAccion } from "@/shared/usecase";
 import { DomainError, NotFoundError } from "@/shared/errors";
 import { uuid } from "@/shared/validation";
 import { descartarPreparacionEnTx } from "./descartar-preparacion";
-import { listReservasDePreparacion, lockPreparacionParaAccion } from "../infrastructure/preparacion-repository";
+import { lockPreparacionParaAccion } from "../infrastructure/preparacion-repository";
+import { listReservasDePreparacion } from "../infrastructure/reserva-repository";
 
 export const MOTIVO_LIBERAR_RESERVA = "Reserva de stock liberada.";
 

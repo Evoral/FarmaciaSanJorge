@@ -5,8 +5,8 @@ import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { fechaIso } from "@/shared/validation";
 import { filtroReceta, filtroRecetaInput } from "./filtro-receta-input";
-import { listRecetasEnCurso as listRecetasEnCursoRepo } from "../infrastructure/preparacion-repository";
-import type { RecetaEnCursoFila } from "../infrastructure/preparacion-repository";
+import { listRecetasEnCurso as listRecetasEnCursoRepo } from "../infrastructure/listado-queries";
+import type { RecetaEnCursoFila } from "../infrastructure/listado-queries";
 
 export type { RecetaEnCursoFila };
 

@@ -7,13 +7,13 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import { PESTANAS_PREPARACIONES, estadoEtiqueta, hrefPreparaciones, parsearFiltrosPreparaciones } from "@/modules/preparaciones/domain/listado";
+import { listPreparaciones } from "@/modules/preparaciones/infrastructure/listado-queries";
 import {
   listComponentesDePendientes,
   listComponentesDePendientesSql,
   listRecetasPendientes,
   listRecetasPendientesSql,
-  listPreparaciones,
-} from "@/modules/preparaciones/infrastructure/preparacion-repository";
+} from "@/modules/preparaciones/infrastructure/pendientes-queries";
 import { formatFechaHora } from "@/shared/format/fecha";
 
 describe("parsearFiltrosPreparaciones", () => {

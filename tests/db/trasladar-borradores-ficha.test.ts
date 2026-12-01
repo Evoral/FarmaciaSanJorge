@@ -28,7 +28,7 @@ import {
   insertTenant,
 } from "./fixtures";
 import { trasladarBorradoresDeFicha } from "@/modules/elaboracion/infrastructure/ficha-repository";
-import { upsertExcipienteBorrador } from "@/modules/preparaciones/infrastructure/preparacion-repository";
+import { upsertExcipienteBorrador } from "@/modules/preparaciones/infrastructure/borrador-repository";
 
 class RollbackSentinel extends Error {}
 

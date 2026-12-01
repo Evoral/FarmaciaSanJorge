@@ -12,16 +12,17 @@ import { bajoLaBalanza, precisionDeLinea, unidadDePesada } from "../domain/pesad
 import type { UnidadFormato } from "@/shared/format/cantidad";
 import { diasAlertaVencimientoEnTx } from "@/modules/stock/application/dias-alerta-vencimiento";
 import { listDtParaCoFirmaEnTx } from "@/modules/stock/application/list-dt-para-co-firma";
+import { jornadaActualTenant, getMesesVencimientoPreparado } from "../infrastructure/preparacion-repository";
 import {
   getLineasParaPreparacion,
   getParametrosPesadaReal,
   listPartidasElegiblesDroga,
   listUnidadesFormato,
-  jornadaActualTenant,
-  getMesesVencimientoPreparado,
   existeCierreParaJornada,
-} from "../infrastructure/preparacion-repository";
-import type { ExcipienteParaToma, InsumoBorradorFila, InsumoParaToma, LineaParaPantalla, PartidaElegible } from "../infrastructure/preparacion-repository";
+} from "../infrastructure/confirmacion-repository";
+import type { InsumoBorradorFila } from "../infrastructure/borrador-repository";
+import type { LineaParaPantalla, PartidaElegible } from "../infrastructure/confirmacion-repository";
+import type { ExcipienteParaToma, InsumoParaToma } from "../infrastructure/insumos-repository";
 
 export interface LineaPantalla extends LineaParaPantalla {
   partidasElegibles: PartidaElegible[];

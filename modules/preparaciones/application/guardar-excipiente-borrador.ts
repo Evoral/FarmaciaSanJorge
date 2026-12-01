@@ -6,7 +6,9 @@ import { defineCommand, TipoAccion } from "@/shared/usecase";
 import { DomainError, NotFoundError } from "@/shared/errors";
 import { decimalString, uuid } from "@/shared/validation";
 import { unidadesParaExcipiente } from "./excipiente-preparacion";
-import { getDrogaExcipiente, getFichaParaIniciar, getPreparacionActivaDeFicha, listInsumosBorrador, upsertExcipienteBorrador } from "../infrastructure/preparacion-repository";
+import { getFichaParaIniciar, getPreparacionActivaDeFicha } from "../infrastructure/preparacion-repository";
+import { listInsumosBorrador, upsertExcipienteBorrador } from "../infrastructure/borrador-repository";
+import { getDrogaExcipiente } from "../infrastructure/insumos-repository";
 
 const guardarExcipienteBorradorInput = z.object({
   fichaTecnicaId: uuid,

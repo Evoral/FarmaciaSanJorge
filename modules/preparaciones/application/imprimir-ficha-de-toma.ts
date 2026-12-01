@@ -20,15 +20,11 @@ import {
 } from "@/modules/elaboracion/application/imprimir-ficha-tecnica-pdf";
 import { POTENCIA_SIN_CORRECCION } from "../domain/potencia";
 import { partidasCompatiblesConLinea, repartirLinea } from "../domain/reparto-linea";
-import {
-  getBorradoresDeFicha,
-  getLineasParaPreparacion,
-  getPartidasFrescas,
-  getPreparacionVivaDeFicha,
-  listEgresosDeLineasDePreparacion,
-  listReservasDePreparacion,
-} from "../infrastructure/preparacion-repository";
-import type { LineaParaPantalla } from "../infrastructure/preparacion-repository";
+import { getPreparacionVivaDeFicha } from "../infrastructure/preparacion-repository";
+import { getBorradoresDeFicha } from "../infrastructure/borrador-repository";
+import { getLineasParaPreparacion, getPartidasFrescas, listEgresosDeLineasDePreparacion } from "../infrastructure/confirmacion-repository";
+import { listReservasDePreparacion } from "../infrastructure/reserva-repository";
+import type { LineaParaPantalla } from "../infrastructure/confirmacion-repository";
 import { cargarPartidasPorDroga, esLineaPesable } from "./partidas-para-pesar";
 
 export function textoFactorLote(potencia: string | null | undefined, actividad: string | null | undefined): string | null {

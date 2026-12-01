@@ -7,7 +7,12 @@ import type { AuthenticatedSession } from "@/shared/auth/session";
 import { DomainError, InvariantViolationError, mapDbError } from "@/shared/errors";
 import { formatearMedicoTexto, formatearPacienteTexto } from "../domain/preparacion";
 import { ensamblarDetallesReceta, formatearFormulaReceta, preparacionesDelAsiento, type ItemDelAsiento } from "../domain/asiento-receta";
-import { getAsientoSistemaDeReceta, insertAsientoContralorEgreso, insertAsientoRecetario, type RecetaContextoAsiento } from "../infrastructure/preparacion-repository";
+import {
+  getAsientoSistemaDeReceta,
+  insertAsientoContralorEgreso,
+  insertAsientoRecetario,
+  type RecetaContextoAsiento,
+} from "../infrastructure/asiento-repository";
 import { mensajeParaInvariante } from "../domain/mensajes-invariantes";
 import type { EgresoControlado } from "./confirmar-preparacion";
 

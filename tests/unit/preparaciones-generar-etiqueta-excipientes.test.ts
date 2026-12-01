@@ -16,7 +16,7 @@ const repoMock = vi.hoisted(() => ({
   insertEtiqueta: vi.fn(),
 }));
 
-vi.mock("@/modules/preparaciones/infrastructure/preparacion-repository", () => repoMock);
+vi.mock("@/modules/preparaciones/infrastructure/etiqueta-repository", () => repoMock);
 
 const { generarEtiquetaEnTx } = await import(
   "@/modules/preparaciones/application/generar-etiqueta"

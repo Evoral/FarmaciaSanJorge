@@ -35,11 +35,9 @@ import {
 } from "./fixtures";
 import type { AuthenticatedSession } from "@/shared/auth/session";
 import { dec } from "@/shared/decimal";
-import {
-  getLineasParaPreparacion,
-  insertReservas,
-  jornadaActualTenant,
-} from "@/modules/preparaciones/infrastructure/preparacion-repository";
+import { jornadaActualTenant } from "@/modules/preparaciones/infrastructure/preparacion-repository";
+import { getLineasParaPreparacion } from "@/modules/preparaciones/infrastructure/confirmacion-repository";
+import { insertReservas } from "@/modules/preparaciones/infrastructure/reserva-repository";
 import {
   confirmarPreparacionEnTx,
   planificarConsumoEnTx,

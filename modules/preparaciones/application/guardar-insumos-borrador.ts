@@ -8,7 +8,8 @@ import { DomainError, NotFoundError } from "@/shared/errors";
 import { decimalString, uuid } from "@/shared/validation";
 import { TIPOS_INSUMO } from "../domain/insumo";
 import { validarInsumosEnTx } from "./insumos-preparacion";
-import { getExcipienteBorrador, getFichaParaIniciar, getPreparacionActivaDeFicha, reemplazarInsumosBorrador } from "../infrastructure/preparacion-repository";
+import { getFichaParaIniciar, getPreparacionActivaDeFicha } from "../infrastructure/preparacion-repository";
+import { getExcipienteBorrador, reemplazarInsumosBorrador } from "../infrastructure/borrador-repository";
 
 export const INSUMOS_MAX = 30;
 

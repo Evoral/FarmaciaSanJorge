@@ -8,8 +8,8 @@ import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";
 import { DomainError, NotFoundError } from "@/shared/errors";
 import { motivoEtiquetaNoImprimible } from "../domain/etiqueta";
-import { getPreparacionParaEtiqueta, getEtiquetaParaImprimir as getEtiquetaParaImprimirRepo } from "../infrastructure/preparacion-repository";
-import type { EtiquetaParaImprimirDatos } from "../infrastructure/preparacion-repository";
+import { getPreparacionParaEtiqueta, getEtiquetaParaImprimir as getEtiquetaParaImprimirRepo } from "../infrastructure/etiqueta-repository";
+import type { EtiquetaParaImprimirDatos } from "../infrastructure/etiqueta-repository";
 
 export type { EtiquetaParaImprimirDatos };
 

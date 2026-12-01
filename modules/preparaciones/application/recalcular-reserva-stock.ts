@@ -21,15 +21,13 @@ import { pesadasDelPlan, reservasDelPlan, resumenDelPlan } from "./reservar-stoc
 import { guardarReservaExcipienteEnTx, partidasCandidatasExcipienteEnTx, replanificarExcipienteEnTx } from "./excipiente-preparacion";
 import { guardarReservaInsumosEnTx, partidasCandidatasInsumosEnTx, replanificarInsumosEnTx } from "./insumos-preparacion";
 import { autorizacionDePesadaReal } from "./co-firma-pesada-real";
+import { getPreparacionParaAccion, jornadaActualTenant, lockPreparacionParaAccion } from "../infrastructure/preparacion-repository";
 import {
   deleteReservasDePreparacion,
-  getPreparacionParaAccion,
   insertReservas,
-  jornadaActualTenant,
   listReservasDePreparacion,
-  lockPreparacionParaAccion,
   type ReservaDePreparacion,
-} from "../infrastructure/preparacion-repository";
+} from "../infrastructure/reserva-repository";
 
 const recalcularReservaStockInput = z.object({
   preparacionId: uuid,

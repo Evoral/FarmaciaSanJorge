@@ -17,16 +17,14 @@ import { reservasDelPlan } from "./reservar-stock-preparacion";
 import { guardarReservaExcipienteEnTx, partidasCandidatasExcipienteEnTx, partidasReservadasSinLineaEnTx, replanificarExcipienteEnTx } from "./excipiente-preparacion";
 import { guardarReservaInsumosEnTx, partidasCandidatasInsumosEnTx, replanificarInsumosEnTx } from "./insumos-preparacion";
 import {
-  deleteReservasDePreparacion,
   getPreparacionParaAccion,
-  getRecetaContextoAsiento,
-  insertReservas,
   jornadaActualTenant,
-  listReservasDePreparacion,
-  lockPartidasParaConfirmacion,
   lockPreparacionParaAccion,
   lockRecetaParaTransicion,
 } from "../infrastructure/preparacion-repository";
+import { getRecetaContextoAsiento } from "../infrastructure/asiento-repository";
+import { lockPartidasParaConfirmacion } from "../infrastructure/confirmacion-repository";
+import { deleteReservasDePreparacion, insertReservas, listReservasDePreparacion } from "../infrastructure/reserva-repository";
 
 const registrarPerdidaInternalInput = z.object({
   preparacionId: uuid,

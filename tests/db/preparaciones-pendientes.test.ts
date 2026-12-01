@@ -23,7 +23,7 @@ import {
   type ListRecetasPendientesFilter,
   type ListRecetasPendientesRow,
   type ListItemsPendientesRow,
-} from "@/modules/preparaciones/infrastructure/preparacion-repository";
+} from "@/modules/preparaciones/infrastructure/pendientes-queries";
 
 interface Escenario {
   ids: Record<string, string>;

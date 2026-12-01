@@ -9,7 +9,8 @@ import { MENSAJE_VENCIDA_REQUIERE_DT, estadoVencimientoPartida, textoPorVencer }
 import { diasAlertaVencimientoEnTx } from "@/modules/stock/application/dias-alerta-vencimiento";
 import { evaluarFichaDeItemEnTx } from "@/modules/elaboracion/application/estado-ficha";
 import { motivoEtiquetaNoImprimible } from "../domain/etiqueta";
-import { getMesesVencimientoPreparado, getRecetaDeToma, jornadaActualTenant } from "../infrastructure/preparacion-repository";
+import { getMesesVencimientoPreparado, jornadaActualTenant } from "../infrastructure/preparacion-repository";
+import { getRecetaDeToma } from "../infrastructure/toma-queries";
 import type {
   FichaDeItemToma as FichaDeItemTomaBase,
   ItemDeToma as ItemDeTomaBase,
@@ -17,7 +18,7 @@ import type {
   PreparacionDeItemToma as PreparacionDeItemTomaBase,
   RecetaDeToma as RecetaDeTomaBase,
   ReservaDeItemToma as ReservaDeItemTomaBase,
-} from "../infrastructure/preparacion-repository";
+} from "../infrastructure/toma-queries";
 import { asignacionDeLinea, cargarPartidasPorDroga, esLineaPesable } from "./partidas-para-pesar";
 import type { PartidaParaPesar } from "./partidas-para-pesar";
 

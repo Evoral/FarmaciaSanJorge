@@ -12,7 +12,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { MENSAJE_VENCIDA_REQUIERE_DT } from "@/modules/stock/domain/vencimiento-partida";
 import { proponerReparto } from "@/modules/stock/domain/reparto";
-import type { PartidaElegible } from "@/modules/preparaciones/infrastructure/preparacion-repository";
+import type { PartidaElegible } from "@/modules/preparaciones/infrastructure/confirmacion-repository";
 
 const TENANT_ID = "11111111-1111-1111-1111-111111111111";
 const DROGA_ID = "33333333-3333-4333-a333-333333333333";
@@ -26,6 +26,10 @@ const repo = vi.hoisted(() => ({
 vi.mock("@/modules/preparaciones/infrastructure/preparacion-repository", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/preparaciones/infrastructure/preparacion-repository")>()),
   jornadaActualTenant: repo.jornadaActualTenant,
+}));
+
+vi.mock("@/modules/preparaciones/infrastructure/confirmacion-repository", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/preparaciones/infrastructure/confirmacion-repository")>()),
   listPartidasElegiblesDroga: repo.listPartidasElegiblesDroga,
 }));
 
@@ -34,8 +38,8 @@ vi.mock("@/modules/stock/application/dias-alerta-vencimiento", () => ({
 }));
 
 const { cargarPartidasPorDroga, partidasDeLinea } = await import("@/modules/preparaciones/application/partidas-para-pesar");
-const { listPartidasElegiblesDroga } = await vi.importActual<typeof import("@/modules/preparaciones/infrastructure/preparacion-repository")>(
-  "@/modules/preparaciones/infrastructure/preparacion-repository",
+const { listPartidasElegiblesDroga } = await vi.importActual<typeof import("@/modules/preparaciones/infrastructure/confirmacion-repository")>(
+  "@/modules/preparaciones/infrastructure/confirmacion-repository",
 );
 
 function elegible(id: string, fechaVencimiento: string, reanalizada: boolean): PartidaElegible {

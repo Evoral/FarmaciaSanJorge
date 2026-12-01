@@ -7,7 +7,8 @@ import { can } from "@/shared/auth/authorize";
 import { DomainError, NotFoundError } from "@/shared/errors";
 import { uuid } from "@/shared/validation";
 import { dec } from "@/shared/decimal";
-import { getPreparacionParaAccion, listReservasDePreparacion } from "../infrastructure/preparacion-repository";
+import { getPreparacionParaAccion } from "../infrastructure/preparacion-repository";
+import { listReservasDePreparacion } from "../infrastructure/reserva-repository";
 import { construirDatosConfirmacion, type DatosConfirmacion, type EntradaReservada } from "./datos-confirmacion";
 
 const getRecalculoDeReservaInput = z.object({ preparacionId: uuid });

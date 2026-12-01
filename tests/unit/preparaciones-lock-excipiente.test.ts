@@ -33,6 +33,10 @@ const repo = {
 };
 
 vi.mock("@/modules/preparaciones/infrastructure/preparacion-repository", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/confirmacion-repository", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/reserva-repository", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/asiento-repository", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/insumos-repository", () => repo);
 
 const TENANT_ID = "00000000-0000-4000-a000-000000000001";
 const PREPARACION_ID = "11111111-1111-4111-a111-111111111111";

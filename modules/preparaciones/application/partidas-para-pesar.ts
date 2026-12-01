@@ -11,8 +11,9 @@ import { dec } from "@/shared/decimal";
 import { convertirCantidad, mismaMagnitud, type UnidadDeConversion } from "@/shared/decimal/convertir-unidad";
 import { factorDePartida, fisicoParaActivo } from "../domain/potencia";
 import { esPartidaCompatibleConLinea, partidasCompatiblesConLinea, repartirLinea } from "../domain/reparto-linea";
-import { jornadaActualTenant, listPartidasElegiblesDroga } from "../infrastructure/preparacion-repository";
-import type { PartidaElegible } from "../infrastructure/preparacion-repository";
+import { jornadaActualTenant } from "../infrastructure/preparacion-repository";
+import { listPartidasElegiblesDroga } from "../infrastructure/confirmacion-repository";
+import type { PartidaElegible } from "../infrastructure/confirmacion-repository";
 
 export interface PartidaParaPesar {
   id: string;

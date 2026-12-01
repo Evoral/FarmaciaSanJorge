@@ -333,7 +333,7 @@ export async function tiposElaboracionDePartidas(tx: Prisma.TransactionClient, t
 
 /**
  * The DT titular vigente on `jornada` (else the current titular), as the preparado's etiqueta prints him
- * (modules/preparaciones/infrastructure/preparacion-repository.ts#getDtTitularParaEtiqueta: modules only reach their own
+ * (modules/preparaciones/infrastructure/etiqueta-repository.ts#getDtTitularParaEtiqueta: modules only reach their own
  * infrastructure/, so the same query lives here).
  */
 async function getDtTitularEn(tx: Prisma.TransactionClient, tenantId: string, jornada: string): Promise<DatosEtiquetaLote["directorTecnico"]> {

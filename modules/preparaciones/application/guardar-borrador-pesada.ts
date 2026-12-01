@@ -6,13 +6,8 @@ import { z } from "zod";
 import { defineCommand, TipoAccion } from "@/shared/usecase";
 import { DomainError, NotFoundError } from "@/shared/errors";
 import { decimalString, uuid } from "@/shared/validation";
-import {
-  getDrogaDePartidas,
-  getLineaParaBorrador,
-  getPreparacionActivaDeFicha,
-  upsertBorradorPesada,
-  type PesadaBorrador,
-} from "../infrastructure/preparacion-repository";
+import { getPreparacionActivaDeFicha } from "../infrastructure/preparacion-repository";
+import { getDrogaDePartidas, getLineaParaBorrador, upsertBorradorPesada, type PesadaBorrador } from "../infrastructure/borrador-repository";
 
 const MOTIVO_MAX = 500;
 

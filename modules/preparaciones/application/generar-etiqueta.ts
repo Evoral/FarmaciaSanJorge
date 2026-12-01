@@ -8,7 +8,12 @@ import { defineCommand, TipoAccion } from "@/shared/usecase";
 import { DomainError, NotFoundError } from "@/shared/errors";
 import { uuid } from "@/shared/validation";
 import { armarContenidoEtiqueta, formatearContenidoEtiqueta, motivoEtiquetaNoImprimible } from "../domain/etiqueta";
-import { getPreparacionParaEtiqueta, getEtiquetaExistente, getIncluirExcipientesEnEtiqueta, insertEtiqueta } from "../infrastructure/preparacion-repository";
+import {
+  getPreparacionParaEtiqueta,
+  getEtiquetaExistente,
+  getIncluirExcipientesEnEtiqueta,
+  insertEtiqueta,
+} from "../infrastructure/etiqueta-repository";
 
 const generarEtiquetaInput = z.object({ preparacionId: uuid });
 

@@ -40,7 +40,7 @@ export function hashV2(campos: ReadonlyArray<string | null>): string {
  * must go through this helper instead: it pre-generates the asiento id,
  * inserts ONE detalle_asiento row against it, THEN inserts the asiento
  * itself with that id explicit (bypassing the `gen_random_uuid()` column
- * default) -- same order `modules/preparaciones/infrastructure/preparacion-repository.ts#insertAsientoRecetario`
+ * default) -- same order `modules/preparaciones/infrastructure/asiento-repository.ts#insertAsientoRecetario`
  * now uses.
  *
  * D8 (migration 0082): every NEW SISTEMA asiento is por receta -- no

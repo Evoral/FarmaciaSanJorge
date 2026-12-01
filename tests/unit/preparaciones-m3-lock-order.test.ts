@@ -56,7 +56,7 @@ function fakeSession(permiso: string): AuthenticatedSession {
 const callOrder: string[] = [];
 
 // ------------------------------------------------------------------------
-// Shared mock surface for modules/preparaciones/infrastructure/preparacion-repository.ts
+// Shared mock surface for modules/preparaciones/infrastructure/* repositories
 // ------------------------------------------------------------------------
 const lockFichaTecnicaParaIniciarMock = vi.fn(async (...args: unknown[]) => {
   void args;
@@ -222,7 +222,6 @@ vi.mock("@/modules/preparaciones/infrastructure/preparacion-repository", () => (
   setTomaDeReceta: vi.fn(async () => undefined),
   lockItemRecetaParaReserva: (...args: unknown[]) => lockItemRecetaParaReservaMock(...args),
   getPreparacionVivaDeItem: (...args: unknown[]) => getPreparacionVivaDeItemMock(...args),
-  listReservasDePreparacion: (...args: unknown[]) => listReservasDePreparacionMock(...args),
   getUltimaFichaDeItem: (...args: unknown[]) => getUltimaFichaDeItemMock(...args),
   getRecetaEstado: (...args: unknown[]) => getRecetaEstadoMock(...args),
   updateRecetaEstado: (...args: unknown[]) => updateRecetaEstadoMock(...args),
@@ -230,9 +229,14 @@ vi.mock("@/modules/preparaciones/infrastructure/preparacion-repository", () => (
   lockPreparacionParaAccion: (...args: unknown[]) => lockPreparacionParaAccionMock(...args),
   getPreparacionParaAccion: (...args: unknown[]) => getPreparacionParaAccionMock(...args),
   updatePreparacionDescartada: (...args: unknown[]) => updatePreparacionDescartadaMock(...args),
-  updatePreparacionConfirmada: (...args: unknown[]) => updatePreparacionConfirmadaMock(...args),
   jornadaActualTenant: (...args: unknown[]) => jornadaActualTenantMock(...args),
   getMesesVencimientoPreparado: (...args: unknown[]) => getMesesVencimientoPreparadoMock(...args),
+  listItemIdsDeReceta: (...args: unknown[]) => listItemIdsDeRecetaMock(...args),
+  listPreparacionesVivasDeItems: (...args: unknown[]) => listPreparacionesVivasDeItemsMock(...args),
+}));
+
+vi.mock("@/modules/preparaciones/infrastructure/confirmacion-repository", () => ({
+  updatePreparacionConfirmada: (...args: unknown[]) => updatePreparacionConfirmadaMock(...args),
   existeCierreParaJornada: (...args: unknown[]) => existeCierreParaJornadaMock(...args),
   getLineasParaPreparacion: (...args: unknown[]) => getLineasParaPreparacionMock(...args),
   listPartidasElegiblesDroga: (...args: unknown[]) => listPartidasElegiblesDrogaMock(...args),
@@ -240,12 +244,21 @@ vi.mock("@/modules/preparaciones/infrastructure/preparacion-repository", () => (
   getPartidasFrescas: (...args: unknown[]) => getPartidasFrescasMock(...args),
   insertEgresoPreparacion: (...args: unknown[]) => insertEgresoPreparacionMock(...args),
   getDrogaTipoControl: (...args: unknown[]) => getDrogaTipoControlMock(...args),
+  // Pesada real (migration 0088): the repository's own defaults.
+  getParametrosPesadaReal: vi.fn(async () => ({ precisionBalanza: "0.001", toleranciaPorcentaje: "5" })),
+  insertPesadaReal: vi.fn(async () => undefined),
+}));
+
+vi.mock("@/modules/preparaciones/infrastructure/reserva-repository", () => ({
+  listReservasDePreparacion: (...args: unknown[]) => listReservasDePreparacionMock(...args),
+  deleteReservasDePreparacion: vi.fn(async () => 0),
+}));
+
+vi.mock("@/modules/preparaciones/infrastructure/asiento-repository", () => ({
   getFechaActivacionContralor: (...args: unknown[]) => getFechaActivacionContralorMock(...args),
   insertAsientoRecetario: (...args: unknown[]) => insertAsientoRecetarioMock(...args),
   insertAsientoContralorEgreso: (...args: unknown[]) => insertAsientoContralorEgresoMock(...args),
   getRecetaContextoAsiento: (...args: unknown[]) => getRecetaContextoAsientoMock(...args),
-  listItemIdsDeReceta: (...args: unknown[]) => listItemIdsDeRecetaMock(...args),
-  listPreparacionesVivasDeItems: (...args: unknown[]) => listPreparacionesVivasDeItemsMock(...args),
   getAsientoSistemaDeReceta: (...args: unknown[]) => getAsientoSistemaDeRecetaMock(...args),
   // The fórmula de la prescripción: the ítem as prescribed plus the excipiente used (migration 0083).
   getItemPrescriptoDePreparacion: vi.fn(async () => ({
@@ -257,10 +270,9 @@ vi.mock("@/modules/preparaciones/infrastructure/preparacion-repository", () => (
     componentes: [{ drogaNombre: "Droga X", cantidad: "10", unidadSimbolo: "mg", modoExpresion: "POR_DOSIS", esPrincipioActivo: true }],
     excipiente: "Ludipress",
   })),
-  deleteReservasDePreparacion: vi.fn(async () => 0),
-  // Pesada real (migration 0088): the repository's own defaults.
-  getParametrosPesadaReal: vi.fn(async () => ({ precisionBalanza: "0.001", toleranciaPorcentaje: "5" })),
-  insertPesadaReal: vi.fn(async () => undefined),
+}));
+
+vi.mock("@/modules/preparaciones/infrastructure/insumos-repository", () => ({
   // No structured excipiente (migration 0092): the confirmation consumes no excipiente stock.
   getExcipienteDePreparacion: vi.fn(async () => null),
   // No material / insumos adicionales (migration 0110).

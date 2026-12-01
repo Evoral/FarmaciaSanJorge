@@ -8,15 +8,9 @@ import { NotFoundError } from "@/shared/errors";
 import { uuid } from "@/shared/validation";
 import { unidadesDelItem } from "../domain/excipiente-por-unidad";
 import { cantidadCapsulas } from "../domain/insumo";
-import {
-  getBorradoresDeFicha,
-  getExcipienteBorrador,
-  getFichaParaIniciar,
-  getFormaDeItemDeFicha,
-  listExcipientesParaToma,
-  listInsumosBorrador,
-  listInsumosParaToma,
-} from "../infrastructure/preparacion-repository";
+import { getFichaParaIniciar } from "../infrastructure/preparacion-repository";
+import { getBorradoresDeFicha, getExcipienteBorrador, listInsumosBorrador } from "../infrastructure/borrador-repository";
+import { getFormaDeItemDeFicha, listExcipientesParaToma, listInsumosParaToma } from "../infrastructure/insumos-repository";
 import { construirDatosConfirmacion, type DatosConfirmacion } from "./datos-confirmacion";
 
 const getConfirmacionDeFichaInput = z.object({ fichaTecnicaId: uuid });

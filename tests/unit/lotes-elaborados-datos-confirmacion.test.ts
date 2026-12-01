@@ -63,23 +63,35 @@ vi.mock("@/shared/db/transaction", () => ({
 
 vi.mock("@/modules/preparaciones/infrastructure/preparacion-repository", () => ({
   jornadaActualTenant: jornadaActualTenantMock,
+  getMesesVencimientoPreparado: getMesesVencimientoPreparadoMock,
+  getFichaParaIniciar: getFichaParaIniciarMock,
+  getPreparacionParaAccion: getPreparacionParaAccionMock,
+  getRecetaDePreparacion: getRecetaDePreparacionMock,
+}));
+
+vi.mock("@/modules/preparaciones/infrastructure/confirmacion-repository", () => ({
   getLineasParaPreparacion: getLineasParaPreparacionMock,
   getParametrosPesadaReal: getParametrosPesadaRealMock,
   listPartidasElegiblesDroga: listPartidasElegiblesDrogaMock,
   existeCierreParaJornada: existeCierreParaJornadaMock,
-  getMesesVencimientoPreparado: getMesesVencimientoPreparadoMock,
   listUnidadesFormato: listUnidadesFormatoMock,
-  getFichaParaIniciar: getFichaParaIniciarMock,
-  getBorradoresDeFicha: getBorradoresDeFichaMock,
-  getFormaDeItemDeFicha: getFormaDeItemDeFichaMock,
-  listExcipientesParaToma: listExcipientesParaTomaMock,
-  getExcipienteBorrador: getExcipienteBorradorMock,
-  listInsumosParaToma: listInsumosParaTomaMock,
-  listInsumosBorrador: listInsumosBorradorMock,
-  getPreparacionParaAccion: getPreparacionParaAccionMock,
-  getRecetaDePreparacion: getRecetaDePreparacionMock,
+}));
+
+vi.mock("@/modules/preparaciones/infrastructure/reserva-repository", () => ({
   listReservasDePreparacion: listReservasDePreparacionMock,
   listDrogasEquivalenciaManualDePreparacion: vi.fn(async () => []),
+}));
+
+vi.mock("@/modules/preparaciones/infrastructure/borrador-repository", () => ({
+  getBorradoresDeFicha: getBorradoresDeFichaMock,
+  getExcipienteBorrador: getExcipienteBorradorMock,
+  listInsumosBorrador: listInsumosBorradorMock,
+}));
+
+vi.mock("@/modules/preparaciones/infrastructure/insumos-repository", () => ({
+  getFormaDeItemDeFicha: getFormaDeItemDeFichaMock,
+  listExcipientesParaToma: listExcipientesParaTomaMock,
+  listInsumosParaToma: listInsumosParaTomaMock,
 }));
 
 vi.mock("@/modules/stock/application/dias-alerta-vencimiento", () => ({

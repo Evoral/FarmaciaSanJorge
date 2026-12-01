@@ -34,7 +34,7 @@ vi.mock("@/shared/auth/session", () => ({
   requireRecentReauth: vi.fn(),
 }));
 
-// Mocks for preparacion-repository
+// Mocks for preparaciones repositories
 const getFichaParaIniciarMock = vi.fn();
 const getPreparacionActivaDeFichaMock = vi.fn();
 const getExcipienteBorradorMock = vi.fn();
@@ -72,6 +72,10 @@ const repo = {
 };
 
 vi.mock("@/modules/preparaciones/infrastructure/preparacion-repository", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/confirmacion-repository", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/reserva-repository", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/borrador-repository", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/insumos-repository", () => repo);
 
 const TENANT_ID = "00000000-0000-4000-a000-000000000001";
 const USUARIO_ID = "11111111-1111-4111-a111-111111111111";
@@ -827,8 +831,8 @@ describe("excipiente & insumos cross-isolation regression", () => {
   const session = createSession();
 
   it("repository implementation: listReservasSinLinea and deleteReservasSinLinea filter strictly by drogaId", async () => {
-    const actualRepo = await vi.importActual<typeof import("@/modules/preparaciones/infrastructure/preparacion-repository")>(
-      "@/modules/preparaciones/infrastructure/preparacion-repository",
+    const actualRepo = await vi.importActual<typeof import("@/modules/preparaciones/infrastructure/reserva-repository")>(
+      "@/modules/preparaciones/infrastructure/reserva-repository",
     );
 
     const deleteManyMock = vi.fn(async (...args: unknown[]) => {

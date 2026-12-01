@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { defineCommand } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";
-import { marcarEtiquetaImpresa as marcarEtiquetaImpresaRepo } from "../infrastructure/preparacion-repository";
+import { marcarEtiquetaImpresa as marcarEtiquetaImpresaRepo } from "../infrastructure/etiqueta-repository";
 
 const marcarEtiquetaImpresaInput = z.object({ etiquetaId: uuid });
 

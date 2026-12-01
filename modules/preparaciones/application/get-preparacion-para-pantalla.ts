@@ -7,12 +7,8 @@ import { can } from "@/shared/auth/authorize";
 import { NotFoundError } from "@/shared/errors";
 import { uuid } from "@/shared/validation";
 import { hrefVolverDePreparacion } from "../domain/toma";
-import {
-  getPreparacionParaAccion,
-  getRecetaDePreparacion,
-  listDrogasEquivalenciaManualDePreparacion,
-  listReservasDePreparacion,
-} from "../infrastructure/preparacion-repository";
+import { getPreparacionParaAccion, getRecetaDePreparacion } from "../infrastructure/preparacion-repository";
+import { listDrogasEquivalenciaManualDePreparacion, listReservasDePreparacion } from "../infrastructure/reserva-repository";
 import { construirDatosConfirmacion, type DatosConfirmacion } from "./datos-confirmacion";
 
 export type { LineaPantalla } from "./datos-confirmacion";

@@ -9,8 +9,8 @@ import {
   listComponentesDePendientes,
   listItemsPendientesDeRecetas,
   listRecetasPendientes as listRecetasPendientesRepo,
-} from "../infrastructure/preparacion-repository";
-import type { ComponenteDePendiente, ItemPendienteFila, RecetaPendienteFila } from "../infrastructure/preparacion-repository";
+} from "../infrastructure/pendientes-queries";
+import type { ComponenteDePendiente, ItemPendienteFila, RecetaPendienteFila } from "../infrastructure/pendientes-queries";
 
 export type { ComponenteDePendiente };
 

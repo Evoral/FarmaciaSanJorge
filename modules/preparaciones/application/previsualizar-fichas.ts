@@ -9,7 +9,7 @@ import { itemInput } from "@/modules/recetas/application/crear-receta";
 import { mensajeNoFatal } from "@/modules/recetas/application/presupuestar-receta";
 import type { LineaDeFichaToma } from "./get-toma-receta";
 import type { UnidadDeConversion } from "@/shared/decimal/convertir-unidad";
-import { getUnidadesBaseDeDrogas } from "../infrastructure/preparacion-repository";
+import { getUnidadesBaseDeDrogas } from "../infrastructure/confirmacion-repository";
 import { asignacionDeLinea, cargarPartidasPorDroga, esLineaPesable, partidasDeLinea } from "./partidas-para-pesar";
 
 export type FichaPrevista = { ok: true; lineas: LineaDeFichaToma[] } | { ok: false; mensaje: string };

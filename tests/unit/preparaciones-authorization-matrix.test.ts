@@ -38,7 +38,7 @@ const ETIQUETA_ID = "55555555-5555-4555-a555-555555555555";
 // returns from) the handler instead of throwing a TypeError on an unmocked
 // call -- the assertion below only checks "did NOT throw AuthorizationError".
 // DB-shaped behavior is covered by tests/db and the m3-lock-order test.
-vi.mock("@/modules/preparaciones/infrastructure/preparacion-repository", () => ({
+const repo = vi.hoisted(() => ({
   jornadaActualTenant: vi.fn(async () => "2026-06-15"),
   lockFichaTecnicaParaIniciar: vi.fn(async () => true),
   getFichaParaIniciar: vi.fn(async () => ({ id: FICHA_ID, itemRecetaId: "item-1", recetaId: "receta-1", recetaEstado: "PENDIENTE_PREPARACION" })),
@@ -105,6 +105,15 @@ vi.mock("@/modules/preparaciones/infrastructure/preparacion-repository", () => (
   listPreparaciones: vi.fn(async () => ({ items: [], total: 0, zonaHoraria: "UTC" })),
   listRecetasPendientes: vi.fn(async () => ({ items: [], total: 0, zonaHoraria: "UTC" })),
 }));
+
+vi.mock("@/modules/preparaciones/infrastructure/preparacion-repository", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/confirmacion-repository", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/reserva-repository", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/asiento-repository", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/etiqueta-repository", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/listado-queries", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/pendientes-queries", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/insumos-repository", () => repo);
 
 await import("@/modules/preparaciones/application/iniciar-preparacion");
 await import("@/modules/preparaciones/application/descartar-preparacion");

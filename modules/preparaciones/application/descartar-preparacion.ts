@@ -9,13 +9,8 @@ import { defineCommand, TipoAccion } from "@/shared/usecase";
 import type { AuthenticatedSession } from "@/shared/auth/session";
 import { DomainError, NotFoundError } from "@/shared/errors";
 import { uuid, nonEmptyString } from "@/shared/validation";
-import {
-  lockPreparacionParaAccion,
-  getPreparacionParaAccion,
-  updatePreparacionDescartada,
-  deleteReservasDePreparacion,
-  listReservasDePreparacion,
-} from "../infrastructure/preparacion-repository";
+import { lockPreparacionParaAccion, getPreparacionParaAccion, updatePreparacionDescartada } from "../infrastructure/preparacion-repository";
+import { deleteReservasDePreparacion, listReservasDePreparacion } from "../infrastructure/reserva-repository";
 
 const descartarPreparacionInput = z.object({ preparacionId: uuid, motivo: nonEmptyString });
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { getLineasParaPreparacion } from "@/modules/preparaciones/infrastructure/preparacion-repository";
+import { getLineasParaPreparacion } from "@/modules/preparaciones/infrastructure/confirmacion-repository";
 import { dec } from "@/shared/decimal";
 
 describe("getLineasParaPreparacion sugerirDilucion", () => {
