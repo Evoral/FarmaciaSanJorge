@@ -6,11 +6,11 @@ import Link from "next/link";
 import { ArrowLeftRight, CircleAlert, Download, SearchX, X } from "lucide-react";
 import { kardexMovimientos } from "@/modules/stock/application/kardex-movimientos";
 import { KardexDrogaFiltro } from "@/modules/stock/ui/kardex-droga-filtro";
+import { formatCantidadYSaldo } from "@/modules/stock/ui/cantidad-movimiento";
 import { debeMostrarTabExistenciaInicial } from "@/modules/stock/application/cerrar-relevamiento-inicial";
 import { PartidasTabs } from "../partidas-tabs";
 import { MOTIVO_AJUSTE_LABELS } from "@/modules/stock/domain/partida";
 import { getCatalogoUnidades } from "@/modules/unidades/application/catalogo-unidades";
-import { formatCantidad } from "@/shared/format/cantidad";
 import { formatFechaHora, formatFechaIso } from "@/shared/format/fecha";
 import { Cantidad } from "@/shared/ui/cantidad";
 import { DateInput } from "@/shared/ui/date-input";
@@ -227,6 +227,9 @@ export default async function ReporteKardexPage({ searchParams }: ReporteKardexP
                     <th scope="col" className="px-2.5 py-2 text-right sm:px-3">
                       Cantidad
                     </th>
+                    <th scope="col" className="hidden px-3 py-2 text-right sm:table-cell">
+                      Saldo del lote
+                    </th>
                     <th scope="col" className="hidden px-3 py-2 lg:table-cell">
                       Motivo
                     </th>
@@ -236,7 +239,9 @@ export default async function ReporteKardexPage({ searchParams }: ReporteKardexP
                   </tr>
                 </thead>
                 <tbody>
-                  {result.items.map((mov) => (
+                  {result.items.map((mov) => {
+                    const { cantidad, saldo } = formatCantidadYSaldo(mov, catalogo);
+                    return (
                     <tr key={mov.id}>
                       <td className="hidden whitespace-nowrap px-3 py-2.5 font-mono text-xs tabular-nums sm:table-cell">{formatFechaHora(mov.registradoEn, result.zonaHoraria)}</td>
                       <td className="px-2.5 py-2.5 sm:px-3">
@@ -258,14 +263,21 @@ export default async function ReporteKardexPage({ searchParams }: ReporteKardexP
                         <ToneBadge tone={TONO_TIPO[mov.tipo] ?? "neutral"}>{etiquetaDe(TIPO_MOVIMIENTO_LABELS, mov.tipo)}</ToneBadge>
                       </td>
                       <td className="whitespace-nowrap px-2.5 py-2.5 text-right font-mono tabular-nums sm:px-3">
-                        <Cantidad valor={formatCantidad(mov.cantidad, { id: mov.unidadId, simbolo: mov.unidadSimbolo }, catalogo)} />
+                        <Cantidad valor={cantidad} />
+                        <span className="block text-xs text-zinc-500 sm:hidden">
+                          Saldo <Cantidad valor={saldo} />
+                        </span>
+                      </td>
+                      <td className="hidden whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-zinc-600 sm:table-cell">
+                        <Cantidad valor={saldo} />
                       </td>
                       <td className="hidden px-3 py-2.5 lg:table-cell">{mov.motivoAjuste ? etiquetaDe(MOTIVO_AJUSTE_LABELS, mov.motivoAjuste) : (mov.observacion ?? <span className="text-zinc-400">-</span>)}</td>
                       <td className="hidden px-3 py-2.5 md:table-cell">
                         {mov.registradoPorNombre} {mov.registradoPorApellido}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

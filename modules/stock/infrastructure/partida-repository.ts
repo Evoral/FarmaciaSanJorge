@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { OrigenPartida, TipoMovimiento, MotivoAjuste as PrismaMotivoAjuste } from "@/generated/prisma/enums";
 import { DomainError } from "@/shared/errors";
 import { DIAS_ALERTA_VENCIMIENTO_PARTIDA_DEFAULT, type OrdenStockDrogas } from "../domain/partida";
+import { TIPOS_MOVIMIENTO_QUE_SUMAN } from "../domain/movimiento";
 import { rangoDeJornadas } from "@/shared/time/jornada";
 import { drogaCoincideSql, sinonimoCoincidenteSql } from "@/shared/db/busqueda-droga";
 import { ETIQUETA_ELABORADO_EN_FARMACIA, ETIQUETA_SIN_PROVEEDOR, etiquetaSinProveedor } from "@/shared/labels/enum-labels";
@@ -975,6 +976,8 @@ export interface KardexItem {
   autorizadoPorNombre: string | null;
   autorizadoPorApellido: string | null;
   registradoEn: Date;
+  /** The partida's balance right after this movement, in the droga unidad base. */
+  saldoLote: string;
 }
 
 export interface KardexFilter {
@@ -1018,7 +1021,7 @@ export async function kardexMovimientos(tx: Prisma.TransactionClient, filter: Ka
   const total = await tx.movimientoStock.count({ where });
   const rows = await tx.movimientoStock.findMany({
     where,
-    orderBy: [{ registradoEn: "desc" }],
+    orderBy: [{ registradoEn: "desc" }, { id: "desc" }],
     skip,
     take: filter.pageSize,
     select: {
@@ -1034,6 +1037,8 @@ export async function kardexMovimientos(tx: Prisma.TransactionClient, filter: Ka
       autorizadoPor: { select: { nombre: true, apellido: true } },
     },
   });
+
+  const saldos = await saldosLoteTrasMovimientos(tx, filter.tenantId, rows);
 
   return {
     items: rows.map((row) => ({
@@ -1052,11 +1057,39 @@ export async function kardexMovimientos(tx: Prisma.TransactionClient, filter: Ka
       autorizadoPorNombre: row.autorizadoPor?.nombre ?? null,
       autorizadoPorApellido: row.autorizadoPor?.apellido ?? null,
       registradoEn: row.registradoEn,
+      saldoLote: saldos.get(row.id) ?? "0",
     })),
     total,
     page: filter.page,
     pageSize: filter.pageSize,
   };
+}
+
+/**
+ * Running balance over the partida's whole history, computed before any date/tipo filter so a filtered page still
+ * shows the real balance. Same order as the kardex page (registrado_en, then id for movements of one transaction).
+ */
+async function saldosLoteTrasMovimientos(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  movimientos: readonly { id: string; partidaId: string }[],
+): Promise<Map<string, string>> {
+  if (movimientos.length === 0) return new Map();
+  const ids = movimientos.map((m) => m.id);
+  const partidaIds = [...new Set(movimientos.map((m) => m.partidaId))];
+  const tiposQueSuman = [...TIPOS_MOVIMIENTO_QUE_SUMAN];
+  const rows = await tx.$queryRaw<{ id: string; saldo: string }[]>`
+    SELECT s.id, s.saldo::text AS saldo
+    FROM (
+      SELECT m.id,
+        sum(CASE WHEN m.tipo::text = ANY(${tiposQueSuman}::text[]) THEN m.cantidad ELSE -m.cantidad END)
+          OVER (PARTITION BY m.partida_id ORDER BY m.registrado_en, m.id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS saldo
+      FROM fsj.movimiento_stock m
+      WHERE m.tenant_id = ${tenantId}::uuid AND m.partida_id = ANY(${partidaIds}::uuid[])
+    ) s
+    WHERE s.id = ANY(${ids}::uuid[])
+  `;
+  return new Map(rows.map((row) => [row.id, row.saldo]));
 }
 
 // `/stock/ajustes`: date filters use `fsj.jornada_de(registrado_en, tenant.zona_horaria)` (pharmacy business day, never UTC).

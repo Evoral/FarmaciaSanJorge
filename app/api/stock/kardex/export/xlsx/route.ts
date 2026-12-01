@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { exportarKardexXlsx, MAX_EXPORT_ROWS } from "@/modules/stock/application/reporte-kardex";
 import { MOTIVO_AJUSTE_LABELS } from "@/modules/stock/domain/partida";
+import { cantidadConSigno } from "@/modules/stock/domain/movimiento";
 import { TIPO_MOVIMIENTO_LABELS, etiquetaDe } from "@/shared/labels/enum-labels";
 import { XLSX_CONTENT_TYPE, XlsxReport, type XlsxReportOptions } from "@/shared/xlsx/xlsx-report";
 import { getLogoTenant, getMarcaTenant } from "@/modules/farmacia/application/get-marca-tenant";
@@ -63,6 +64,7 @@ export async function GET(request: Request): Promise<Response> {
       { header: "Lote", width: 14 },
       { header: "Tipo", width: 22 },
       { header: "Cantidad", width: 12, format: "decimal" },
+      { header: "Saldo del lote", width: 14, format: "decimal" },
       { header: "Unidad", width: 8 },
       { header: "Motivo de ajuste", width: 20 },
       { header: "Observación", width: 32, wrap: true },
@@ -76,7 +78,8 @@ export async function GET(request: Request): Promise<Response> {
       item.drogaNombre,
       item.lote,
       etiquetaDe(TIPO_MOVIMIENTO_LABELS, item.tipo),
-      item.cantidad,
+      cantidadConSigno(item.tipo, item.cantidad),
+      item.saldoLote,
       item.unidadSimbolo,
       item.motivoAjuste ? etiquetaDe(MOTIVO_AJUSTE_LABELS, item.motivoAjuste) : null,
       item.observacion,

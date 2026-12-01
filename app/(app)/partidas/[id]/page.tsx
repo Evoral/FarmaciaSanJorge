@@ -19,6 +19,7 @@ import { getCatalogoUnidades } from "@/modules/unidades/application/catalogo-uni
 import { formatCantidad, formatCantidadesFila, formatNumero } from "@/shared/format/cantidad";
 import { valorPotencia } from "@/shared/format/potencia";
 import { Cantidad } from "@/shared/ui/cantidad";
+import { formatCantidadYSaldo } from "@/modules/stock/ui/cantidad-movimiento";
 import { TIPO_MOVIMIENTO_LABELS, etiquetaDe } from "@/shared/labels/enum-labels";
 import { PageHeader } from "@/shared/ui/page-header";
 import { EmptyState } from "@/shared/ui/empty-state";
@@ -311,6 +312,9 @@ export default async function PartidaDetallePage({ params, searchParams }: Parti
                       <th scope="col" className="px-3 py-2 text-right">
                         Cantidad
                       </th>
+                      <th scope="col" className="hidden px-3 py-2 text-right sm:table-cell">
+                        Saldo
+                      </th>
                       <th scope="col" className="hidden px-3 py-2 md:table-cell">
                         Motivo
                       </th>
@@ -320,7 +324,9 @@ export default async function PartidaDetallePage({ params, searchParams }: Parti
                     </tr>
                   </thead>
                   <tbody>
-                    {kardex.items.map((mov) => (
+                    {kardex.items.map((mov) => {
+                      const { cantidad, saldo } = formatCantidadYSaldo(mov, catalogo);
+                      return (
                       <tr key={mov.id}>
                         <td className="hidden whitespace-nowrap px-5 py-2.5 tabular-nums sm:table-cell">{formatFechaHora(mov.registradoEn, kardex.zonaHoraria)}</td>
                         <td className="px-3 py-2.5">
@@ -335,7 +341,13 @@ export default async function PartidaDetallePage({ params, searchParams }: Parti
                           </span>
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono font-medium text-zinc-900 tabular-nums">
-                          <Cantidad valor={formatCantidad(mov.cantidad, { id: mov.unidadId, simbolo: mov.unidadSimbolo }, catalogo)} />
+                          <Cantidad valor={cantidad} />
+                          <span className="block text-xs font-normal text-zinc-500 sm:hidden">
+                            Saldo <Cantidad valor={saldo} />
+                          </span>
+                        </td>
+                        <td className="hidden whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-zinc-600 sm:table-cell">
+                          <Cantidad valor={saldo} />
                         </td>
                         <td className="hidden max-w-[28ch] break-words px-3 py-2.5 text-zinc-700 md:table-cell">
                           {mov.motivoAjuste ?? mov.observacion ?? <Vacio label="Sin motivo" />}
@@ -351,7 +363,8 @@ export default async function PartidaDetallePage({ params, searchParams }: Parti
                           ) : null}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
