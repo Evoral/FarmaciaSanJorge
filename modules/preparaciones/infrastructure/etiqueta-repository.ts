@@ -2,6 +2,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { EstadoReceta } from "@/generated/prisma/enums";
 import { jornadaDe } from "@/shared/time/jornada";
 import type { DatosEtiqueta } from "../domain/etiqueta";
+import { asientoSistemaDe } from "../domain/asiento-receta";
 import { simboloParaMostrar } from "@/modules/elaboracion/domain/concentracion";
 import { listInsumosDePreparacion } from "./insumos-repository";
 
@@ -20,11 +21,6 @@ export interface PreparacionParaEtiqueta extends DatosEtiqueta {
   recetaEstado: EstadoReceta;
   /** True when the preparación's SISTEMA asiento was ANULADO or rectificado. */
   asientoSinEfecto: boolean;
-}
-
-/** A preparación's SISTEMA asiento is either its legacy per-ítem one or the por-receta one, never both (INV-P04). */
-export function asientoSistemaDe<A>(prep: { asientosRecetario: readonly A[]; asientoPreparacion: { asiento: A } | null }): A | undefined {
-  return prep.asientosRecetario[0] ?? prep.asientoPreparacion?.asiento;
 }
 
 const SELECT_ASIENTO_ETIQUETA = {

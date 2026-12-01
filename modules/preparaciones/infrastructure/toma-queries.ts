@@ -4,7 +4,7 @@ import type { UnidadDeConversion } from "@/shared/decimal/convertir-unidad";
 import { ordenarComponentes } from "@/modules/elaboracion/domain/orden-componentes";
 import { simboloParaMostrar } from "@/modules/elaboracion/domain/concentracion";
 import { textoExcipienteUsado } from "./borrador-repository";
-import { asientoSistemaDe } from "./etiqueta-repository";
+import { asientoSistemaDe } from "../domain/asiento-receta";
 import { zonaHorariaTenant } from "./filtro-receta-sql";
 import type { ComponenteDePendiente } from "./pendientes-queries";
 

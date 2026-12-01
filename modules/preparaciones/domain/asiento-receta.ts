@@ -55,3 +55,8 @@ export function validarConfirmacionIndividual(items: readonly ItemDeRecetaParaCo
     throw new DomainError(MENSAJE_RECETA_CON_VARIOS_ITEMS);
   }
 }
+
+/** A preparación's SISTEMA asiento is either its legacy per-ítem one or the por-receta one, never both (INV-P04). */
+export function asientoSistemaDe<A>(prep: { asientosRecetario: readonly A[]; asientoPreparacion: { asiento: A } | null }): A | undefined {
+  return prep.asientosRecetario[0] ?? prep.asientoPreparacion?.asiento;
+}
