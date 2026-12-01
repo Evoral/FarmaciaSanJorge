@@ -8,7 +8,7 @@ Revertir el commit de la feature. Toca:
 
 - `modules/entregas/application/anular-entrega.ts` (nuevo), `modules/entregas/domain/entrega.ts` (`puedeAnularEntrega`, `validarAnularEntrega`), `modules/entregas/infrastructure/entrega-repository.ts` (`moverEntregaAAnuladas`, `desmarcarRecetaPagada`, `recetaEstaArchivada`).
 - `modules/entregas/ui/actions.ts` (`anularEntregaAction`), `modules/entregas/ui/anular-entrega-form.tsx` (nuevo).
-- `app/(app)/recetas/[id]/page.tsx` (panel "Entrega") y `RecetaDetalle.archivada` en `modules/recetas/infrastructure/receta-repository.ts`.
+- `app/(app)/recetas/[id]/page.tsx` (panel "Entrega") y `RecetaDetalle.archivada` en `modules/recetas/infrastructure/detalle-queries.ts`.
 - `prisma/schema.prisma` (modelo `EntregaAnulada`).
 
 Revertir el código primero: sin él, nadie llama a la transición hacia atrás.

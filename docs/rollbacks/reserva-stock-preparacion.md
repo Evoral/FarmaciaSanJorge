@@ -66,14 +66,16 @@ depends on a reserva, so nothing else is lost.
 ## Edited files (revert the reserva hunks)
 
 - `prisma/schema.prisma` (`ReservaStock` model).
-- `modules/preparaciones/infrastructure/preparacion-repository.ts`
-  (`reservadoPorOtrasSql` in `listPartidasElegiblesDroga`/`getPartidasFrescas`,
-  reserva functions, `reservas`/`etiquetaGenerada` in the toma read).
-- `modules/preparaciones/application/confirmar-preparacion.ts`
-  (`planificarConsumoEnTx` extraction, `comoErrorDeDominio`, reserva deletion).
+- `modules/preparaciones/infrastructure/confirmacion-repository.ts`
+  (`reservadoPorOtrasSql` in `listPartidasElegiblesDroga`/`getPartidasFrescas`),
+  `modules/preparaciones/infrastructure/reserva-repository.ts` (reserva functions),
+  `modules/preparaciones/infrastructure/toma-queries.ts` (`reservas`/`etiquetaGenerada` in the toma read).
+- `modules/preparaciones/application/planificar-consumo.ts`
+  (`planificarConsumoEnTx` extraction, `comoErrorDeDominio`),
+  `modules/preparaciones/application/confirmar-preparacion.ts` (reserva deletion).
 - `modules/preparaciones/application/{descartar-preparacion,generar-etiqueta,datos-confirmacion,get-preparacion-para-pantalla,get-toma-receta,get-confirmacion-de-ficha,iniciar-preparacion,partidas-para-pesar}.ts`.
 - `modules/preparaciones/domain/toma.ts` (RESERVADA state, labels, cancel message).
-- `modules/preparaciones/ui/{actions.ts,confirmar-form.tsx,continuar-preparacion-dialog.tsx,imprimir-etiqueta-dialog.tsx}`.
+- `modules/preparaciones/ui/{actions.ts,confirmar-form/confirmar-form.tsx,confirmar-form/elegir-lotes.tsx,continuar-preparacion-dialog.tsx,imprimir-etiqueta-dialog.tsx}`.
 - `app/(app)/preparaciones/recetas/[recetaId]/page.tsx`.
 - `modules/stock/application/registrar-ajuste.ts` (`registrarAjusteEnTx` extraction, reserva check),
   `modules/stock/application/verificar-co-firma-dt.ts` (`verificarCoFirmaDtEnTx`),
@@ -109,7 +111,7 @@ route (`/api/preparaciones/[id]/etiqueta/pdf`): no route or PDF code to revert.
   back to `confirmarReservaStockAction`), `reserva-acciones.tsx` (`EtiquetasDeReceta` back to
   `EtiquetaDeItem`), `imprimir-etiqueta-dialog.tsx` (`SeleccionarEtiquetasDialog`), the toma page
   (the bar below the ítems, the per-ítem button in each footer, the PREPARADA redirect), and the
-  "Imprimir etiquetas" copy in `confirmar-preparacion.ts`, `confirmar-form.tsx`, `actions.ts`
+  "Imprimir etiquetas" copy in `confirmar-preparacion.ts`, `confirmar-form/confirmar-form.tsx`, `actions.ts`
   (reservar message), `app/(app)/preparaciones/[id]/page.tsx` and `openspec/specs/vencimiento-preparado/spec.md` (R8).
 - The libro's "Receta Nº" column (`modules/libro/infrastructure/{asiento-repository,libro-pdf}.ts`,
   `app/(app)/libro/page.tsx`) is display-only and independent: revert it separately if wanted.
@@ -127,7 +129,7 @@ Spec: `openspec/specs/reserva-stock-preparacion/spec.md`. One schema change, mig
    migration folder and apply it. Nothing is lost.
 
 Files: `modules/preparaciones/application/{confirmar-preparacion,reservar-stock-preparacion,recalcular-reserva-stock (was modificar-reserva-stock),get-recalculo-de-reserva (was get-modificacion-de-reserva),registrar-perdida-reserva,confirmar-desde-reservas,datos-confirmacion,iniciar-preparacion,descartar-preparacion,generar-etiqueta,get-etiqueta-para-imprimir,imprimir-etiqueta-pdf,get-toma-receta,partidas-para-pesar,previsualizar-fichas}.ts`,
-`modules/preparaciones/domain/{reparto-linea (new),etiqueta}.ts`, `modules/preparaciones/infrastructure/preparacion-repository.ts`,
-`modules/preparaciones/ui/{actions.ts,confirmar-form.tsx,continuar-preparacion-dialog.tsx,reserva-acciones.tsx}`,
+`modules/preparaciones/domain/{reparto-linea (new),etiqueta}.ts`, `modules/preparaciones/infrastructure/{confirmacion,reserva}-repository.ts`,
+`modules/preparaciones/ui/{actions.ts,confirmar-form/confirmar-form.tsx,confirmar-form/elegir-lotes.tsx,continuar-preparacion-dialog.tsx,reserva-acciones.tsx}`,
 `modules/elaboracion/application/{estado-ficha (new),generar-ficha-tecnica}.ts`, `modules/elaboracion/infrastructure/ficha-repository.ts`,
 `modules/recetas/domain/anulacion.ts`, the toma page, `/preparaciones/[id]` page and the ficha técnica page.

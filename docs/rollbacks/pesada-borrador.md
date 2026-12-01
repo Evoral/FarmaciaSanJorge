@@ -14,13 +14,13 @@ Spec: `openspec/specs/pesada-real/spec.md` P8-P12. Migration 0090.
 
 ### New files (delete on rollback)
 - `modules/preparaciones/application/guardar-borrador-pesada.ts`
-- `modules/preparaciones/ui/pesaje-en-toma.tsx`
+- `modules/preparaciones/ui/pesaje-en-toma/` (`pesaje-contexto.tsx`, `borradores.ts`, `pesaje-tabla.tsx`, `excipiente.tsx`, `insumos.tsx`, `marcar-preparada-dialog.tsx`)
 
 ### Changed code
-- `modules/preparaciones/infrastructure/preparacion-repository.ts`: `getBorradoresDeFicha`, `getLineaParaBorrador`, `getDrogaDePartidas`, `upsertBorradorPesada`.
+- `modules/preparaciones/infrastructure/borrador-repository.ts`: `getBorradoresDeFicha`, `getLineaParaBorrador`, `getDrogaDePartidas`, `upsertBorradorPesada`.
 - `modules/preparaciones/application/get-confirmacion-de-ficha.ts`: the draft as each línea's `reserva`.
 - `modules/preparaciones/ui/actions.ts`: `guardarBorradorPesadaAction`.
-- `modules/preparaciones/ui/confirmar-form.tsx`: plan/tolerance helpers exported.
+- `modules/preparaciones/ui/linea-pantalla.utils.ts`: plan/tolerance helpers exported.
 - `modules/preparaciones/ui/lineas-ficha-tabla.tsx`: `conExceso` (exceso column hidden when unused), shared pieces exported.
 - `app/(app)/preparaciones/recetas/[recetaId]/page.tsx`: loads the data per Pendiente ítem, renders the pesada en la ficha.
 

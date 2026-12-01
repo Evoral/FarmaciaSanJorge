@@ -31,10 +31,10 @@ The feature has a **schema change** (migration `prisma/migrations/20261104140000
   - `modules/drogas/ui/droga-form.tsx`: remove `sugerirDilucion` from `DrogaFormProps["droga"]`, hidden input `sugerirDilucionEnviado`, and the switch "Sugerir siempre un lote diluido".
   - (Note: the "tiene fórmula" switch in `modules/drogas/ui/formula-editor.tsx` is UI only and may stay).
 - `modules/preparaciones/**`:
-  - `modules/preparaciones/infrastructure/preparacion-repository.ts`: remove `sugerirDilucion` from `LineaParaPantalla` and the droga query in `getLineasParaPreparacion`.
-  - `modules/preparaciones/ui/confirmar-form.tsx`: remove `sugerirDilucion` from `PesadaDeLinea`, remove its calculation in `pesadaDeLinea`, and revert `AvisoBajoLaBalanza` condition back to `pesadas[indice]?.bajoLaBalanza` (removing the `sugerencia` prop).
+  - `modules/preparaciones/infrastructure/confirmacion-repository.ts`: remove `sugerirDilucion` from `LineaParaPantalla` and the droga query in `getLineasParaPreparacion`.
+  - `modules/preparaciones/ui/linea-pantalla.utils.ts`: remove `sugerirDilucion` from `PesadaDeLinea` and its calculation in `pesadaDeLinea`; `modules/preparaciones/ui/confirmar-form/confirmar-form.tsx`: revert `AvisoBajoLaBalanza` condition back to `pesadas[indice]?.bajoLaBalanza` (removing the `sugerencia` prop).
   - `modules/preparaciones/ui/aviso-bajo-la-balanza.tsx`: remove `sugerencia` prop from `AvisoBajoLaBalanzaProps` and `AvisoBajoLaBalanza`, reverting alert styling and text back to warning only.
-  - `modules/preparaciones/ui/pesaje-en-toma.tsx`: revert `AvisoBajoLaBalanza` condition back to `pesada?.bajoLaBalanza` (removing the `sugerencia` prop).
+  - `modules/preparaciones/ui/pesaje-en-toma/pesaje-tabla.tsx`: revert `AvisoBajoLaBalanza` condition back to `pesada?.bajoLaBalanza` (removing the `sugerencia` prop).
 - Specs:
   - `openspec/changes/lotes-elaborados/specs/pesada-real/spec.md`: remove Requirement P14 ("Droga that always suggests a diluted lot") and its scenarios.
   - `openspec/changes/lotes-elaborados/specs/elaboracion-lote/spec.md`: revert the switch mention in Requirement EL3 ("Fórmula").

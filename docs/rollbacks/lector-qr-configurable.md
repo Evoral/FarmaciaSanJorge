@@ -18,7 +18,7 @@ the row. Reverting the code first avoids an administrator getting "El parámetro
 ## Code
 
 - `modules/recetas/domain/modo-lector-qr.ts`, `modules/recetas/application/get-modo-lector-qr.ts`,
-  `getModoLectorQrFarmacia` in `modules/recetas/infrastructure/receta-repository.ts`.
+  `getModoLectorQrFarmacia` in `modules/recetas/infrastructure/formulario-queries.ts`.
 - `modules/recetas/ui/preferencia-lector-qr.ts`, `modules/recetas/ui/importar-receta-qr.tsx`,
   `modules/recetas/ui/nueva-receta.tsx`, `app/(app)/recetas/nuevo/page.tsx`.
 - `modules/parametros` (the `OPCION` parametro type: registry, list, form, edit) and

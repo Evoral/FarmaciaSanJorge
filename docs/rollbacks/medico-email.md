@@ -30,14 +30,14 @@ The feature has a **schema change** (migration `prisma/migrations/20261104120000
   - `modules/medicos/ui/actions.ts`: remove `email` extraction and versioning in `crearMedicoAction` and `editarMedicoAction`.
   - `modules/medicos/ui/medico-form.tsx`: remove `email` field and hidden `versionEmail` input.
 - Importación de recetas:
-  - `modules/recetas/domain/receta-pdf-parser.ts`: remove `email` from `BorradorMedico` and revert `leerContactoMedico` (keeping `separarContactoMedico`).
+  - `modules/recetas/domain/borrador-receta.ts`: remove `email` from `BorradorMedico`; `modules/recetas/domain/receta-pdf-parser.ts`: revert `leerContactoMedico` (keeping `separarContactoMedico`).
   - `modules/recetas/domain/receta-rcta-json.ts`: revert `leerContactoMedico` back to `separarContactoMedico` and remove `email` mapping.
   - `modules/recetas/domain/receta-misrx.ts`: remove `email: null` from `borradorMedico`.
   - `modules/recetas/domain/importacion-receta.ts`: remove `email` from `CAMPOS_MEDICO_IMPORTABLES` and `ETIQUETAS_CAMPOS_IMPORTABLES`.
   - `modules/recetas/application/importar-receta.ts`: remove `email` handling when completing existing médicos and creating new ones.
   - `modules/recetas/application/leer-receta-pdf.ts`: remove `email` from borrador mapping.
   - `modules/recetas/infrastructure/importacion-repository.ts`: remove `email` from medico lookup/creation/update.
-  - `modules/recetas/ui/receta-form.tsx`: remove `email` references.
+  - `modules/recetas/ui/receta-form/{receta-form.tsx,encabezado.tsx}`: remove `email` references.
 - Specs:
   - `openspec/specs/importacion-receta-pdf/spec.md`: revert footer contact rule, completion rule and email scenario.
   - `openspec/specs/importacion-receta-qr/spec.md`: revert `lugarAtencion` contact rule and scenario.

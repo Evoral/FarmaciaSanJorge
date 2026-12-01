@@ -33,7 +33,7 @@ The feature has **NO schema change**: it is a code-only revert (no `.down.sql` m
 - `modules/recetas/**`:
   - `modules/recetas/application/importar-receta.ts`: in `resolverPaciente`, remove the mandatory DNI check on new paciente alta (`!datos.dni`) and the duplicate DNI error (`Ya existe un paciente con ese DNI: volvé a leer la receta para usarlo.`).
   - `modules/recetas/ui/paciente-picker.tsx`: revert `required` attribute on the quick-create DNI input.
-  - `modules/recetas/ui/receta-form.tsx`: remove `pacienteNuevo.dni` state, its mapping to `datos.dni`, and the conditional DNI input field (`borrador.paciente.dni ? null : ...`).
+  - `modules/recetas/ui/receta-form/receta-form.tsx`: remove `pacienteNuevo.dni` state and its mapping to `datos.dni`; `modules/recetas/ui/receta-form/encabezado.tsx`: remove the conditional DNI input field (`borrador.paciente.dni ? null : ...`).
     **Important:** the container query layout conversions (`@container`, `@sm:grid-cols-2`, `@lg:grid-cols-2`, `@3xl:grid-cols-2`, `@5xl:grid-cols-[...]`) introduced in the same commit are responsive layout fixes and **must stay**.
 - `modules/usuarios/**`:
   - `modules/usuarios/application/crear-usuario.ts`: remove `normalizarDni` and `dniValido` validation on usuario DNI.

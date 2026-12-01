@@ -64,10 +64,10 @@ show the canonical name again. Also drops `droga_alias_tenant_id_droga_key`.
 
 - `prisma/schema.prisma`: `ComponenteItemReceta.drogaAliasId` / `drogaAlias` / its index, `DrogaAlias.componentes` and `@@unique([tenantId, id, drogaId])`.
 - `shared/ui/combobox.tsx` (`textoDe`, the selected value's synonym + hint), `shared/ui/sinonimo-hint.tsx` (`NombrePrincipalHint`), `shared/db/busqueda-droga.ts` (`sinonimoCoincidenteSql`'s `columna`).
-- `modules/recetas/infrastructure/receta-repository.ts` (`DrogaOpcion.sinonimoId`, `getSinonimosParaComponentes`, `listSinonimosGuardadosDeReceta`, `NuevoComponenteInput.drogaAliasId`, `ComponenteDetalle.drogaAliasId` / `sinonimo`), `modules/recetas/domain/receta.ts` (`ComponenteInput.drogaAliasId`, `NombresParaResumen.sinonimos`), `modules/recetas/domain/importacion-receta.ts` (`AliasDroga.id` / `texto`, `MatchDroga.aliasId` / `sinonimo`, `ComponenteVistaPrevia.drogaAliasId` / `sinonimo`), `modules/recetas/infrastructure/importacion-repository.ts` (`listAliasesVigentes` select).
+- `modules/recetas/infrastructure/formulario-queries.ts` (`DrogaOpcion.sinonimoId`, `getSinonimosParaComponentes`, `listSinonimosGuardadosDeReceta`), `modules/recetas/infrastructure/receta-repository.ts` (`NuevoComponenteInput.drogaAliasId`), `modules/recetas/infrastructure/detalle-queries.ts` (`ComponenteDetalle.drogaAliasId` / `sinonimo`), `modules/recetas/domain/receta.ts` (`ComponenteInput.drogaAliasId`, `NombresParaResumen.sinonimos`), `modules/recetas/domain/importacion-receta.ts` (`AliasDroga.id` / `texto`, `MatchDroga.aliasId` / `sinonimo`, `ComponenteVistaPrevia.drogaAliasId` / `sinonimo`), `modules/recetas/infrastructure/importacion-repository.ts` (`listAliasesVigentes` select).
 - `modules/recetas/application/crear-receta.ts`, `editar-receta.ts`, `importar-receta.ts` (synonym validation, `equivalencias[].componentes`, aliases written before the receta), `leer-receta-pdf.ts`.
-- `modules/recetas/ui/droga-picker.tsx` (`DrogaElegida`, `selectedSinonimo`), `receta-form.tsx`, `receta-form-inicial.ts`, `componentes-tabla.tsx`.
-- `modules/preparaciones/infrastructure/preparacion-repository.ts` (`ComponenteDePendiente.sinonimo`, `listComponentesDePendientesSql`, the toma read).
+- `modules/recetas/ui/droga-picker.tsx` (`DrogaElegida`, `selectedSinonimo`), `receta-form/{receta-form-estado.ts,item-receta.tsx}`, `receta-form-inicial.ts`, `componentes-tabla.tsx`.
+- `modules/preparaciones/infrastructure/pendientes-queries.ts` (`ComponenteDePendiente.sinonimo`, `listComponentesDePendientesSql`), `modules/preparaciones/infrastructure/toma-queries.ts` (the toma read).
 - `modules/stock/ui/importar-factura-form.tsx` (line matched through a synonym).
 - `openspec/specs/sinonimos-droga/spec.md` ("Nombre elegido al cargar", R9/R10, scenarios 11-14).
 
@@ -79,7 +79,7 @@ show the canonical name again. Also drops `droga_alias_tenant_id_droga_key`.
 - `modules/drogas/ui/actions.ts` (synonym rows of crear/editar), `modules/drogas/ui/buscar-drogas-catalogo-action.ts`, `modules/drogas/ui/droga-form.tsx` ("Otros nombres" rows and live check).
 - `app/(app)/catalogos/drogas/page.tsx` (synonyms line), `app/(app)/catalogos/drogas/[id]/page.tsx` (passes the synonyms to the form, baja help text).
 - `modules/recetas/infrastructure/importacion-repository.ts` and `modules/stock/infrastructure/factura-compra-repository.ts` (`listAliasesVigentes`, `getDrogaAlias`, `insertDrogaAlias`); `modules/recetas/application/importar-receta.ts` and `modules/stock/application/importar-factura-compra.ts` (`texto`, `esNombre`, audit fields).
-- `modules/recetas/infrastructure/receta-repository.ts` (`listDrogasParaReceta` back to Prisma), `modules/recetas/ui/droga-picker.tsx`.
+- `modules/recetas/infrastructure/formulario-queries.ts` (`listDrogasParaReceta` back to Prisma), `modules/recetas/ui/droga-picker.tsx`.
 - `modules/stock/infrastructure/partida-repository.ts` (`listStockDrogasSql`, `listAjustesSql`), `modules/stock/infrastructure/valorizado-repository.ts`, `modules/stock/ui/buscar-drogas-stock-action.ts`, `droga-buscador.tsx`, `kardex-droga-filtro.tsx`, `importar-factura-form.tsx`, `app/(app)/partidas/ingresar/page.tsx`.
 - `modules/proveedores/ui/trayectoria-filtro-drogas.tsx`, `app/(app)/proveedores/[id]/historial/page.tsx`.
 - `shared/ui/combobox.tsx` (`sinonimos` / `sinonimo` on `ComboboxOption`, `filtrarOpciones`, the hint), `shared/ui/buscador-navegable.tsx`.

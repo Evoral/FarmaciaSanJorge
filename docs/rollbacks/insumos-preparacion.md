@@ -21,8 +21,8 @@ Spec: `openspec/specs/insumos-preparacion/spec.md`. Change: `openspec/changes/in
 - `guardar-excipiente-borrador.ts`: refuses a droga already in the insumos draft.
 - `datos-confirmacion.ts`, `get-confirmacion-de-ficha.ts`: the insumo options, draft and cápsulas pre-fill.
 - `domain/formula-prescripcion.ts` + `getItemPrescriptoDePreparacion`: EXCIPIENTE adicionales in the fórmula.
-- `infrastructure/preparacion-repository.ts`: insumo functions; `getDrogaExcipiente` returns the clase; toma data carries `insumos`.
-- `ui/actions.ts`, `ui/pesaje-en-toma.tsx`: draft save, rows, "Agregar insumo", dialog second chance.
+- `infrastructure/insumos-repository.ts`: insumo functions, `getDrogaExcipiente` returns the clase; `infrastructure/toma-queries.ts`: toma data carries `insumos`.
+- `ui/actions.ts`, `ui/pesaje-en-toma/{borradores.ts,insumos.tsx,marcar-preparada-dialog.tsx}`: draft save, rows, "Agregar insumo", dialog second chance.
 - `app/(app)/preparaciones/recetas/[recetaId]/page.tsx`: "Material utilizado" / "Insumos adicionales" read-only lines.
 - `shared/labels/field-labels.ts`: `insumos` label. Test mocks in `tests/unit/preparaciones-{m3-lock-order,unidad-stock,asiento-receta}.test.ts`.
 

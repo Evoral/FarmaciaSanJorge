@@ -35,9 +35,9 @@ reverted as code + a new forward migration built from
 - `prisma/schema.prisma`: enum `TipoVencimientoPreparado`, `tipoVencimiento` in `model Preparacion`.
 - `modules/preparaciones/domain/vencimiento.ts`: `TIPOS_VENCIMIENTO_PREPARADO`, `DIAS_POR_TIPO_VENCIMIENTO`, `calcularVencimientoPorTipo`, labels.
 - `modules/preparaciones/domain/etiqueta.ts`: `tipoVencimiento` in `DatosEtiqueta`, `formatearVenceEtiqueta(fecha, tipo)`, `conservacionEtiqueta`.
-- `modules/preparaciones/infrastructure/preparacion-repository.ts`: the `tipoVencimiento` argument of `updatePreparacionConfirmada`, the select/field in `getPreparacionParaEtiqueta`.
+- `modules/preparaciones/infrastructure/confirmacion-repository.ts`: the `tipoVencimiento` argument of `updatePreparacionConfirmada`; `modules/preparaciones/infrastructure/etiqueta-repository.ts`: the select/field in `getPreparacionParaEtiqueta`.
 - `modules/preparaciones/application/`: `confirmar-preparacion.ts`, `confirmar-desde-reservas.ts`, `confirmar-reservas-receta.ts`, `datos-confirmacion.ts`, `get-toma-receta.ts`.
-- `modules/preparaciones/ui/`: `actions.ts`, `confirmar-form.tsx`, `reserva-acciones.tsx`; `app/(app)/preparaciones/recetas/[recetaId]/page.tsx`.
+- `modules/preparaciones/ui/`: `actions.ts`, `confirmar-form/confirmar-form.tsx`, `reserva-acciones.tsx`; `app/(app)/preparaciones/recetas/[recetaId]/page.tsx`.
 - `shared/errors/mensajes-invariantes.ts`: the `INV-P07` message text.
 
 ## Nothing to undo

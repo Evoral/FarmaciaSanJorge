@@ -41,7 +41,7 @@ so it is reverted as code + a new forward migration built from
 - `prisma/schema.prisma`: `fechaVencimiento` in `model Preparacion`.
 - `modules/parametros/domain/parametros-registry.ts`: `meses_vencimiento_preparado` in `PARAMETRO_CLAVES`, its validator and its `PARAMETROS_REGISTRY` entry.
 - `modules/preparaciones/domain/etiqueta.ts`: `fechaVencimiento` in `DatosEtiqueta`, `formatearVenceEtiqueta`, and `armarContenidoEtiqueta` back to `vence: VENCE_ETIQUETA`.
-- `modules/preparaciones/infrastructure/preparacion-repository.ts`: the extra `fechaVencimiento` argument of `updatePreparacionConfirmada`, `getMesesVencimientoPreparado`, and the `fechaVencimiento` select/field in `getPreparacionParaEtiqueta`.
+- `modules/preparaciones/infrastructure/confirmacion-repository.ts`: the extra `fechaVencimiento` argument of `updatePreparacionConfirmada`, `modules/preparaciones/infrastructure/preparacion-repository.ts`: `getMesesVencimientoPreparado`, and `modules/preparaciones/infrastructure/etiqueta-repository.ts`: the `fechaVencimiento` select/field in `getPreparacionParaEtiqueta`.
 - `modules/preparaciones/application/confirmar-preparacion.ts` (`ConfirmacionResultado`, the parameter read, `calcularVencimientoPreparado`, the audit field) and `confirmar-preparacion-de-ficha.ts` (return type, audit field).
 - `shared/errors/mensajes-invariantes.ts`: the `INV-P07` message (keep it while the 0068 migration file exists: the global-messages test scans every migration).
 - `scripts/create-tenant.ts`: the `meses_vencimiento_preparado` seed row and its comment.

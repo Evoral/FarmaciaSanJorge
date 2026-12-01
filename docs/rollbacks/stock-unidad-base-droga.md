@@ -20,14 +20,14 @@ base work in every combination.
 
 1. Revert the code hunks:
    - `shared/decimal/convertir-unidad.ts` (new file).
-   - `modules/preparaciones/application/confirmar-preparacion.ts`
+   - `modules/preparaciones/application/planificar-consumo.ts`
      (`planificarConsumoEnTx` conversion, `LineaPlanificada.cantidadRequeridaStock`),
      `datos-confirmacion.ts`, `partidas-para-pesar.ts`, `reservar-stock-preparacion.ts`
      (audit symbol).
-   - `modules/preparaciones/infrastructure/preparacion-repository.ts`
-     (`LineaParaPantalla.unidad/unidadStock`, `PartidaElegible.unidadSimbolo`,
-     the toma's reserva symbol join).
-   - `modules/preparaciones/ui/{confirmar-form,lineas-ficha-tabla}.tsx` (labels).
+   - `modules/preparaciones/infrastructure/confirmacion-repository.ts`
+     (`LineaParaPantalla.unidad/unidadStock`, `PartidaElegible.unidadSimbolo`),
+     `modules/preparaciones/infrastructure/toma-queries.ts` (the toma's reserva symbol join).
+   - `modules/preparaciones/ui/{confirmar-form/plan-linea,lineas-ficha-tabla}.tsx` (labels).
    - `modules/precios/{domain/calcular-cotizacion.ts,application/cotizar-lineas.ts,application/calcular-cotizacion.ts,infrastructure/cotizacion-repository.ts}`,
      `modules/recetas/application/presupuestar-receta.ts`.
 2. Copy `prisma/rollbacks/0073_consumo_linea_en_unidad_base_droga.down.sql` into

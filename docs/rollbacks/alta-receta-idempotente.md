@@ -13,7 +13,7 @@ No data loss beyond the keys themselves.
 - `modules/recetas/application/crear-receta.ts`: `envioId` input, `RecetaYaRegistradaError`, the lookup in the handler, `envioId` passed to the insert.
 - `modules/recetas/application/editar-receta.ts`: `envioId: true` in the `omit`.
 - `modules/recetas/ui/actions.ts`: `envioId` in `crearRecetaAction` and the `RecetaYaRegistradaError` branch.
-- `modules/recetas/ui/receta-form.tsx`: the `envioId` state/effect and its hidden input.
+- `modules/recetas/ui/receta-form/receta-form.tsx`: the `envioId` state/effect and its hidden input.
 - `shared/labels/field-labels.ts`: the `envioId` entry.
 
 ## Database

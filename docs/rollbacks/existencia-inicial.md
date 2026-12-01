@@ -46,7 +46,7 @@ remain valid (INV-L15 is unchanged).
 - `modules/stock/infrastructure/partida-repository.ts`: `NuevaPartidaInput.origen`, `existePartidaLote` with a null
   proveedor, nullable `proveedorId` in the read models, `ETIQUETA_SIN_PROVEEDOR` fallbacks and LEFT JOINs,
   `PartidaParaAccion.origen`.
-- LEFT JOIN + `ETIQUETA_SIN_PROVEEDOR`: `modules/preparaciones/infrastructure/preparacion-repository.ts`
+- LEFT JOIN + `ETIQUETA_SIN_PROVEEDOR`: `modules/preparaciones/infrastructure/confirmacion-repository.ts`
   (partidas elegibles), `modules/drogas/infrastructure/historial-repository.ts`.
 - `shared/labels/enum-labels.ts`: `INGRESO_INICIAL`, `ORIGEN_PARTIDA_LABELS`, `ETIQUETA_SIN_PROVEEDOR`.
 - Kardex: `modules/stock/application/kardex-movimientos.ts`, `reporte-kardex.ts`, `app/(app)/reportes/kardex/page.tsx`,

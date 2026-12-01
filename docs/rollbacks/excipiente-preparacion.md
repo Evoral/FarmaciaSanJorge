@@ -17,8 +17,8 @@ Spec: `openspec/specs/excipiente-preparacion/spec.md`. Migration 0092.
 ### Changed code
 - `reservar-stock-preparacion.ts`, `recalcular-reserva-stock.ts`, `registrar-perdida-reserva.ts`, `confirmar-preparacion.ts`: the excipiente steps.
 - `datos-confirmacion.ts`, `get-confirmacion-de-ficha.ts`: the excipientes and the draft.
-- `infrastructure/preparacion-repository.ts`: excipiente functions; `listReservasDePreparacion` only línea rows; the toma's reservas query LEFT JOINs the línea.
-- `ui/actions.ts`, `ui/pesaje-en-toma.tsx`: draft save, row and dialog.
+- `infrastructure/insumos-repository.ts`: excipiente functions; `infrastructure/reserva-repository.ts`: `listReservasDePreparacion` only línea rows; `infrastructure/toma-queries.ts`: the toma's reservas query LEFT JOINs the línea.
+- `ui/actions.ts`, `ui/pesaje-en-toma/{borradores.ts,excipiente.tsx,marcar-preparada-dialog.tsx}`: draft save, row and dialog.
 - `app/(app)/preparaciones/recetas/[recetaId]/page.tsx`: the free-text field replaced by a read-only line.
 
 ## How to revert

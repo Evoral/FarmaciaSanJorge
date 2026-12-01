@@ -16,11 +16,11 @@ Spec: `openspec/specs/pesada-real/spec.md`. Migration 0088.
 - `modules/preparaciones/application/co-firma-pesada-real.ts`
 
 ### Changed code
-- `modules/preparaciones/application/confirmar-preparacion.ts`: `cantidadReal` entrada, lot choice for every línea, tolerance check, `pesada_real` insert, co-firma in `confirmarPreparacion`.
+- `modules/preparaciones/application/planificar-consumo.ts`: `cantidadReal` entrada, lot choice for every línea, tolerance check; `modules/preparaciones/application/confirmar-preparacion.ts`: `pesada_real` insert, co-firma in `confirmarPreparacion`.
 - `reservar-stock-preparacion.ts`, `recalcular-reserva-stock.ts`, `registrar-perdida-reserva.ts`, `confirmar-desde-reservas.ts`, `datos-confirmacion.ts`, `get-recalculo-de-reserva.ts`: carry the pesada real and the co-firma.
 - `modules/preparaciones/domain/reparto-linea.ts`: `repartirPesadaReal`.
-- `modules/preparaciones/infrastructure/preparacion-repository.ts`: reserva fields, `getParametrosPesadaReal`, `insertPesadaReal`.
-- `modules/preparaciones/ui/confirmar-form.tsx`, `ui/actions.ts`: lots, pesada real field, co-firma.
+- `modules/preparaciones/infrastructure/reserva-repository.ts` / `toma-queries.ts`: reserva fields; `modules/preparaciones/infrastructure/confirmacion-repository.ts`: `getParametrosPesadaReal`, `insertPesadaReal`.
+- `modules/preparaciones/ui/confirmar-form/{confirmar-form,elegir-lotes,pesada-real}.tsx`, `ui/actions.ts`: lots, pesada real field, co-firma.
 - `modules/parametros/domain/parametros-registry.ts`, `scripts/create-tenant.ts`: the parameter.
 
 ## How to revert
