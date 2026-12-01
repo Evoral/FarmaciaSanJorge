@@ -12,7 +12,8 @@ import { avisoExcipienteUi, pesoDeDrogas } from "@/modules/preparaciones/domain/
 import { calcularCotizacion, type LineaCosteoInput, type PartidaCosteo } from "@/modules/precios/domain/calcular-cotizacion";
 import { formatearLineaRp } from "@/modules/preparaciones/domain/etiqueta";
 import { formatearFormulaPrescripcion } from "@/modules/preparaciones/domain/formula-prescripcion";
-import { planDeLinea, pesadaDeLinea } from "@/modules/preparaciones/ui/linea-pantalla.utils";
+import { planDeLinea, pesadaDeLinea, cantidadRealParaServidor } from "@/modules/preparaciones/ui/linea-pantalla.utils";
+import { interpretarNumero } from "@/shared/decimal/numero-ingresado";
 import type { DatosConfirmacion, LineaPantalla } from "@/modules/preparaciones/application/datos-confirmacion";
 
 const UNIDAD_GRAMO = { id: "u-g", simbolo: "g", factorABase: "1", tipoMagnitud: "MASA" };
@@ -317,5 +318,39 @@ describe("etiqueta Rp/ and libro formula in U.I. (UI10)", () => {
         excipiente: null,
       }),
     ).toBe("Vitamina D3 50.000 U.I. — 30 Cápsulas");
+  });
+});
+
+describe("cantidadRealParaServidor", () => {
+  it("converts MASA in g using comma decimal so interpretarNumero never reads 2.001 as 2001", () => {
+    const desdeMg = cantidadRealParaServidor("2,001", UNIDAD_GRAMO);
+    expect(desdeMg).toBe("0,002001");
+    expect(interpretarNumero(desdeMg)).toEqual({ ok: true, valor: "0.002001" });
+
+    const dosMilUnoMg = cantidadRealParaServidor("2001", UNIDAD_GRAMO);
+    expect(dosMilUnoMg).toBe("2,001");
+    expect(interpretarNumero(dosMilUnoMg)).toEqual({ ok: true, valor: "2.001" });
+  });
+
+  it("converts MASA in mg and formats with comma decimal", () => {
+    const enviado = cantidadRealParaServidor("2,001", UNIDAD_MG);
+    expect(enviado).toBe("2,001");
+    expect(interpretarNumero(enviado)).toEqual({ ok: true, valor: "2.001" });
+  });
+
+  it("returns trimmed input unchanged for non-MASA units", () => {
+    const unidadVolumen = { id: "u-ml", simbolo: "ml", factorABase: "1", tipoMagnitud: "VOLUMEN" };
+    expect(cantidadRealParaServidor("  12,5  ", unidadVolumen)).toBe("12,5");
+  });
+
+  it("returns empty string for empty or whitespace input", () => {
+    expect(cantidadRealParaServidor(undefined, UNIDAD_GRAMO)).toBe("");
+    expect(cantidadRealParaServidor("", UNIDAD_GRAMO)).toBe("");
+    expect(cantidadRealParaServidor("   \t ", UNIDAD_GRAMO)).toBe("");
+  });
+
+  it("returns trimmed input unchanged when unparseable", () => {
+    expect(cantidadRealParaServidor("  abc  ", UNIDAD_GRAMO)).toBe("abc");
+    expect(cantidadRealParaServidor(" 1.500 ", UNIDAD_GRAMO)).toBe("1.500");
   });
 });

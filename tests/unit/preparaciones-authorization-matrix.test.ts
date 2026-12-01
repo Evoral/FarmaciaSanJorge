@@ -32,6 +32,7 @@ const PREPARACION_ID = "22222222-2222-4222-a222-222222222222";
 const LINEA_ID = "33333333-3333-4333-a333-333333333333";
 const PARTIDA_ID = "44444444-4444-4444-a444-444444444444";
 const ETIQUETA_ID = "55555555-5555-4555-a555-555555555555";
+const RECETA_ID = "66666666-6666-4666-a666-666666666666";
 
 // Every repository function used by any registered use case in this module,
 // stubbed to a harmless default so an ALLOWED role's execute() reaches (and
@@ -104,6 +105,7 @@ const repo = vi.hoisted(() => ({
   marcarEtiquetaImpresa: vi.fn(async () => undefined),
   listPreparaciones: vi.fn(async () => ({ items: [], total: 0, zonaHoraria: "UTC" })),
   listRecetasPendientes: vi.fn(async () => ({ items: [], total: 0, zonaHoraria: "UTC" })),
+  getRecetaDeToma: vi.fn(async () => ({ id: RECETA_ID, items: [] })),
 }));
 
 vi.mock("@/modules/preparaciones/infrastructure/preparacion-repository", () => repo);
@@ -114,6 +116,7 @@ vi.mock("@/modules/preparaciones/infrastructure/etiqueta-repository", () => repo
 vi.mock("@/modules/preparaciones/infrastructure/listado-queries", () => repo);
 vi.mock("@/modules/preparaciones/infrastructure/pendientes-queries", () => repo);
 vi.mock("@/modules/preparaciones/infrastructure/insumos-repository", () => repo);
+vi.mock("@/modules/preparaciones/infrastructure/toma-queries", () => repo);
 
 await import("@/modules/preparaciones/application/iniciar-preparacion");
 await import("@/modules/preparaciones/application/descartar-preparacion");
@@ -124,6 +127,7 @@ await import("@/modules/preparaciones/application/get-preparacion-para-pantalla"
 await import("@/modules/preparaciones/application/generar-etiqueta");
 await import("@/modules/preparaciones/application/get-etiqueta-para-imprimir");
 await import("@/modules/preparaciones/application/marcar-etiqueta-impresa");
+await import("@/modules/preparaciones/application/get-confirmacion-etiquetas-receta");
 
 const { listRegisteredUseCasesForTests } = await import("@/shared/usecase");
 
@@ -153,6 +157,7 @@ const CASES: ReadonlyArray<{ name: string; permiso: Permiso; input: unknown }> =
   { name: "etiquetas.generar", permiso: "etiquetas.generar", input: { preparacionId: PREPARACION_ID } },
   { name: "etiquetas.imprimir.datos", permiso: "etiquetas.imprimir", input: { preparacionId: PREPARACION_ID } },
   { name: "etiquetas.marcarImpresa", permiso: "etiquetas.imprimir", input: { etiquetaId: ETIQUETA_ID } },
+  { name: "preparaciones.etiquetas.confirmacion.ver", permiso: "preparaciones.confirmar", input: { recetaId: RECETA_ID } },
 ];
 
 function sessionForRol(rol: Rol): AuthenticatedSession {
