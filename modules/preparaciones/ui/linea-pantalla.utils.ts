@@ -89,7 +89,8 @@ export function cantidadRealParaServidor(valor: string | undefined, unidad: Unid
   if (!valor || valor.trim().length === 0) return "";
   const d = cantidadValida(valor);
   if (!d) return valor.trim();
-  return unidad.tipoMagnitud === "MASA" ? d.dividedBy(factorAMg(unidad)).toString() : valor.trim();
+  // Comma decimal: the server reads "2.001" as ambiguous thousands (interpretarNumero).
+  return unidad.tipoMagnitud === "MASA" ? numeroParaInput(d.dividedBy(factorAMg(unidad)).toString()) : valor.trim();
 }
 
 export function cantidadRealDesdeServidor(valor: Decimal | string | null | undefined, unidad: UnidadDeLinea): string {
