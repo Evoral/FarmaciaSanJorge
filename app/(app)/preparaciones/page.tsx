@@ -7,40 +7,30 @@
  *   instead of duplicating client forms.
  */
 import Link from "next/link";
-import { CircleCheck, CircleOff, Eye, FlaskConical, Hourglass, Inbox, Pencil, Printer, SearchX, X } from "lucide-react";
+import { CircleCheck, CircleOff, Hourglass, Inbox, SearchX, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { requireSession } from "@/shared/auth/session";
 import { can } from "@/shared/auth/authorize";
 import { listPreparaciones } from "@/modules/preparaciones/application/list-preparaciones";
-import type { ListPreparacionesOutput, PreparacionListItem } from "@/modules/preparaciones/application/list-preparaciones";
+import type { ListPreparacionesOutput } from "@/modules/preparaciones/application/list-preparaciones";
 import { listRecetasPendientes } from "@/modules/preparaciones/application/list-recetas-pendientes";
-import type { ItemPendiente, ListRecetasPendientesOutput } from "@/modules/preparaciones/application/list-recetas-pendientes";
+import type { ListRecetasPendientesOutput } from "@/modules/preparaciones/application/list-recetas-pendientes";
 import { listRecetasEnCurso } from "@/modules/preparaciones/application/list-recetas-en-curso";
 import type { ListRecetasEnCursoOutput } from "@/modules/preparaciones/application/list-recetas-en-curso";
 import {
-  ESTADO_ETIQUETA_LABELS,
   PESTANAS_PREPARACIONES,
   PESTANA_PREPARACIONES_POR_DEFECTO,
-  estadoEtiqueta,
   hrefPreparaciones,
   parsearFiltrosPreparaciones,
 } from "@/modules/preparaciones/domain/listado";
-import type { EstadoEtiqueta, FiltrosPreparaciones } from "@/modules/preparaciones/domain/listado";
-import { hrefImprimirEtiquetas, hrefToma, resumenItemsPendientes } from "@/modules/preparaciones/domain/toma";
+import type { FiltrosPreparaciones } from "@/modules/preparaciones/domain/listado";
 import { getHojaParaImprimir } from "@/modules/etiqueta-tamanos/application/get-hoja-para-imprimir";
 import { listTamanosParaImprimir } from "@/modules/etiqueta-tamanos/application/list-tamanos-para-imprimir";
 import { getFondoEtiquetaParaImprimir } from "@/modules/etiqueta-tamanos/application/get-fondo-etiqueta";
-import { colorFondoEtiqueta, type FondoEtiquetaConfig } from "@/modules/etiqueta-tamanos/domain/etiqueta-fondo";
 import { HOJA_PREDETERMINADA } from "@/modules/etiqueta-tamanos/domain/etiqueta-hoja";
-import type { HojaEtiqueta } from "@/modules/etiqueta-tamanos/domain/etiqueta-hoja";
-import type { EtiquetaTamano } from "@/modules/etiqueta-tamanos/domain/etiqueta-tamano";
-import { EtiquetaParaImprimir } from "@/modules/preparaciones/ui/etiqueta-para-imprimir";
-import { TomarRecetaForm } from "@/modules/preparaciones/ui/tomar-receta-form";
-import { VerRecetaPendienteDialog } from "@/modules/preparaciones/ui/ver-receta-pendiente-dialog";
-import { VerPreparacionDescartadaDialog } from "@/modules/preparaciones/ui/ver-preparacion-descartada-dialog";
+import { TablaPreparaciones } from "@/modules/preparaciones/ui/listado/tabla-preparaciones";
+import { TablaEnCurso, TablaPendientes } from "@/modules/preparaciones/ui/listado/tablas-recetas";
 import { FILTROS_PAGO_RECETA, FILTRO_PAGO_RECETA_LABELS } from "@/modules/recetas/domain/pago";
-import { FORMA_FARMACEUTICA_LABELS, etiquetaDe } from "@/shared/labels/enum-labels";
-import { formatFecha, formatFechaHora } from "@/shared/format/fecha";
 import { DateRangeField } from "@/shared/ui/date-range-field";
 import { FilterForm } from "@/shared/ui/filter-form";
 import { FilterDrawer } from "@/shared/ui/filter-drawer";
@@ -49,23 +39,13 @@ import { PageHeader } from "@/shared/ui/page-header";
 import { TabNav } from "@/shared/ui/tab-nav";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { Pagination } from "@/shared/ui/pagination";
-import { Avatar } from "@/shared/ui/avatar";
-import { ToneBadge, type BadgeTone } from "@/shared/ui/status-badge";
 import { Toaster } from "@/shared/ui/toast";
-import { ImprimirEtiquetasEnLista } from "@/modules/preparaciones/ui/imprimir-etiquetas-en-lista";
 
 const PAGE_SIZE = 20;
 
 interface PreparacionesPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
-
-/** Same colors as before (the StatusBadge tones). */
-const TONO_ETIQUETA: Record<EstadoEtiqueta, BadgeTone> = {
-  PENDIENTE: "warn",
-  GENERADA: "neutral",
-  IMPRESA: "success",
-};
 
 type Lista =
   | { pestana: "PENDIENTE"; result: ListRecetasPendientesOutput }
@@ -357,329 +337,5 @@ export default async function PreparacionesPage({ searchParams }: PreparacionesP
         </div>
       </div>
     </div>
-  );
-}
-
-/** The ítem as the other tabs name it. */
-function nombreItem(item: Pick<ItemPendiente, "itemDescripcion" | "formaFarmaceutica">): string {
-  return item.itemDescripcion ?? etiquetaDe(FORMA_FARMACEUTICA_LABELS, item.formaFarmaceutica);
-}
-
-/** Receta Nº cell: the number plus, on small screens, the data of the hidden columns. */
-function CeldaReceta({ recetaId, numero, paciente, extra }: { recetaId: string; numero: string; paciente: string; extra?: ReactNode }) {
-  return (
-    <td className="px-2 py-2.5 sm:px-3">
-      <Link href={`/recetas/${recetaId}`} className="font-mono font-semibold underline-offset-2 hover:underline">
-        {numero}
-      </Link>
-      <span className="block max-w-[8.5rem] truncate text-xs text-zinc-600 sm:max-w-[12rem] md:hidden" title={paciente}>
-        {paciente}
-      </span>
-      {extra ? <span className="block text-xs text-zinc-500 tabular-nums lg:hidden">{extra}</span> : null}
-    </td>
-  );
-}
-
-function CeldaPaciente({ nombre }: { nombre: string }) {
-  return (
-    <td className="hidden px-3 py-2.5 md:table-cell">
-      <span className="flex min-w-0 items-center gap-2.5">
-        <Avatar name={nombre} />
-        <span className="block min-w-0 max-w-[16rem] truncate font-medium text-zinc-900" title={nombre}>
-          {nombre}
-        </span>
-      </span>
-    </td>
-  );
-}
-
-function Th({ children, className }: { children?: ReactNode; className?: string }) {
-  return (
-    <th scope="col" className={`px-2 py-2 sm:px-3 ${className ?? ""}`}>
-      {children}
-    </th>
-  );
-}
-
-function TablaPendientes({ result, puedeTomar }: { result: ListRecetasPendientesOutput; puedeTomar: boolean }) {
-  return (
-    <div className="table-wrap">
-      <table className="data-table">
-        <thead>
-          <tr>
-            <Th>Receta Nº</Th>
-            <Th>Ítems</Th>
-            <Th className="hidden md:table-cell">Paciente</Th>
-            <Th className="hidden lg:table-cell">Ingresada</Th>
-            <Th>
-              <span className="sr-only">Acciones</span>
-            </Th>
-          </tr>
-        </thead>
-        <tbody>
-          {result.items.map((receta) => {
-            const totalItems = receta.items[0]?.totalItems ?? receta.items.length;
-            const paciente = `${receta.pacienteNombre} ${receta.pacienteApellido}`;
-            const ingresada = formatFecha(receta.recetaFechaIngreso, result.zonaHoraria);
-            return (
-              <tr key={receta.recetaId}>
-                <CeldaReceta recetaId={receta.recetaId} numero={receta.recetaNumeroInterno} paciente={paciente} extra={`Ingresada ${ingresada}`} />
-                <td className="max-w-[10rem] px-2 py-2.5 text-zinc-700 sm:max-w-[32ch] sm:px-3">{resumenItemsPendientes(receta.items.map(nombreItem), totalItems)}</td>
-                <CeldaPaciente nombre={paciente} />
-                <td className="hidden whitespace-nowrap px-3 py-2.5 tabular-nums lg:table-cell">{ingresada}</td>
-                <td className="px-2 py-2.5 sm:px-3">
-                  <div className="flex flex-wrap items-start justify-end gap-1.5 sm:gap-2">
-                    <VerRecetaPendienteDialog
-                      receta={{
-                        recetaNumeroInterno: receta.recetaNumeroInterno,
-                        items: receta.items.map((item) => ({
-                          itemRecetaId: item.itemRecetaId,
-                          nombre: item.totalItems > 1 ? `${nombreItem(item)} (ítem ${item.posicion} de ${item.totalItems})` : nombreItem(item),
-                          formaFarmaceutica: item.formaFarmaceutica,
-                          cantidadUnidades: item.cantidadUnidades,
-                          cantidadTotal: item.cantidadTotal,
-                          unidadTotalSimbolo: item.unidadTotalSimbolo,
-                          posologia: item.posologia,
-                          duracionTratamientoDias: item.duracionTratamientoDias,
-                          componentes: item.componentes,
-                        })),
-                      }}
-                    />
-                    {puedeTomar ? <TomarRecetaForm recetaId={receta.recetaId} /> : null}
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function TablaEnCurso({ result }: { result: ListRecetasEnCursoOutput }) {
-  return (
-    <div className="table-wrap">
-      <table className="data-table">
-        <thead>
-          <tr>
-            <Th>Receta Nº</Th>
-            <Th>Ítems</Th>
-            <Th className="hidden md:table-cell">Paciente</Th>
-            <Th className="hidden lg:table-cell">Tomada por</Th>
-            <Th className="hidden lg:table-cell">Tomada</Th>
-            <Th>
-              <span className="sr-only">Acciones</span>
-            </Th>
-          </tr>
-        </thead>
-        <tbody>
-          {result.items.map((receta) => {
-            const paciente = `${receta.pacienteNombre} ${receta.pacienteApellido}`;
-            const tomada = formatFechaHora(receta.tomadaEn, result.zonaHoraria);
-            return (
-              <tr key={receta.recetaId}>
-                <CeldaReceta recetaId={receta.recetaId} numero={receta.recetaNumeroInterno} paciente={paciente} extra={`Tomada por ${receta.tomadaPorNombre}, ${tomada}`} />
-                <td className="max-w-[10rem] px-2 py-2.5 text-zinc-700 sm:max-w-[32ch] sm:px-3">{resumenItemsPendientes(receta.items.map(nombreItem), receta.items.length)}</td>
-                <CeldaPaciente nombre={paciente} />
-                <td className="hidden px-3 py-2.5 lg:table-cell">
-                  <span className="flex items-center gap-2">
-                    <Avatar name={receta.tomadaPorNombre} />
-                    {receta.tomadaPorNombre}
-                  </span>
-                </td>
-                <td className="hidden whitespace-nowrap px-3 py-2.5 tabular-nums lg:table-cell">{tomada}</td>
-                <td className="px-2 py-2.5 sm:px-3">
-                  <div className="flex justify-end">
-                    <Link href={hrefToma(receta.recetaId)} className="btn btn-primary btn-sm">
-                      <FlaskConical className="size-3.5" aria-hidden />
-                      Abrir
-                    </Link>
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function TablaPreparaciones({
-  result,
-  esConfirmadas,
-  puedeGenerarEtiqueta,
-  puedeImprimirEtiqueta,
-  puedeConfirmarEtiquetas,
-  tamanos,
-  hoja,
-  fondoConfig,
-}: {
-  result: ListPreparacionesOutput;
-  esConfirmadas: boolean;
-  puedeGenerarEtiqueta: boolean;
-  puedeImprimirEtiqueta: boolean;
-  puedeConfirmarEtiquetas: boolean;
-  tamanos: readonly EtiquetaTamano[];
-  hoja: HojaEtiqueta;
-  fondoConfig: FondoEtiquetaConfig | null;
-}) {
-  return (
-    <div className="table-wrap">
-      <table className="data-table">
-        <thead>
-          <tr>
-            <Th>Receta Nº</Th>
-            <Th>Ítem</Th>
-            <Th className="hidden md:table-cell">Paciente</Th>
-            <Th className="hidden lg:table-cell">Iniciada</Th>
-            {esConfirmadas ? <Th className="hidden lg:table-cell">Confirmada</Th> : null}
-            {esConfirmadas ? <Th className="hidden sm:table-cell">Etiqueta</Th> : null}
-            <Th>
-              <span className="sr-only">Acciones</span>
-            </Th>
-          </tr>
-        </thead>
-        <tbody>
-          {result.items.map((p) => {
-            const etiqueta = estadoEtiqueta(p.etiqueta);
-            const paciente = `${p.pacienteNombre} ${p.pacienteApellido}`;
-            const iniciada = formatFechaHora(p.iniciadaEn, result.zonaHoraria);
-            const confirmada = p.confirmadaEn ? formatFechaHora(p.confirmadaEn, result.zonaHoraria) : null;
-            return (
-              <tr key={p.id}>
-                <CeldaReceta
-                  recetaId={p.recetaId}
-                  numero={p.recetaNumeroInterno}
-                  paciente={paciente}
-                  extra={esConfirmadas && confirmada ? `Confirmada ${confirmada}` : `Iniciada ${iniciada}`}
-                />
-                <td className="max-w-[10rem] px-2 py-2.5 text-zinc-700 sm:max-w-[32ch] sm:px-3">
-                  {p.itemDescripcion ?? etiquetaDe(FORMA_FARMACEUTICA_LABELS, p.formaFarmaceutica)}
-                  {esConfirmadas ? (
-                    <span className="mt-1 block sm:hidden">
-                      {p.estado === "INICIADA" ? (
-                        <ToneBadge tone="warn">Sin imprimir</ToneBadge>
-                      ) : (
-                        <ToneBadge tone={TONO_ETIQUETA[etiqueta]}>{ESTADO_ETIQUETA_LABELS[etiqueta]}</ToneBadge>
-                      )}
-                    </span>
-                  ) : null}
-                </td>
-                <CeldaPaciente nombre={paciente} />
-                <td className="hidden whitespace-nowrap px-3 py-2.5 tabular-nums lg:table-cell">{iniciada}</td>
-                {esConfirmadas ? (
-                  <td className="hidden whitespace-nowrap px-3 py-2.5 tabular-nums lg:table-cell">
-                    {confirmada ?? (
-                      <span className="text-zinc-400">
-                        -<span className="sr-only">Sin fecha de confirmación</span>
-                      </span>
-                    )}
-                  </td>
-                ) : null}
-                {esConfirmadas ? (
-                  <td className="hidden px-2 py-2.5 sm:table-cell sm:px-3">
-                    {p.estado === "INICIADA" ? (
-                      <ToneBadge tone="warn">Sin imprimir</ToneBadge>
-                    ) : (
-                      <ToneBadge tone={TONO_ETIQUETA[etiqueta]}>{ESTADO_ETIQUETA_LABELS[etiqueta]}</ToneBadge>
-                    )}
-                  </td>
-                ) : null}
-                <td className="px-2 py-2.5 sm:px-3">
-                  <div className="flex flex-wrap items-start justify-end gap-1.5 sm:gap-2">
-                    <AccionFila
-                      preparacion={p}
-                      zonaHoraria={result.zonaHoraria}
-                      puedeGenerarEtiqueta={puedeGenerarEtiqueta}
-                      puedeImprimirEtiqueta={puedeImprimirEtiqueta}
-                      puedeConfirmarEtiquetas={puedeConfirmarEtiquetas}
-                      tamanos={tamanos}
-                      hoja={hoja}
-                      fondoConfig={fondoConfig}
-                    />
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function AccionFila({
-  preparacion,
-  puedeGenerarEtiqueta,
-  puedeImprimirEtiqueta,
-  puedeConfirmarEtiquetas,
-  tamanos,
-  hoja,
-  fondoConfig,
-  zonaHoraria,
-}: {
-  preparacion: PreparacionListItem;
-  zonaHoraria: string;
-  puedeGenerarEtiqueta: boolean;
-  puedeImprimirEtiqueta: boolean;
-  puedeConfirmarEtiquetas: boolean;
-  tamanos: readonly EtiquetaTamano[];
-  hoja: HojaEtiqueta;
-  fondoConfig: FondoEtiquetaConfig | null;
-}) {
-  // Confirmadas lists only INICIADA preparaciones that hold a reserva (R26): marked as preparada, not printed yet.
-  if (preparacion.estado === "INICIADA") {
-    return (
-      <>
-        <Link href={hrefToma(preparacion.recetaId)} className="btn btn-secondary btn-sm">
-          <Pencil className="size-3.5" aria-hidden />
-          Editar preparación
-        </Link>
-        {puedeConfirmarEtiquetas && puedeImprimirEtiqueta ? (
-          <ImprimirEtiquetasEnLista recetaId={preparacion.recetaId} tamanos={tamanos} hoja={hoja} fondoConfig={fondoConfig} />
-        ) : (
-          <Link href={hrefImprimirEtiquetas(preparacion.recetaId)} className="btn btn-primary btn-sm">
-            <Printer className="size-3.5" aria-hidden />
-            Imprimir
-          </Link>
-        )}
-      </>
-    );
-  }
-  if (preparacion.estado === "DESCARTADA") {
-    return (
-      <VerPreparacionDescartadaDialog
-        preparacion={{
-          recetaNumeroInterno: preparacion.recetaNumeroInterno,
-          paciente: `${preparacion.pacienteNombre} ${preparacion.pacienteApellido}`,
-          item: preparacion.itemDescripcion ?? etiquetaDe(FORMA_FARMACEUTICA_LABELS, preparacion.formaFarmaceutica),
-          iniciada: formatFechaHora(preparacion.iniciadaEn, zonaHoraria),
-        }}
-      />
-    );
-  }
-  if (preparacion.estado !== "CONFIRMADA") {
-    return (
-      <Link href={`/preparaciones/${preparacion.id}`} className="btn btn-secondary btn-sm">
-        <Eye className="size-3.5" aria-hidden />
-        Ver
-      </Link>
-    );
-  }
-  // One step: generates the etiqueta when missing, then opens the size dialog.
-  const colorFondo = colorFondoEtiqueta(preparacion.formaFarmaceutica, fondoConfig);
-  return (
-    <EtiquetaParaImprimir
-      preparacionId={preparacion.id}
-      generada={preparacion.etiqueta !== null}
-      impresa={preparacion.etiqueta?.impresa ?? false}
-      puedeGenerar={puedeGenerarEtiqueta}
-      puedeImprimir={puedeImprimirEtiqueta}
-      tamanos={tamanos}
-      hoja={hoja}
-      colorFondo={colorFondo}
-    />
   );
 }
