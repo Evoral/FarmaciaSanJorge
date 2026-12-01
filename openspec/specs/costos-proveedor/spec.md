@@ -1,4 +1,4 @@
-# Costos de proveedores (reference prices for cotizaciones)
+# Costos (reference prices for cotizaciones)
 
 ## Purpose
 
@@ -626,12 +626,13 @@ consistent with `openspec/specs/reglas-precio/spec.md` ("no hay ocultamiento del
 
 ### Requirement: Section and tabs
 
-The sidebar SHALL show "Gestión › Costos de proveedores" (right below "Proveedores"), route `/costos-proveedor`,
-with the tabs **Vigentes**, **Sin precio**, **Importar lista**, **Listas importadas** and the **Historial** of a pair.
+The sidebar SHALL show "Gestión › Costos" (right below "Proveedores"), route `/costos-proveedor`,
+with the tabs **Vigentes**, **Sin precio**, **Importar lista**, **Listas importadas**, **Stock valorizado** and the **Historial** of a pair.
+**Stock valorizado** (`/costos-proveedor/stock-valorizado`) is gated on `stock.valorizado.ver`.
 
 #### Scenario: Opening the section
 
-- **WHEN** the user clicks "Gestión › Costos de proveedores"
+- **WHEN** the user clicks "Gestión › Costos"
 - **THEN** `/costos-proveedor` opens on the Vigentes tab
 
 ### Requirement: Vigentes tab

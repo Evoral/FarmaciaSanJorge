@@ -82,5 +82,5 @@ A form that receives a date that does not exist in the calendar SHALL refuse it,
 
 - `shared/validation/index.ts`: `esFechaIso`, `fechaIso`, `fechaVencimientoLote`, `filtroFechaIso`; `shared/time/vencimiento-lote.ts` (`finDeMes`).
 - Use case and domain schemas: `modules/{stock,costos-proveedor,recetas,directores-tecnicos,entregas,auditoria,preparaciones,cierres,libro,archivo}` (`fechaIso`); `modules/preparaciones/application/filtro-receta-input.ts`; `modules/preparaciones/domain/listado.ts`, `modules/stock/domain/ajustes-listado.ts`.
-- Listing pages: `app/(app)/{entregas,auditoria,reportes/kardex,reportes/recetas,cierres,cierres/historial,cierres/reporte,libro,libro/contralor,archivo,archivo/nuevo,recetas,partidas}/page.tsx` (`filtroFechaIso`); `/preparaciones` and `/stock/ajustes` through their domain parsers.
+- Listing pages: `app/(app)/{entregas,auditoria,partidas/kardex,cierres,cierres/historial,cierres/reporte,libro,libro/contralor,archivo,archivo/nuevo,recetas,partidas}/page.tsx` (`filtroFechaIso`); `/preparaciones` and `/stock/ajustes` through their domain parsers.
 - Tests: `tests/unit/validation.test.ts`, `preparaciones-listado.test.ts`, `stock-ajustes-listado.test.ts`, `directores-tecnicos-validacion.test.ts`.

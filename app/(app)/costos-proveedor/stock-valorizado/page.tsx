@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { Coins, Download, FileDown, Info, SearchX, X } from "lucide-react";
 import { reporteValorizado } from "@/modules/stock/application/reporte-valorizado";
+import { etiquetaSubtotalValorizado } from "@/modules/stock/domain/valorizado";
 import { buscarDrogasValorizadoAction } from "@/modules/stock/ui/buscar-drogas-valorizado-action";
 import { CostosTabs } from "@/modules/costos-proveedor/ui/costos-tabs";
 import { can } from "@/shared/auth/authorize";
@@ -98,8 +99,8 @@ export default async function StockValorizadoPage({ searchParams }: StockValoriz
 
   function filaSubtotal(drogaId: string) {
     const subtotal = subtotalPorDroga.get(drogaId);
-    const enOtrasPaginas = (subtotal?.partidas ?? 0) > (filasPorDroga.get(drogaId) ?? 0);
-    return <FilaTotal key={`subtotal-${drogaId}`} etiqueta={enOtrasPaginas ? "Subtotal (incluye partidas de otras páginas)" : "Subtotal"} monto={subtotal?.valorSubtotal ?? "0"} />;
+    const etiqueta = etiquetaSubtotalValorizado(subtotal?.partidas ?? 0, filasPorDroga.get(drogaId) ?? 0);
+    return <FilaTotal key={`subtotal-${drogaId}`} etiqueta={etiqueta} monto={subtotal?.valorSubtotal ?? "0"} />;
   }
 
   const chips: { key: FilterParam; label: string; value?: string }[] = [];

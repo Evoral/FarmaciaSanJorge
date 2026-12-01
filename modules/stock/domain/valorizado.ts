@@ -11,3 +11,7 @@ export function calcularValorPartida(cantidadDisponible: string, costoUnitario: 
 export function sumarValores(valores: readonly string[]): string {
   return valores.reduce((acc: Decimal, v) => acc.plus(dec(v)), new Decimal(0)).toString();
 }
+
+export function etiquetaSubtotalValorizado(partidasTotales: number, filasEnPagina: number): string {
+  return partidasTotales > filasEnPagina ? "Subtotal (incluye partidas de otras páginas)" : "Subtotal";
+}

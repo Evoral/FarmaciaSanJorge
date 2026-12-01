@@ -178,7 +178,7 @@ Status: implemented 2026-10-13.
 
 | Filter | Param | Rule |
 |---|---|---|
-| Droga | `drogaId` (uuid) | Autocomplete `KardexDrogaFiltro` (shared with `/reportes/kardex`). |
+| Droga | `drogaId` (uuid) | Autocomplete `KardexDrogaFiltro` (shared with `/partidas/kardex`, the Kardex tab). |
 | Lote | `q` | Case-insensitive "contains" on `partida.lote`, max 100 chars. |
 | Proveedor | `proveedorId` (uuid) | `<select>` of every proveedor that has at least one partida of the tenant (dados de baja included), by razón social. |
 | Fecha de ingreso | `desde` / `hasta` (YYYY-MM-DD) | Inclusive jornadas in the tenant's `zona_horaria` (`fecha_ingreso` is a timestamptz), same rule as the kardex. An inverted range shows an alert and is ignored. |

@@ -413,7 +413,7 @@ Messages (field `nombre` when creating/renaming, `sinonimo` when adding a synony
 |---|---|
 | Receta componente (`DrogaPicker`) | `listDrogasParaReceta`: one option per name and per matching synonym; exact match first, then names, then synonyms. |
 | `/catalogos/drogas` list and its autocomplete | `listDrogas` (`buscarDrogasPorTexto` → `id IN`). Rows show their synonyms on a muted line. |
-| `/stock`, `/stock/ajustes`, ajuste nuevo, `/reportes/kardex` (`buscarDrogasStockAction`) | `listStockDrogasSql`; ajustes listing (`listAjustesSql`, also by lote); stock valorizado (`valorizado-repository.ts`). |
+| `/stock`, `/stock/ajustes`, ajuste nuevo, `/partidas/kardex` (`buscarDrogasStockAction`) | `listStockDrogasSql`; ajustes listing (`listAjustesSql`, also by lote); stock valorizado (`valorizado-repository.ts`). |
 | `/partidas/ingresar` + factura import combobox | `listDrogasOpciones` returns `sinonimos`; `filtrarOpciones` searches them client-side. |
 | Proveedor Trayectoria droga filter | Its own query `proveedores.trayectoria.sinonimos` (the screen's permiso) feeds `filtrarOpciones`. |
 | Libro contralor search | **Unchanged**: it searches its own snapshot text. |

@@ -112,9 +112,9 @@ Text MUST always be stored as a string cell; the builder never writes formulas, 
 
 | Report | Route | Page |
 |---|---|---|
-| Reporte de recetas | `/api/recetas/reporte/export/xlsx` | `/reportes/recetas`, `/recetas` |
-| Kardex de movimientos de stock | `/api/stock/kardex/export/xlsx` | `/reportes/kardex` |
-| Stock valorizado | `/api/stock/valorizado/export/xlsx` | `/reportes/stock-valorizado` |
+| Reporte de recetas | `/api/recetas/reporte/export/xlsx` | `/recetas` |
+| Kardex de movimientos de stock | `/api/stock/kardex/export/xlsx` | `/partidas/kardex` |
+| Stock valorizado | `/api/stock/valorizado/export/xlsx` | `/costos-proveedor/stock-valorizado` |
 | Libro recetario digital | `/api/libro/export/xlsx` | `/libro` |
 | Libro contralor | `/api/libro/export/contralor/xlsx` | `/libro/contralor` |
 | Cumplimiento de firma de cierres | `/api/cierres/reporte/xlsx` | `/cierres/reporte` |

@@ -5,7 +5,7 @@
  * computes the same multiplication in SQL.
  */
 import { describe, it, expect } from "vitest";
-import { calcularValorPartida, sumarValores } from "@/modules/stock/domain/valorizado";
+import { calcularValorPartida, etiquetaSubtotalValorizado, sumarValores } from "@/modules/stock/domain/valorizado";
 
 describe("calcularValorPartida", () => {
   it("multiplies cantidad x costo with exact decimal precision (no float rounding)", () => {
@@ -38,5 +38,16 @@ describe("sumarValores", () => {
 
   it("sums a mix of large and small values without precision loss", () => {
     expect(sumarValores(["1000000.01", "0.02", "999999.97"])).toBe("2000000");
+  });
+});
+
+describe("etiquetaSubtotalValorizado", () => {
+  it("labels Subtotal when every partida of the droga fits on the current page", () => {
+    expect(etiquetaSubtotalValorizado(3, 3)).toBe("Subtotal");
+    expect(etiquetaSubtotalValorizado(0, 0)).toBe("Subtotal");
+  });
+
+  it("clarifies when the droga has partidas on other pages", () => {
+    expect(etiquetaSubtotalValorizado(5, 2)).toBe("Subtotal (incluye partidas de otras páginas)");
   });
 });

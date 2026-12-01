@@ -501,7 +501,7 @@ Los seis cortes están implementados (migraciones **sin aplicar**: 0094 y 0095 s
 
 **Corte 2 — estado en dominio y UI.**
 - `modules/recetas/domain/receta.ts`: `RETIRO_VENCIDO` en `EstadoReceta` / `ESTADOS_RECETA`; nuevo `esRecetaEnCurso` (no `ENTREGADA`, `ANULADA` ni `RETIRO_VENCIDO`). `esEstadoTerminal` y `puedeAnular` no cambian: `RETIRO_VENCIDO` no es terminal y se puede anular.
-- "En curso" / "activas" usan `esRecetaEnCurso`: inicio (`app/(app)/page.tsx`, contador `activas` y orden secundario de las pestañas), `/recetas` (`app/(app)/recetas/page.tsx`), `/reportes/recetas`, `calcularResumen` de la trayectoria (`modules/pacientes/domain/trayectoria.ts`). Siguen con `esEstadoTerminal` (a propósito): `modules/recetas/domain/anulacion.ts` (la anulación sigue permitida), el aviso "no admite más cambios" del detalle de receta.
+- "En curso" / "activas" usan `esRecetaEnCurso`: inicio (`app/(app)/page.tsx`, contador `activas` y orden secundario de las pestañas), `/recetas` (`app/(app)/recetas/page.tsx`), `calcularResumen` de la trayectoria (`modules/pacientes/domain/trayectoria.ts`). Siguen con `esEstadoTerminal` (a propósito): `modules/recetas/domain/anulacion.ts` (la anulación sigue permitida), el aviso "no admite más cambios" del detalle de receta.
 - Trayectoria: el paso Entrega de una receta en `RETIRO_VENCIDO` queda `PENDIENTE` (puede reactivarse y entregarse; no `NO_APLICA` ni `SIN_EFECTO`).
 - Recurrentes (`modules/pacientes/domain/recurrentes.ts`): `RETIRO_VENCIDO` **sigue contando**, igual que `PREPARADA` (solo `ANULADA` se omite).
 - Etiqueta y tono: `shared/labels/enum-labels.ts` ("Retiro vencido"), `shared/ui/status-badge.tsx` (`warn`).
