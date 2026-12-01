@@ -176,10 +176,15 @@ weighed.
 
 ### Requirement: UI11 — Ficha impresa desde la toma
 
-The ficha printed from the toma workspace SHALL print, for each línea corrected by its lot (U.I., or potencia other than
-100 %), the mass to weigh from each lot with the lot's factor, and the prescribed amount as a secondary line. The lots
-are the preparación's movements, else its reservas, else the draft's chosen lots, else the automatic split. With no lot
-of the línea's kind it prints "Cantidad manual". The stored ficha does not change.
+The ficha printed from the toma SHALL print, for each línea corrected by its lot (U.I., or potencia other than 100 %),
+the mass to weigh from each lot with its factor, and the prescribed amount as a secondary line. Lots come from the
+preparación's movements, else reservas, else the draft, else the automatic split; with none it prints "Cantidad
+manual". An enrase manual línea prints the enrase entered, labeled "Enrase", or a blank. The stored ficha is unchanged.
+
+#### Scenario: Enrase manual ingresado
+- **GIVEN** a línea marked enrase manual whose enrase was entered as 20 ml
+- **WHEN** the ficha is printed from the toma
+- **THEN** that línea reads "Enrase 20 ml", not "Enrase manual"
 
 #### Scenario: Dos lotes en U.I.
 - **GIVEN** a línea of 500.000 U.I. split as in UI6

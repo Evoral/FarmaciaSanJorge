@@ -60,12 +60,18 @@ export async function getFichaYPesadaDeTomaEnTx(
   fichaId: string,
 ): Promise<{ ficha: FichaParaImprimir; pesada: Map<number, PesadaDeLineaImprimir> }> {
   const ficha = await getFichaParaImprimirEnTx(tx, tenantId, fichaId);
-  const lineas = (await getLineasParaPreparacion(tx, tenantId, fichaId)).filter(esLineaPesable);
+  const todas = await getLineasParaPreparacion(tx, tenantId, fichaId);
+  const lineas = todas.filter(esLineaPesable);
+  const enrases = todas.filter((l) => l.esEnraseManual);
   const preparacion = await getPreparacionVivaDeFicha(tx, tenantId, fichaId);
   const pesada = new Map<number, PesadaDeLineaImprimir>();
   const poner = (linea: LineaParaPantalla, valor: PesadaDeLineaImprimir | null) => {
     if (valor) pesada.set(linea.orden, valor);
   };
+  // The enrase typed at the bench: what the ficha shows instead of "Enrase manual" (null = blank to fill in by hand).
+  const ponerEnrase = (linea: LineaParaPantalla, cantidad: string | null, unidadSimbolo: string) =>
+    poner(linea, { tipo: "MANUAL", cantidad, unidadSimbolo, etiqueta: "Enrase" });
+  const totalEnStock = (filas: readonly { cantidad: string }[]) => (filas.length > 0 ? filas.reduce((suma, f) => suma.plus(f.cantidad), dec(0)).toString() : null);
 
   if (preparacion?.estado === "CONFIRMADA") {
     const porLinea = agrupar(await listEgresosDeLineasDePreparacion(tx, tenantId, preparacion.id), (e) => e.lineaPesajeId);
@@ -83,6 +89,7 @@ export async function getFichaYPesadaDeTomaEnTx(
         ),
       );
     }
+    for (const linea of enrases) ponerEnrase(linea, totalEnStock(porLinea.get(linea.id) ?? []), linea.unidadStock.simbolo);
     return { ficha, pesada };
   }
 
@@ -106,10 +113,12 @@ export async function getFichaYPesadaDeTomaEnTx(
       }
       poner(linea, pesadaPorLotes(lotes));
     }
+    for (const linea of enrases) ponerEnrase(linea, totalEnStock(porLinea.get(linea.id) ?? []), linea.unidadStock.simbolo);
     return { ficha, pesada };
   }
 
   const borradores = await getBorradoresDeFicha(tx, tenantId, fichaId);
+  for (const linea of enrases) ponerEnrase(linea, borradores.get(linea.id)?.cantidadManual ?? null, linea.unidadSimbolo);
   const partidasPorDroga = await cargarPartidasPorDroga(tx, tenantId, lineas.map((l) => l.drogaId));
   for (const linea of lineas) {
     const tipoMagnitud = linea.unidad.tipoMagnitud;

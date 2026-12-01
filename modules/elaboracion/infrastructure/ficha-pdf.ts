@@ -21,7 +21,7 @@ export interface LotePesadaImprimir {
 /** What the bench weighs for one línea: from its lots, or a cantidad manual (no U.I.<->mass equivalence; `null` = to fill in by hand). */
 export type PesadaDeLineaImprimir =
   | { tipo: "LOTES"; lotes: LotePesadaImprimir[] }
-  | { tipo: "MANUAL"; cantidad: string | null; unidadSimbolo: string };
+  | { tipo: "MANUAL"; cantidad: string | null; unidadSimbolo: string; etiqueta?: string };
 
 /** By línea `orden`; a línea missing from the map prints its active cantidad, as the stored ficha does. */
 export type PesadaImprimir = ReadonlyMap<number, PesadaDeLineaImprimir>;
@@ -82,7 +82,7 @@ function dibujarLineaConPesada(doc: PDFKit.PDFDocument, y: number, linea: LineaI
   y += 2;
   if (pesada.tipo === "MANUAL") {
     const textos = pesada.cantidad ? textosMasa(pesada.cantidad, pesada.unidadSimbolo) : { principal: `______ ${pesada.unidadSimbolo}`, equivalencia: null };
-    y = filaPesada(doc, y, "Cantidad manual", textos.principal, textos.equivalencia);
+    y = filaPesada(doc, y, pesada.etiqueta ?? "Cantidad manual", textos.principal, textos.equivalencia);
   } else {
     for (const lote of pesada.lotes) {
       const textos = textosMasa(lote.cantidad, lote.unidadSimbolo);
@@ -108,7 +108,7 @@ function dibujar(doc: PDFKit.PDFDocument, ficha: FichaParaImprimir, pesada?: Pes
   y = separador(doc, doc.y + 6);
 
   for (const linea of ficha.lineas) {
-    const pesadaLinea = linea.esEnraseManual ? undefined : pesada?.get(linea.orden);
+    const pesadaLinea = pesada?.get(linea.orden);
     if (pesadaLinea) {
       y = dibujarLineaConPesada(doc, y, linea, pesadaLinea);
       continue;
