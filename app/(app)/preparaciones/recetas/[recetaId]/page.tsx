@@ -29,7 +29,9 @@ import { BorradorRecetaProvider, EdicionRecetaDesplegable, RecetaFormToma, SoloC
 import { CancelarTomaForm } from "@/modules/preparaciones/ui/cancelar-toma-form";
 import { FichaTecnicaEnToma, FichasDeItemsNuevos, RequiereRecetaGuardada } from "@/modules/preparaciones/ui/fichas-borrador";
 import { ContinuarPreparacionDialog } from "@/modules/preparaciones/ui/continuar-preparacion-dialog";
-import { MarcarPreparadaDialog, PesajeProvider, PesajeTabla } from "@/modules/preparaciones/ui/pesaje-en-toma";
+import { MarcarPreparadaDialog } from "@/modules/preparaciones/ui/pesaje-en-toma/marcar-preparada-dialog";
+import { PesajeProvider } from "@/modules/preparaciones/ui/pesaje-en-toma/pesaje-contexto";
+import { PesajeTabla } from "@/modules/preparaciones/ui/pesaje-en-toma/pesaje-tabla";
 import { EtiquetasDeReceta, LiberarReservaForm, PerdidaReservaDialog, RecalcularReservaForm } from "@/modules/preparaciones/ui/reserva-acciones";
 import { listDtParaPerdida } from "@/modules/preparaciones/application/list-dt-para-perdida";
 import { getHojaParaImprimir } from "@/modules/etiqueta-tamanos/application/get-hoja-para-imprimir";
