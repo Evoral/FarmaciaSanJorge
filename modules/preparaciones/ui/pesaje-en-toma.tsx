@@ -28,7 +28,7 @@ import { precisionDeLinea, sugerenciaPesadaReal, unidadDePesada } from "../domai
 import { partidasCompatiblesConLinea } from "../domain/reparto-linea";
 import { avisoExcipienteUi, cantidadExcipienteAPesar, pesoDeDrogas, textoDesglosePorUnidad, type ExcipienteAPesar, type LineaConPeso } from "../domain/excipiente-por-unidad";
 import { AvisoBajoLaBalanza } from "./aviso-bajo-la-balanza";
-import { cantidadRealDesdeServidor, cantidadRealParaServidor, cantidadValida, lotesPorDefecto, pesadaDeLinea, planDeLinea, type PesadaDeLinea, type PlanDeLinea } from "./confirmar-form";
+import { cantidadRealDesdeServidor, cantidadRealParaServidor, cantidadValida, lotesPorDefecto, pesadaDeLinea, planDeLinea, type PesadaDeLinea, type PlanDeLinea } from "./linea-pantalla.utils";
 import { CantidadFicha, LotesVencidos, Vacio, conExceso } from "./lineas-ficha-tabla";
 import type { TipoInsumo } from "../domain/insumo";
 import { guardarBorradorPesadaAction, guardarExcipienteBorradorAction, guardarInsumosBorradorAction, reservarStockAction } from "./actions";

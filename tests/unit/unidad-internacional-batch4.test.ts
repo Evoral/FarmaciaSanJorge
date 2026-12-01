@@ -12,7 +12,7 @@ import { avisoExcipienteUi, pesoDeDrogas } from "@/modules/preparaciones/domain/
 import { calcularCotizacion, type LineaCosteoInput, type PartidaCosteo } from "@/modules/precios/domain/calcular-cotizacion";
 import { formatearLineaRp } from "@/modules/preparaciones/domain/etiqueta";
 import { formatearFormulaPrescripcion } from "@/modules/preparaciones/domain/formula-prescripcion";
-import { planDeLinea, pesadaDeLinea } from "@/modules/preparaciones/ui/confirmar-form";
+import { planDeLinea, pesadaDeLinea } from "@/modules/preparaciones/ui/linea-pantalla.utils";
 import type { DatosConfirmacion, LineaPantalla } from "@/modules/preparaciones/application/datos-confirmacion";
 
 const UNIDAD_GRAMO = { id: "u-g", simbolo: "g", factorABase: "1", tipoMagnitud: "MASA" };

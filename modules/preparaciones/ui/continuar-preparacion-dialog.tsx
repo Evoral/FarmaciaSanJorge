@@ -4,7 +4,7 @@
 import { useId, useRef, useState } from "react";
 import { CircleAlert, FlaskConical, PencilLine, X } from "lucide-react";
 import { toast } from "@/shared/ui/toast";
-import { ConfirmarPreparacionForm } from "./confirmar-form";
+import { ConfirmarPreparacionForm } from "./confirmar-form/confirmar-form";
 import { getConfirmacionDeFichaAction, getRecalculoDeReservaAction } from "./actions";
 import type { ConfirmacionDeFichaState } from "./action-state";
 

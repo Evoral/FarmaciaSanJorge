@@ -34,7 +34,7 @@ import {
 } from "@/modules/precios/domain/calcular-cotizacion";
 import type { ReglasPrecio } from "@/modules/precios/domain/regla-precio";
 import { presupuestoItemDesdeCotizacion } from "@/modules/recetas/domain/presupuesto";
-import { pesadaDeLinea } from "@/modules/preparaciones/ui/confirmar-form";
+import { pesadaDeLinea } from "@/modules/preparaciones/ui/linea-pantalla.utils";
 import type { DatosConfirmacion, LineaPantalla } from "@/modules/preparaciones/application/datos-confirmacion";
 
 const JORNADA = "2026-10-29";

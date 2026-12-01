@@ -12,7 +12,7 @@ import { getFondoEtiquetaParaImprimir } from "@/modules/etiqueta-tamanos/applica
 import { colorFondoEtiqueta } from "@/modules/etiqueta-tamanos/domain/etiqueta-fondo";
 import { HOJA_PREDETERMINADA } from "@/modules/etiqueta-tamanos/domain/etiqueta-hoja";
 import { EtiquetaParaImprimir } from "@/modules/preparaciones/ui/etiqueta-para-imprimir";
-import { ConfirmarPreparacionForm } from "@/modules/preparaciones/ui/confirmar-form";
+import { ConfirmarPreparacionForm } from "@/modules/preparaciones/ui/confirmar-form/confirmar-form";
 import { DescartarPreparacionForm } from "@/modules/preparaciones/ui/descartar-form";
 import { PageHeader } from "@/shared/ui/page-header";
 import { EmptyState } from "@/shared/ui/empty-state";
