@@ -102,12 +102,15 @@ const { UNIDAD_ID, DROGA_ID, getUnidadesParaCorduraMock, insertRecetaMock } = vi
   };
 });
 vi.mock("@/modules/recetas/infrastructure/receta-repository", () => ({
+  insertRecetaConItems: (...a: unknown[]) => insertRecetaMock(...a),
+}));
+vi.mock("@/modules/recetas/infrastructure/referencias-repository", () => ({
   clasificarDrogasDeReceta: async () => ({ invalidas: [], principiosActivos: new Set([DROGA_ID]), materiales: [] }),
   unidadesInvalidas: async () => [],
   jornadaActualTenant: async () => "2026-09-29",
   getMagnitudesDeUnidades: async () => new Map([[UNIDAD_ID, "MASA"]]),
   getUnidadesParaCordura: (...a: unknown[]) => getUnidadesParaCorduraMock(...a),
-  insertRecetaConItems: (...a: unknown[]) => insertRecetaMock(...a),
+
   getNombresParaResumen: async () => ({ drogas: new Map([[DROGA_ID, "Cafeína"]]), unidades: new Map([[UNIDAD_ID, "mg"]]) }),
 }));
 

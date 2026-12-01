@@ -5,7 +5,7 @@
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { ValidationError } from "@/shared/errors";
-import { getSinonimosParaComponentes } from "../infrastructure/receta-repository";
+import { getSinonimosParaComponentes } from "../infrastructure/formulario-queries";
 
 export const MENSAJE_SINONIMO_DE_OTRA_DROGA = "El nombre con que se eligió una droga no corresponde a esa droga. Volvé a elegirla.";
 

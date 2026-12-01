@@ -5,8 +5,8 @@ import { inicioDeJornada, jornadaDe } from "@/shared/time/jornada";
 import { ESTADOS_RECETA } from "../domain/receta";
 import { FILTROS_PAGO_RECETA } from "../domain/pago";
 import { PERIODOS_RESUMEN, inicioDePeriodo, type PeriodoResumen } from "../domain/periodo-resumen";
-import { listRecetas as listRecetasRepo, countRecetasPorEstado, zonaHorariaTenant } from "../infrastructure/receta-repository";
-import type { ListRecetasResult } from "../infrastructure/receta-repository";
+import { listRecetas as listRecetasRepo, countRecetasPorEstado, zonaHorariaTenant } from "../infrastructure/listado-queries";
+import type { ListRecetasResult } from "../infrastructure/listado-queries";
 
 export type { ListRecetasResult };
 

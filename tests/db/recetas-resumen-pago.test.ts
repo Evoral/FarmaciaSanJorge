@@ -1,5 +1,5 @@
 /**
- * DB tests for `getItemsParaResumenPago` (modules/recetas/infrastructure/receta-repository.ts).
+ * DB tests for `getItemsParaResumenPago` (modules/recetas/infrastructure/detalle-queries.ts).
  *
  * Verifies that:
  * 1. Reads each item of recetaId with its latest cotización in the same order as getReceta.
@@ -23,7 +23,7 @@ import {
   insertReceta,
   insertItemReceta,
 } from "./fixtures";
-import { getItemsParaResumenPago } from "@/modules/recetas/infrastructure/receta-repository";
+import { getItemsParaResumenPago } from "@/modules/recetas/infrastructure/detalle-queries";
 
 class RollbackSentinel extends Error {}
 
@@ -75,7 +75,7 @@ async function insertCotizacionTest(
   return res.rows[0].id as string;
 }
 
-describe.skipIf(dbTestSkipReason() !== null)("DB tests: getItemsParaResumenPago (modules/recetas/infrastructure/receta-repository)", () => {
+describe.skipIf(dbTestSkipReason() !== null)("DB tests: getItemsParaResumenPago (modules/recetas/infrastructure/detalle-queries)", () => {
   let prisma: PrismaClient;
 
   beforeAll(() => {

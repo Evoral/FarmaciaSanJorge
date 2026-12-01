@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
-import { getModoLectorQrFarmacia } from "../infrastructure/receta-repository";
+import { getModoLectorQrFarmacia } from "../infrastructure/formulario-queries";
 import type { ModoLectorQr } from "../domain/modo-lector-qr";
 
 export const getModoLectorQrQuery = defineQuery({

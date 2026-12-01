@@ -4,7 +4,7 @@
  * dd/mm/aaaa format, and the post-create redirect URL (codes only).
  */
 import { describe, it, expect, vi } from "vitest";
-import { listRecetas } from "@/modules/recetas/infrastructure/receta-repository";
+import { listRecetas } from "@/modules/recetas/infrastructure/listado-queries";
 import { formatFecha } from "@/shared/format/fecha";
 import { urlTrasEditar, urlTrasRegistrar } from "@/modules/recetas/domain/avisos-generacion";
 

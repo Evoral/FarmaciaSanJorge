@@ -9,7 +9,7 @@ import { FORMA_FARMACEUTICA_LABELS } from "@/shared/labels/enum-labels";
 import { getMarcaTenant } from "@/modules/farmacia/application/get-marca-tenant";
 import { armarTicketCotizacion, type TicketCotizacion } from "../domain/ticket-cotizacion";
 import { buildTicketCotizacionPdf } from "../infrastructure/ticket-cotizacion-pdf";
-import { zonaHorariaTenant } from "../infrastructure/receta-repository";
+import { zonaHorariaTenant } from "../infrastructure/listado-queries";
 import { itemInput } from "./crear-receta";
 import { presupuestar } from "./presupuestar-receta";
 

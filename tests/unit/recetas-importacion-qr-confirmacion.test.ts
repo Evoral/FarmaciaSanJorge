@@ -21,12 +21,14 @@ vi.mock("@/modules/recetas/infrastructure/importacion-repository", () => ({
   buscarMedicoVigentePorMatricula: async () => null,
 }));
 vi.mock("@/modules/recetas/infrastructure/receta-repository", () => ({
+  insertRecetaConItems: async () => ({ id: "99999999-9999-4999-a999-999999999999", numeroInterno: "77" }),
+}));
+vi.mock("@/modules/recetas/infrastructure/referencias-repository", () => ({
   clasificarDrogasDeReceta: async () => ({ invalidas: [], principiosActivos: new Set<string>(), materiales: [] }),
   unidadesInvalidas: async () => [],
   jornadaActualTenant: async () => "2026-09-29",
   getMagnitudesDeUnidades: async () => new Map(),
   getUnidadesParaCordura: async () => new Map(),
-  insertRecetaConItems: async () => ({ id: "99999999-9999-4999-a999-999999999999", numeroInterno: "77" }),
   getNombresParaResumen: async () => ({ drogas: new Map(), unidades: new Map() }),
 }));
 vi.mock("@/modules/pacientes/infrastructure/paciente-repository", () => ({ existeCuil: async () => false, existeDni: async () => false, insertPaciente: async () => ({ id: "33333333-3333-4333-a333-333333333333" }) }));

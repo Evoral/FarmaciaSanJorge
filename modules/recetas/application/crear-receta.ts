@@ -30,11 +30,10 @@ import {
   getUnidadesParaCordura,
   getNombresParaResumen,
   getPacienteRefParaReceta,
-  buscarRecetaPorEnvio,
-  insertRecetaConItems,
   jornadaActualTenant,
   unidadesInvalidas,
-} from "../infrastructure/receta-repository";
+} from "../infrastructure/referencias-repository";
+import { buscarRecetaPorEnvio, insertRecetaConItems } from "../infrastructure/receta-repository";
 import { validarSinonimosDeComponentes } from "./sinonimos-componentes";
 
 export const textoOpcional = z

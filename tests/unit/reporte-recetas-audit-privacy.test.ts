@@ -63,7 +63,7 @@ const listRecetasMock = vi.fn(async (..._args: unknown[]) => ({
   zonaHoraria: "America/Argentina/Mendoza",
 }));
 
-vi.mock("@/modules/recetas/infrastructure/receta-repository", () => ({
+vi.mock("@/modules/recetas/infrastructure/listado-queries", () => ({
   countRecetasPorEstado: vi.fn(async () => []),
   listRecetas: (...args: unknown[]) => listRecetasMock(...args),
 }));

@@ -45,7 +45,7 @@ vi.mock("@/modules/libro/infrastructure/contralor-repository", () => ({
   iterarAsientosContralorParaExportar: vi.fn(async function* () {}),
 }));
 
-vi.mock("@/modules/recetas/infrastructure/receta-repository", () => ({
+vi.mock("@/modules/recetas/infrastructure/listado-queries", () => ({
   countRecetasPorEstado: vi.fn(async () => []),
   listRecetas: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 20, zonaHoraria: "America/Argentina/Mendoza" })),
 }));

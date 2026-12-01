@@ -1,8 +1,8 @@
 /** Gated on `recetas.crear` (not `drogas.editar`) so ATENCION_PUBLICO can load the picker. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
-import { listDrogasParaReceta as listRepo } from "../infrastructure/receta-repository";
-import type { DrogaOpcion } from "../infrastructure/receta-repository";
+import { listDrogasParaReceta as listRepo } from "../infrastructure/formulario-queries";
+import type { DrogaOpcion } from "../infrastructure/formulario-queries";
 
 export type { DrogaOpcion };
 

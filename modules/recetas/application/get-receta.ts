@@ -3,8 +3,9 @@ import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";
 import { listAsientosEnEfectoDeReceta } from "@/modules/libro/application/asientos-en-efecto";
 import type { AsientoEnEfecto } from "@/modules/libro/application/asientos-en-efecto";
-import { getRecetaConItems, itemsConPreparacionIniciada } from "../infrastructure/receta-repository";
-import type { RecetaDetalle } from "../infrastructure/receta-repository";
+import { getRecetaConItems } from "../infrastructure/detalle-queries";
+import type { RecetaDetalle } from "../infrastructure/detalle-queries";
+import { itemsConPreparacionIniciada } from "../infrastructure/receta-repository";
 
 export interface RecetaDetalleVista extends RecetaDetalle {
   asientosEnEfecto: AsientoEnEfecto[];

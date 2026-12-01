@@ -1,8 +1,8 @@
 /** Gated on `recetas.crear` so ATENCION_PUBLICO can load the unidad picker. */
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
-import { listUnidadesParaReceta as listRepo } from "../infrastructure/receta-repository";
-import type { UnidadOpcion } from "../infrastructure/receta-repository";
+import { listUnidadesParaReceta as listRepo } from "../infrastructure/formulario-queries";
+import type { UnidadOpcion } from "../infrastructure/formulario-queries";
 
 export type { UnidadOpcion };
 

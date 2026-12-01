@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { AuthorizationError, DomainError } from "@/shared/errors";
 import type { AuthenticatedSession } from "@/shared/auth/session";
 import { Decimal } from "@/shared/decimal";
-import type { ItemParaResumenPago } from "@/modules/recetas/infrastructure/receta-repository";
+import type { ItemParaResumenPago } from "@/modules/recetas/infrastructure/detalle-queries";
 import type { CostoCalculado } from "@/modules/precios/domain/calcular-cotizacion";
 
 vi.mock("@/shared/audit", () => ({
@@ -27,7 +27,7 @@ vi.mock("@/shared/auth/session", () => ({
 }));
 
 const getItemsParaResumenPagoMock = vi.fn();
-vi.mock("@/modules/recetas/infrastructure/receta-repository", () => ({
+vi.mock("@/modules/recetas/infrastructure/detalle-queries", () => ({
   getItemsParaResumenPago: (...args: unknown[]) => getItemsParaResumenPagoMock(...args),
 }));
 

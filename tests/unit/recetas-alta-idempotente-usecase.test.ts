@@ -30,6 +30,9 @@ const getUnidadesParaCorduraMock = vi.fn().mockResolvedValue(new Map());
 vi.mock("@/modules/recetas/infrastructure/receta-repository", () => ({
   buscarRecetaPorEnvio: (...args: unknown[]) => buscarRecetaPorEnvioMock(...args),
   insertRecetaConItems: (...args: unknown[]) => insertRecetaConItemsMock(...args),
+}));
+
+vi.mock("@/modules/recetas/infrastructure/referencias-repository", () => ({
   getPacienteRefParaReceta: vi.fn(async () => ({ id: "pac-1", fechaBaja: null })),
   getMedicoRefParaReceta: vi.fn(async () => ({ id: "med-1", fechaBaja: null })),
   jornadaActualTenant: vi.fn(async () => "2026-10-23"),

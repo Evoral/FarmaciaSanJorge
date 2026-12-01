@@ -1,5 +1,5 @@
 /**
- * DB tests for receta droga picker (modules/recetas/infrastructure/receta-repository.ts listDrogasParaReceta).
+ * DB tests for receta droga picker (modules/recetas/infrastructure/formulario-queries.ts listDrogasParaReceta).
  *
  * Verifies that:
  * 1. Given droga "Ac. Citronella" with synonym "Citronella", searching "citronella"
@@ -17,7 +17,7 @@ import type { Client } from "pg";
 import { PrismaClient, type Prisma } from "@/generated/prisma/client";
 import { dbTestSkipReason, requireDbTestEnv } from "./env";
 import { insertTenant, createSistemaUser, insertUnidad } from "./fixtures";
-import { listDrogasParaReceta } from "@/modules/recetas/infrastructure/receta-repository";
+import { listDrogasParaReceta } from "@/modules/recetas/infrastructure/formulario-queries";
 import { normalizarTexto } from "@/modules/drogas/domain/normalizar";
 
 class RollbackSentinel extends Error {}
@@ -82,7 +82,7 @@ async function insertSinonimoTest(
   return res.rows[0].id as string;
 }
 
-describe.skipIf(dbTestSkipReason() !== null)("DB tests: listDrogasParaReceta (modules/recetas/infrastructure/receta-repository)", () => {
+describe.skipIf(dbTestSkipReason() !== null)("DB tests: listDrogasParaReceta (modules/recetas/infrastructure/formulario-queries)", () => {
   let prisma: PrismaClient;
 
   beforeAll(() => {

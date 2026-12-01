@@ -35,7 +35,7 @@ vi.mock("@/modules/recetas/application/presupuestar-receta", () => ({
 }));
 
 const zonaHorariaTenantMock = vi.fn();
-vi.mock("@/modules/recetas/infrastructure/receta-repository", () => ({
+vi.mock("@/modules/recetas/infrastructure/listado-queries", () => ({
   zonaHorariaTenant: (...args: unknown[]) => zonaHorariaTenantMock(...args),
 }));
 

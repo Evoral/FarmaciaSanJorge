@@ -10,7 +10,7 @@ import { uuid } from "@/shared/validation";
 import { calcularLineasFicha, resolverFormulaBorrador } from "@/modules/elaboracion/application/calcular-lineas-ficha";
 import { costearItemsAcumulado, type LineaACostear } from "@/modules/precios/application/cotizar-lineas";
 import { mensajeSinCostoProveedor } from "@/modules/precios/domain/calcular-cotizacion";
-import { getItemsParaResumenPago, type ItemParaResumenPago } from "../infrastructure/receta-repository";
+import { getItemsParaResumenPago, type ItemParaResumenPago } from "../infrastructure/detalle-queries";
 import { mensajeNoFatal } from "./presupuestar-receta";
 
 export interface ResumenPagoReceta {

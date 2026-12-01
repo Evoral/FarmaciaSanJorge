@@ -25,20 +25,22 @@ import {
 import type { ComponenteInput, ItemInput } from "../domain/receta";
 import {
   clasificarDrogasDeReceta,
-  existeFichaConPreparacionParaReceta,
   getMedicoRefParaReceta,
-  itemsConFichaOCotizacion,
   getMagnitudesDeUnidades,
   getUnidadesParaCordura,
   getNombresParaResumen,
   getPacienteRefParaReceta,
-  getRecetaParaAccion,
   jornadaActualTenant,
+  unidadesInvalidas,
+} from "../infrastructure/referencias-repository";
+import { listSinonimosGuardadosDeReceta } from "../infrastructure/formulario-queries";
+import {
+  existeFichaConPreparacionParaReceta,
+  itemsConFichaOCotizacion,
+  getRecetaParaAccion,
   listItemIds,
-  listSinonimosGuardadosDeReceta,
   lockRecetaParaAccion,
   reemplazarItemsReceta,
-  unidadesInvalidas,
   updateRecetaHeader,
 } from "../infrastructure/receta-repository";
 import { crearRecetaInput, itemInput as itemInputAlta } from "./crear-receta";

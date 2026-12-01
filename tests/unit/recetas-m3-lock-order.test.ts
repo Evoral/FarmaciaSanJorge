@@ -112,17 +112,20 @@ vi.mock("@/modules/recetas/infrastructure/receta-repository", () => ({
   listItemIds: (...args: unknown[]) => listItemIdsMock(...args),
   itemsConFichaOCotizacion: (...args: unknown[]) => itemsConFichaOCotizacionMock(...args),
   itemsConPreparacionIniciada: (...args: unknown[]) => itemsConPreparacionIniciadaMock(...args),
+  updateRecetaHeader: (...args: unknown[]) => updateRecetaHeaderMock(...args),
+  reemplazarItemsReceta: (...args: unknown[]) => reemplazarItemsRecetaMock(...args),
+  anularReceta: (...args: unknown[]) => anularRecetaMock(...args),
+}));
+
+vi.mock("@/modules/recetas/infrastructure/referencias-repository", () => ({
   getPacienteRefParaReceta: (...args: unknown[]) => getPacienteRefMock(...args),
   getMedicoRefParaReceta: (...args: unknown[]) => getMedicoRefMock(...args),
   clasificarDrogasDeReceta: vi.fn(async () => ({ validas: new Map(), invalidas: [], materiales: [], principiosActivos: new Set() })),
-    drogasInvalidas: (...args: unknown[]) => drogasInvalidasMock(...args),
+  drogasInvalidas: (...args: unknown[]) => drogasInvalidasMock(...args),
   unidadesInvalidas: (...args: unknown[]) => unidadesInvalidasMock(...args),
   getMagnitudesDeUnidades: vi.fn(async () => new Map()),
   getUnidadesParaCordura: (...args: unknown[]) => getUnidadesParaCorduraMock(...args),
   getNombresParaResumen: async () => ({ drogas: new Map<string, string>(), unidades: new Map<string, string>() }),
-  updateRecetaHeader: (...args: unknown[]) => updateRecetaHeaderMock(...args),
-  reemplazarItemsReceta: (...args: unknown[]) => reemplazarItemsRecetaMock(...args),
-  anularReceta: (...args: unknown[]) => anularRecetaMock(...args),
 }));
 
 const { editarRecetaCommand } = await import("@/modules/recetas/application/editar-receta");

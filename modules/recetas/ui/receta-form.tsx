@@ -26,7 +26,7 @@ import type { JurisdiccionMatricula } from "@/modules/medicos/domain/medico";
 import { FORMAS_FARMACEUTICAS, MAX_DOMICILIO_PACIENTE, MODOS_EXPRESION, ORIGEN_RECETA_LABELS, esFormaCapsular, fechaPrescripcionMinima, ultimoDiaDelMes, validarItemsReceta } from "../domain/receta";
 import { FORMA_FARMACEUTICA_LABELS, MODO_EXPRESION_LABELS } from "@/shared/labels/enum-labels";
 import type { FormaFarmaceutica, ModoExpresion, OrigenReceta } from "../domain/receta";
-import type { UnidadOpcion } from "../infrastructure/receta-repository";
+import type { UnidadOpcion } from "../infrastructure/formulario-queries";
 import type { ImportarRecetaWireInput } from "../application/importar-receta";
 import { jornadaDe } from "@/shared/time/jornada";
 import { DateInput } from "@/shared/ui/date-input";

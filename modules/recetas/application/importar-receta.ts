@@ -28,7 +28,8 @@ import {
   valoresACompletar,
 } from "../domain/importacion-receta";
 import type { FuenteImportacion } from "../domain/importacion-receta";
-import { clasificarDrogasDeReceta, getMagnitudesDeUnidades, getNombresParaResumen, getUnidadesParaCordura, insertRecetaConItems, jornadaActualTenant, unidadesInvalidas } from "../infrastructure/receta-repository";
+import { clasificarDrogasDeReceta, getMagnitudesDeUnidades, getNombresParaResumen, getUnidadesParaCordura, jornadaActualTenant, unidadesInvalidas } from "../infrastructure/referencias-repository";
+import { insertRecetaConItems } from "../infrastructure/receta-repository";
 import { validarSinonimosDeComponentes } from "./sinonimos-componentes";
 import {
   buscarMedicoVigentePorMatricula,

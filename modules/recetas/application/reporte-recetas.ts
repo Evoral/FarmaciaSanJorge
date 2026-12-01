@@ -7,8 +7,8 @@ import { defineQuery, defineCommand, TipoAccion } from "@/shared/usecase";
 import { fechaIso } from "@/shared/validation";
 import { ESTADOS_RECETA } from "../domain/receta";
 import { FILTROS_PAGO_RECETA, FILTRO_PAGO_RECETA_LABELS } from "../domain/pago";
-import { listRecetas } from "../infrastructure/receta-repository";
-import type { RecetaListItem } from "../infrastructure/receta-repository";
+import { listRecetas } from "../infrastructure/listado-queries";
+import type { RecetaListItem } from "../infrastructure/listado-queries";
 
 export type { RecetaListItem };
 
