@@ -17,13 +17,13 @@ import type { PreparacionActionState } from "./action-state";
 import { PosicionEnHoja } from "./posicion-en-hoja";
 import { TipoVencimientoSelect } from "./tipo-vencimiento-select";
 
-const CLASE_DIALOG =
+export const CLASE_DIALOG =
   "card m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] p-0 text-left text-foreground shadow-lg backdrop:bg-black/40 dark:border-zinc-800 dark:bg-zinc-900";
 
 const CELDA_INICIAL: Celda = { columna: 1, fila: 1 };
 
 /** Close on backdrop only when both press and click land on the dialog (not a text-selection drag). */
-function useCierrePorFondo(dialogRef: RefObject<HTMLDialogElement | null>) {
+export function useCierrePorFondo(dialogRef: RefObject<HTMLDialogElement | null>) {
   const presionoFondoRef = useRef(false);
   return {
     onPointerDown: (event: PointerEvent<HTMLDialogElement>) => {
@@ -89,6 +89,7 @@ export interface ImprimirEtiquetaDialogProps {
   abrirAlMontar?: boolean;
   reimprimir?: boolean;
   colorFondo?: string | null;
+  onImpreso?: () => void;
 }
 
 export function ImprimirEtiquetaDialog({
@@ -101,6 +102,7 @@ export function ImprimirEtiquetaDialog({
   abrirAlMontar = false,
   reimprimir = false,
   colorFondo,
+  onImpreso,
 }: ImprimirEtiquetaDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cierrePorFondo = useCierrePorFondo(dialogRef);
@@ -133,6 +135,7 @@ export function ImprimirEtiquetaDialog({
         : hrefEtiquetaPdf(preparacionId ?? "", tamano.id, celda),
     );
     cerrar();
+    onImpreso?.();
   }
 
   return (

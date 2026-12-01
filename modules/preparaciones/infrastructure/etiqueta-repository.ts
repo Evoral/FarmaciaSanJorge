@@ -200,4 +200,5 @@ export interface EtiquetaParaImprimirDatos extends PreparacionParaEtiqueta {
   etiquetaId: string;
   generadaEn: Date;
   contenido: string;
+  impresa: boolean;
 }

@@ -160,12 +160,16 @@ async function EtiquetaSeccion({ preparacionId }: { preparacionId: string }) {
           <h2 id="etiqueta-heading" className="text-[0.9375rem] font-semibold text-zinc-900">
             Etiqueta
           </h2>
-          <p className="text-[0.8125rem] text-zinc-500">{etiqueta ? "La etiqueta está lista para imprimir." : "La etiqueta todavía no se imprimió."}</p>
+          <p className="text-[0.8125rem] text-zinc-500">
+            {!etiqueta ? "La etiqueta todavía no se imprimió." : datosEtiqueta?.impresa ? "La etiqueta ya se imprimió." : "La etiqueta está lista para imprimir."}
+          </p>
         </div>
         {/* One step: generates the etiqueta when missing, then opens the size dialog. */}
         <EtiquetaParaImprimir
           preparacionId={preparacionId}
           generada={etiqueta !== null}
+          impresa={datosEtiqueta?.impresa ?? false}
+          siguientePaso
           puedeGenerar={can(session, "etiquetas.generar")}
           puedeImprimir={puedeImprimir}
           tamanos={tamanos}

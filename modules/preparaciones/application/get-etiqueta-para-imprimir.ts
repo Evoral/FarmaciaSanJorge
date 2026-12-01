@@ -28,7 +28,7 @@ export const getEtiquetaParaImprimirQuery = defineQuery({
     const motivo = motivoEtiquetaNoImprimible(datos);
     if (motivo) throw new DomainError(motivo);
 
-    return { ...datos, etiquetaId: etiqueta.id, generadaEn: etiqueta.generadaEn, contenido: etiqueta.contenido };
+    return { ...datos, etiquetaId: etiqueta.id, generadaEn: etiqueta.generadaEn, contenido: etiqueta.contenido, impresa: etiqueta.impresa };
   },
 });
 

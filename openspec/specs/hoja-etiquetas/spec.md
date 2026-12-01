@@ -633,6 +633,24 @@ resolves it per etiqueta so one sheet mixes red and white; the PDF fills each ro
 - **WHEN** `getFondoEtiquetaParaImprimir` or `getFondoEtiqueta` is read
 - **THEN** `formasFondoRojo` is `[]` and `tonoFondoRojo` is `"pastel"`
 
+### Requirement: R17 — Printed state and next step on the preparación screen
+
+On the preparación screen (`/preparaciones/[id]`), an etiqueta already printed SHALL show "Reimprimir" and the text
+"La etiqueta ya se imprimió.". After "Imprimir" opens the PDF there, the button SHALL switch to "Reimprimir" and a
+dialog SHALL offer to go to Confirmadas, Pendientes or En curso, or to stay. The Preparaciones list does not show
+that dialog.
+
+#### Scenario: Back from the PDF
+
+- **WHEN** the user prints the etiqueta from the preparación screen and returns to the app
+- **THEN** the button reads "Reimprimir" and a dialog offers Confirmadas, Pendientes, En curso and "Quedarme acá"
+
+#### Scenario: Opening an already printed etiqueta
+
+- **GIVEN** an etiqueta marked impresa
+- **WHEN** the user opens its preparación screen
+- **THEN** the button reads "Reimprimir" and the text says "La etiqueta ya se imprimió."
+
 ## Status
 
 Status: implemented (2026-10-21), migration 0096 pending to apply (see Rollout). Plan: `docs/superpowers/plans/2026-10-21-hoja-etiquetas.md`.
