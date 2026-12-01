@@ -635,11 +635,9 @@ resolves it per etiqueta so one sheet mixes red and white; the PDF fills each ro
 
 ### Requirement: R17 — Printed state and next step
 
-A print button SHALL read "Reimprimir" once its etiqueta is printed, both right after printing and on later visits,
-and printing or reprinting SHALL NOT leave the current page: the toma's "Imprimir etiquetas" (as "Reimprimir
-etiquetas" once every printable etiqueta is printed), and "Imprimir etiqueta" in Confirmadas and on the preparación
-screen (where the text also says "La etiqueta ya se imprimió."). Only after the toma's first print (R14, which
-confirms the receta) SHALL a dialog offer to go to Pendientes, En curso or Confirmadas, or to close it.
+A print button SHALL read "Reimprimir" once its etiqueta is printed, right after printing and on later visits, and
+printing SHALL NOT leave the page. Only the toma's first print (R14) SHALL then show a dialog to go to Pendientes,
+En curso or Confirmadas, or to close it.
 
 #### Scenario: Toma first print
 
@@ -648,8 +646,8 @@ confirms the receta) SHALL a dialog offer to go to Pendientes, En curso or Confi
 
 #### Scenario: Printing from Confirmadas
 
-- **WHEN** the user prints a confirmed etiqueta from Confirmadas
-- **THEN** its button reads "Reimprimir" and the page stays on Confirmadas, with no dialog
+- **WHEN** the user prints from Confirmadas, a confirmed etiqueta or a "Sin imprimir" receta (reserva-stock-preparacion R26)
+- **THEN** its button reads "Reimprimir" and the page stays on Confirmadas, with no next-step dialog
 
 #### Scenario: Opening an already printed etiqueta
 

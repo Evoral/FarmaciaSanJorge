@@ -1135,9 +1135,10 @@ list names no stock action).
 
 ### Requirement: R26 — En curso and Imprimir
 
-En curso SHALL list a receta only while an ítem is still to prepare (neither confirmed nor reserved): once every
-ítem is reserved it leaves En curso and waits here (in the Confirmadas tab), one flow for whoever prints and **"Imprimir"**, which opens the
-toma workspace with "Imprimir etiquetas" already open (`?imprimir=1`; stays closed while the button is disabled).
+En curso SHALL list a receta only while an ítem is still to prepare (neither confirmed nor reserved); once every
+ítem is reserved it waits in Confirmadas with **"Imprimir"**: the toma's "Imprimir etiquetas" dialog for the whole
+receta, opened in the list (`preparaciones.confirmar` + `etiquetas.generar` + `etiquetas.imprimir`), or else the
+toma workspace with it open (`?imprimir=1`; closed while the button is disabled).
 
 #### Scenario: Every ítem reserved
 
@@ -1147,8 +1148,19 @@ toma workspace with "Imprimir etiquetas" already open (`?imprimir=1`; stays clos
 
 #### Scenario: Imprimir from the list
 
-- **WHEN** the user clicks "Imprimir" on a listed preparación
+- **WHEN** a user who may confirm and print clicks "Imprimir" on a listed preparación
+- **THEN** the "Imprimir etiquetas" dialog of its receta opens in the list, and printing keeps the user in Confirmadas
+
+#### Scenario: Imprimir from the list without permiso to confirm
+
+- **WHEN** a user without `preparaciones.confirmar` clicks "Imprimir" on a listed preparación
 - **THEN** the toma workspace opens with "Imprimir etiquetas" already open
+
+#### Scenario: Imprimir from the list before the receta can be confirmed
+
+- **GIVEN** a receta with an ítem without reserva, or a reserva that no longer fits
+- **WHEN** the user clicks "Imprimir" on one of its preparaciones in Confirmadas
+- **THEN** no dialog opens and the list says why
 
 #### Scenario: Imprimir with the button disabled
 
@@ -1156,9 +1168,9 @@ toma workspace with "Imprimir etiquetas" already open (`?imprimir=1`; stays clos
 - **WHEN** the toma workspace opens with `?imprimir=1`
 - **THEN** the dialog stays closed
 
-### Requirement: R26 — Nothing confirmed from the list
+### Requirement: R26 — The whole receta, also from the list
 
-Printing SHALL still confirm the WHOLE receta (R13); nothing is confirmed from the list. Once printed (CONFIRMADA,
+Printing SHALL still confirm the WHOLE receta (R13), also when started from the list; no single ítem is confirmed apart. Once printed (CONFIRMADA,
 asiento) there is no going back from this screen. "Sin etiqueta impresa" includes them.
 
 #### Scenario: Sin etiqueta impresa

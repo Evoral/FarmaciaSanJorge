@@ -51,6 +51,8 @@ import { EmptyState } from "@/shared/ui/empty-state";
 import { Pagination } from "@/shared/ui/pagination";
 import { Avatar } from "@/shared/ui/avatar";
 import { ToneBadge, type BadgeTone } from "@/shared/ui/status-badge";
+import { Toaster } from "@/shared/ui/toast";
+import { ImprimirEtiquetasEnLista } from "@/modules/preparaciones/ui/imprimir-etiquetas-en-lista";
 
 const PAGE_SIZE = 20;
 
@@ -343,6 +345,7 @@ export default async function PreparacionesPage({ searchParams }: PreparacionesP
               esConfirmadas={esConfirmadas}
               puedeGenerarEtiqueta={can(session, "etiquetas.generar")}
               puedeImprimirEtiqueta={puedeImprimirEtiqueta}
+              puedeConfirmarEtiquetas={can(session, "preparaciones.confirmar") && can(session, "etiquetas.generar")}
               tamanos={tamanos}
               hoja={hoja}
               fondoConfig={fondoConfig}
@@ -350,6 +353,7 @@ export default async function PreparacionesPage({ searchParams }: PreparacionesP
           )}
 
           <Pagination page={filtros.page} pageSize={PAGE_SIZE} total={total} hrefFor={(page) => hrefPreparaciones(filtros, { page })} label="Paginación de preparaciones" />
+          <Toaster />
         </div>
       </div>
     </div>
@@ -507,6 +511,7 @@ function TablaPreparaciones({
   esConfirmadas,
   puedeGenerarEtiqueta,
   puedeImprimirEtiqueta,
+  puedeConfirmarEtiquetas,
   tamanos,
   hoja,
   fondoConfig,
@@ -515,6 +520,7 @@ function TablaPreparaciones({
   esConfirmadas: boolean;
   puedeGenerarEtiqueta: boolean;
   puedeImprimirEtiqueta: boolean;
+  puedeConfirmarEtiquetas: boolean;
   tamanos: readonly EtiquetaTamano[];
   hoja: HojaEtiqueta;
   fondoConfig: FondoEtiquetaConfig | null;
@@ -588,6 +594,7 @@ function TablaPreparaciones({
                       zonaHoraria={result.zonaHoraria}
                       puedeGenerarEtiqueta={puedeGenerarEtiqueta}
                       puedeImprimirEtiqueta={puedeImprimirEtiqueta}
+                      puedeConfirmarEtiquetas={puedeConfirmarEtiquetas}
                       tamanos={tamanos}
                       hoja={hoja}
                       fondoConfig={fondoConfig}
@@ -607,6 +614,7 @@ function AccionFila({
   preparacion,
   puedeGenerarEtiqueta,
   puedeImprimirEtiqueta,
+  puedeConfirmarEtiquetas,
   tamanos,
   hoja,
   fondoConfig,
@@ -616,6 +624,7 @@ function AccionFila({
   zonaHoraria: string;
   puedeGenerarEtiqueta: boolean;
   puedeImprimirEtiqueta: boolean;
+  puedeConfirmarEtiquetas: boolean;
   tamanos: readonly EtiquetaTamano[];
   hoja: HojaEtiqueta;
   fondoConfig: FondoEtiquetaConfig | null;
@@ -628,10 +637,14 @@ function AccionFila({
           <Pencil className="size-3.5" aria-hidden />
           Editar preparación
         </Link>
-        <Link href={hrefImprimirEtiquetas(preparacion.recetaId)} className="btn btn-primary btn-sm">
-          <Printer className="size-3.5" aria-hidden />
-          Imprimir
-        </Link>
+        {puedeConfirmarEtiquetas && puedeImprimirEtiqueta ? (
+          <ImprimirEtiquetasEnLista recetaId={preparacion.recetaId} tamanos={tamanos} hoja={hoja} fondoConfig={fondoConfig} />
+        ) : (
+          <Link href={hrefImprimirEtiquetas(preparacion.recetaId)} className="btn btn-primary btn-sm">
+            <Printer className="size-3.5" aria-hidden />
+            Imprimir
+          </Link>
+        )}
       </>
     );
   }

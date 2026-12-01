@@ -226,9 +226,10 @@ export interface SeleccionarEtiquetasDialogProps {
   abrirAlMontar?: boolean;
   confirmacion?: ConfirmacionDeEtiquetas;
   onConfirmadasEImpresas?: () => void;
+  small?: boolean;
 }
 
-export function SeleccionarEtiquetasDialog({ etiquetas, tamanos, hoja, abrirAlMontar = false, confirmacion, onConfirmadasEImpresas }: SeleccionarEtiquetasDialogProps) {
+export function SeleccionarEtiquetasDialog({ etiquetas, tamanos, hoja, abrirAlMontar = false, confirmacion, onConfirmadasEImpresas, small = false }: SeleccionarEtiquetasDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cierrePorFondo = useCierrePorFondo(dialogRef);
   const tituloId = useId();
@@ -432,9 +433,9 @@ export function SeleccionarEtiquetasDialog({ etiquetas, tamanos, hoja, abrirAlMo
 
   return (
     <>
-      <button type="button" onClick={() => dialogRef.current?.showModal()} aria-haspopup="dialog" disabled={confirmacion?.deshabilitado} className="btn btn-primary">
-        <Printer className="size-4" aria-hidden />
-        {yaImpresas ? "Reimprimir etiquetas" : "Imprimir etiquetas"}
+      <button type="button" onClick={() => dialogRef.current?.showModal()} aria-haspopup="dialog" disabled={confirmacion?.deshabilitado} className={`btn btn-primary${small ? " btn-sm" : ""}`}>
+        <Printer className={small ? "size-3.5" : "size-4"} aria-hidden />
+        {small ? "Imprimir" : yaImpresas ? "Reimprimir etiquetas" : "Imprimir etiquetas"}
       </button>
       <dialog ref={dialogRef} aria-labelledby={tituloId} {...cierrePorFondo} onClose={alCerrar} className={`${CLASE_DIALOG} max-w-xl overflow-y-auto`}>
         <div className="p-5">

@@ -16,6 +16,8 @@ import { recalcularReservaStock } from "@/modules/preparaciones/application/reca
 import { getRecalculoDeReserva } from "@/modules/preparaciones/application/get-recalculo-de-reserva";
 import { registrarPerdidaReserva, type RegistrarPerdidaReservaInput } from "@/modules/preparaciones/application/registrar-perdida-reserva";
 import { getConfirmacionDeFicha } from "@/modules/preparaciones/application/get-confirmacion-de-ficha";
+import { getConfirmacionEtiquetasReceta } from "@/modules/preparaciones/application/get-confirmacion-etiquetas-receta";
+import { getIncluirExcipientesParaGenerar } from "@/modules/etiqueta-tamanos/application/get-incluir-excipientes";
 import { generarEtiqueta } from "@/modules/preparaciones/application/generar-etiqueta";
 import { previsualizarFichas } from "@/modules/preparaciones/application/previsualizar-fichas";
 import { guardarBorradorPesada } from "@/modules/preparaciones/application/guardar-borrador-pesada";
@@ -25,7 +27,7 @@ import type { TipoInsumo } from "@/modules/preparaciones/domain/insumo";
 import { StepUpRequiredError } from "@/shared/errors";
 import { conOperador } from "@/shared/auth/operador-context";
 import { actionError, actionErrorMessage } from "@/shared/ui/action-error";
-import type { ConfirmacionDeFichaState, PreparacionActionState, VistaPreviaFichasState } from "./action-state";
+import type { ConfirmacionDeFichaState, ConfirmacionEtiquetasState, PreparacionActionState, VistaPreviaFichasState } from "./action-state";
 
 export async function previsualizarFichasAction(itemsJson: string): Promise<VistaPreviaFichasState> {
   try {
@@ -134,6 +136,15 @@ export async function getConfirmacionDeFichaAction(fichaTecnicaId: string): Prom
     return { status: "success", datos: await getConfirmacionDeFicha(fichaTecnicaId) };
   } catch (error) {
     return { status: "error", message: actionErrorMessage(error, "No se pudieron leer los datos para confirmar la preparación.") };
+  }
+}
+
+export async function getConfirmacionEtiquetasAction(recetaId: string): Promise<ConfirmacionEtiquetasState> {
+  try {
+    const [datos, incluirExcipientes] = await Promise.all([getConfirmacionEtiquetasReceta(recetaId), getIncluirExcipientesParaGenerar()]);
+    return { status: "success", datos: { ...datos, incluirExcipientes } };
+  } catch (error) {
+    return { status: "error", message: actionErrorMessage(error, "No se pudieron leer los ítems de la receta.") };
   }
 }
 

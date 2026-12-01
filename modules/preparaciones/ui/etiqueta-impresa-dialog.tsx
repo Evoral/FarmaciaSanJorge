@@ -7,9 +7,9 @@ import { HREF_EN_CURSO } from "../domain/toma";
 import { CLASE_DIALOG, useCierrePorFondo } from "./imprimir-etiqueta-dialog";
 
 const DESTINOS = [
-  { href: "/preparaciones?estado=CONFIRMADA", label: "Confirmadas" },
   { href: "/preparaciones?estado=PENDIENTE", label: "Pendientes" },
   { href: HREF_EN_CURSO, label: "En curso" },
+  { href: "/preparaciones?estado=CONFIRMADA", label: "Confirmadas" },
 ] as const;
 
 /** Opens each time `apertura` grows: the next step after the toma's first print (hoja-etiquetas R17). */
