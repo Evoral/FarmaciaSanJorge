@@ -115,8 +115,8 @@ Detail, refactor procedure and per-module status: `docs/module-structure.md`.
   `refactor:` commit that only moves code (no renames, signature or behavior changes), with no barrel re-exports.
 - **`infrastructure/` splits by flow.** `<flujo>-repository.ts`: a flow's writes with their locks and in-transaction
   reads. `<pantalla>-queries.ts`: read models for screens and listings, no locks or writes. Never a catch-all file.
-- **`ui/` splits by screen.** Over ~300 lines a screen becomes a folder: orchestrator, `use-*.ts` hooks, one
-  component per file. Business calculations go to `domain/`; `*.utils.ts` is presentation only.
+- **`ui/` splits by screen.** Over ~300 lines a screen becomes a folder: orchestrator, `use-*.ts` hooks, cohesive
+  subcomponents per file. Business calculations go to `domain/`; `*.utils.ts` is presentation only.
 - A module imports only its own `infrastructure/`; another module's data comes through its `application/`.
 
 ## How to work

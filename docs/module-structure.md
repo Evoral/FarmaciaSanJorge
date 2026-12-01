@@ -30,11 +30,12 @@ ui/<pantalla>/
 ├── <pantalla>.tsx          orchestrator: composes, wires actions, no business logic
 ├── <pantalla>-contexto.tsx shared state when several subcomponents need it
 ├── use-<algo>.ts           state, autosave queues, action wiring
-├── <subcomponente>.tsx     one component per file
+├── <subcomponente>.tsx     cohesive subcomponents of one part of the screen
 └── <pantalla>.utils.ts     presentation helpers only (labels, formatting)
 ```
 
-Business calculations (stock shortfalls, quantities to weigh, groupings that decide what gets persisted) go to
+Subcomponents are grouped by cohesion (a file may hold several small components of one part of the screen) rather than
+one tiny file each. Business calculations (stock shortfalls, quantities to weigh, groupings that decide what gets persisted) go to
 `domain/`, where they are pure and unit-testable. Small screens stay as single files in `ui/`, as today.
 
 ### Example: `modules/preparaciones/` after its refactor
@@ -94,7 +95,7 @@ Files under `app/` move with the module whose screens they render.
 | # | Module | Files over 500 lines | Status |
 |---|---|---|---|
 | 0 | Rules | `AGENTS.md`, this document, ESLint `max-lines` | done |
-| 1 | preparaciones | `infrastructure/preparacion-repository.ts` (2553), `ui/pesaje-en-toma.tsx` (1343), `application/confirmar-preparacion.ts` (709), `ui/confirmar-form.tsx` (662), `app/(app)/preparaciones/page.tsx` (672), `app/(app)/preparaciones/recetas/[recetaId]/page.tsx` (574) | in progress: app pages pending (branch 2) |
+| 1 | preparaciones | `infrastructure/preparacion-repository.ts` (2553), `ui/pesaje-en-toma.tsx` (1343), `application/confirmar-preparacion.ts` (709), `ui/confirmar-form.tsx` (662), `app/(app)/preparaciones/page.tsx` (672), `app/(app)/preparaciones/recetas/[recetaId]/page.tsx` (574) | done |
 | 2 | recetas | `ui/receta-form.tsx` (1410), `infrastructure/receta-repository.ts` (1100), `domain/receta-pdf-parser.ts` (792) | pending |
 | 3 | stock | `ui/planilla-existencia-inicial.tsx` (1891, verify it in the browser before splitting), `infrastructure/partida-repository.ts` (1500), `ui/importar-factura-form.tsx` (714), `ui/elaborar-lote-form.tsx` (646), `application/importar-planilla-excel.ts` (579), `app/(app)/partidas/[id]/page.tsx` (551) | pending |
 | 4 | costos-proveedor | `infrastructure/costo-proveedor-repository.ts` (778), `ui/importar-lista-form.tsx` (598) | pending |
