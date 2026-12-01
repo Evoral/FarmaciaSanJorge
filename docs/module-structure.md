@@ -96,7 +96,7 @@ Files under `app/` move with the module whose screens they render.
 |---|---|---|---|
 | 0 | Rules | `AGENTS.md`, this document, ESLint `max-lines` | done |
 | 1 | preparaciones | `infrastructure/preparacion-repository.ts` (2553), `ui/pesaje-en-toma.tsx` (1343), `application/confirmar-preparacion.ts` (709), `ui/confirmar-form.tsx` (662), `app/(app)/preparaciones/page.tsx` (672), `app/(app)/preparaciones/recetas/[recetaId]/page.tsx` (574) | done |
-| 2 | recetas | `ui/receta-form.tsx` (1410), `infrastructure/receta-repository.ts` (1100), `domain/receta-pdf-parser.ts` (792) | pending |
+| 2 | recetas | `ui/receta-form.tsx` (1410), `infrastructure/receta-repository.ts` (1100), `domain/receta-pdf-parser.ts` (792) | done |
 | 3 | stock | `ui/planilla-existencia-inicial.tsx` (1891, verify it in the browser before splitting), `infrastructure/partida-repository.ts` (1500), `ui/importar-factura-form.tsx` (714), `ui/elaborar-lote-form.tsx` (646), `application/importar-planilla-excel.ts` (579), `app/(app)/partidas/[id]/page.tsx` (551) | pending |
 | 4 | costos-proveedor | `infrastructure/costo-proveedor-repository.ts` (778), `ui/importar-lista-form.tsx` (598) | pending |
 | 5 | cierres | `infrastructure/cierre-repository.ts` (656) | pending |
