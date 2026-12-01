@@ -38,10 +38,8 @@ import { dec } from "@/shared/decimal";
 import { jornadaActualTenant } from "@/modules/preparaciones/infrastructure/preparacion-repository";
 import { getLineasParaPreparacion } from "@/modules/preparaciones/infrastructure/confirmacion-repository";
 import { insertReservas } from "@/modules/preparaciones/infrastructure/reserva-repository";
-import {
-  confirmarPreparacionEnTx,
-  planificarConsumoEnTx,
-} from "@/modules/preparaciones/application/confirmar-preparacion";
+import { confirmarPreparacionEnTx } from "@/modules/preparaciones/application/confirmar-preparacion";
+import { planificarConsumoEnTx } from "@/modules/preparaciones/application/planificar-consumo";
 import { reservasDelPlan } from "@/modules/preparaciones/application/reservar-stock-preparacion";
 import { registrarAsientoRecetaEnTx } from "@/modules/preparaciones/application/registrar-asiento-receta";
 

@@ -12,11 +12,11 @@ import {
   comoErrorDeDominio,
   lineaEntradaInput,
   pesadaAutorizadaPorIdInput,
-  planificarConsumoEnTx,
   type CoFirmaPesadaInput,
   type LineaEntrada,
   type LineaEntradaInput,
 } from "./confirmar-preparacion";
+import { planificarConsumoEnTx } from "./planificar-consumo";
 import { pesadasDelPlan, reservasDelPlan, resumenDelPlan } from "./reservar-stock-preparacion";
 import { guardarReservaExcipienteEnTx, partidasCandidatasExcipienteEnTx, replanificarExcipienteEnTx } from "./excipiente-preparacion";
 import { guardarReservaInsumosEnTx, partidasCandidatasInsumosEnTx, replanificarInsumosEnTx } from "./insumos-preparacion";

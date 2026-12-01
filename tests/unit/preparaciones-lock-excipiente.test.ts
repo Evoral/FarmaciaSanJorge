@@ -98,7 +98,7 @@ describe("P3-02: planificarConsumoEnTx locks all partidas in one statement", () 
   });
 
   it("locks line partidas and partidasAdicionales (excipient) in a single lock call", async () => {
-    const { planificarConsumoEnTx } = await import("@/modules/preparaciones/application/confirmar-preparacion");
+    const { planificarConsumoEnTx } = await import("@/modules/preparaciones/application/planificar-consumo");
 
     const fakeTx = {} as never;
 
@@ -125,7 +125,7 @@ describe("P3-02: planificarConsumoEnTx locks all partidas in one statement", () 
   });
 
   it("without partidasAdicionales only line partidas are locked", async () => {
-    const { planificarConsumoEnTx } = await import("@/modules/preparaciones/application/confirmar-preparacion");
+    const { planificarConsumoEnTx } = await import("@/modules/preparaciones/application/planificar-consumo");
 
     const fakeTx = {} as never;
 

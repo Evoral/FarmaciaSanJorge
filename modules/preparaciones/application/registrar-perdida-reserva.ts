@@ -11,7 +11,7 @@ import { uuid, nonEmptyString, positiveDecimalString } from "@/shared/validation
 import { registrarAjusteEnTx } from "@/modules/stock/application/registrar-ajuste";
 import { verificarCoFirmaDtEnTx } from "@/modules/stock/application/verificar-co-firma-dt";
 import { MOTIVOS_PERDIDA, type MotivoPerdida } from "../domain/perdida";
-import { candidatosAutomaticosEnTx, partidaIdsDeCandidatos, planificarConsumoEnTx } from "./confirmar-preparacion";
+import { candidatosAutomaticosEnTx, partidaIdsDeCandidatos, planificarConsumoEnTx } from "./planificar-consumo";
 import { autorizacionesDeReserva, entradasDeReserva } from "./recalcular-reserva-stock";
 import { reservasDelPlan } from "./reservar-stock-preparacion";
 import { guardarReservaExcipienteEnTx, partidasCandidatasExcipienteEnTx, partidasReservadasSinLineaEnTx, replanificarExcipienteEnTx } from "./excipiente-preparacion";

@@ -46,7 +46,7 @@ vi.mock("@/modules/preparaciones/infrastructure/reserva-repository", () => repo)
 vi.mock("@/modules/preparaciones/infrastructure/asiento-repository", () => repo);
 vi.mock("@/modules/preparaciones/infrastructure/insumos-repository", () => repo);
 
-const { planificarConsumoEnTx } = await import("@/modules/preparaciones/application/confirmar-preparacion");
+const { planificarConsumoEnTx } = await import("@/modules/preparaciones/application/planificar-consumo");
 
 function makeLinea(overrides: Record<string, unknown> = {}) {
   return {
