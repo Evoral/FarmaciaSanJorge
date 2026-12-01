@@ -10,7 +10,7 @@ finding P3-09.
 
 ### Requirement: R1 — One envioId per form instance
 
-The manual alta form (`modules/recetas/ui/receta-form.tsx`, mode `crear`) SHALL send an `envioId` (random UUID)
+The manual alta form (`modules/recetas/ui/receta-form/receta-form.tsx`, mode `crear`) SHALL send an `envioId` (random UUID)
 generated once per form instance. It is kept across error retries and renewed after a success.
 
 #### Scenario: Retry after an error

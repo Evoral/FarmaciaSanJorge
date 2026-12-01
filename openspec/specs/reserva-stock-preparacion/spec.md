@@ -1255,10 +1255,10 @@ keyed by the requirement that now holds the rest of each row.
 
 | # | Enforced in |
 |---|---|
-| R1 | `planificarConsumoEnTx` (`confirmar-preparacion.ts`, `SeleccionDePartidas`); the split itself: `repartirLinea` (`domain/reparto-linea.ts`), shared with the dialog. |
+| R1 | `planificarConsumoEnTx` (`planificar-consumo.ts`, `SeleccionDePartidas`); the split itself: `repartirLinea` (`domain/reparto-linea.ts`), shared with the dialog. |
 | R1b | `recalcularReservaStock`. |
 | R2 | `reservasDelPlan` (`reservar-stock-preparacion.ts`). |
-| R3 | `reservadoPorOtrasSql` (`preparacion-repository.ts`: `listPartidasElegiblesDroga`, `getPartidasFrescas`); `fsj.v_stock_droga` (0071). |
+| R3 | `reservadoPorOtrasSql` (`confirmacion-repository.ts`: `listPartidasElegiblesDroga`, `getPartidasFrescas`); `fsj.v_stock_droga` (0071). |
 | R4 | Availability SQL joins `preparacion.estado = 'INICIADA'`; `confirmarPreparacionEnTx`, `liberarReservaStock`. |
 | R5 | `confirmarPreparacionEnTx` (unchanged checks); `reservaAlcanza` (`getRecetaDeToma`); `RecalcularReservaForm` / `EtiquetasDeReceta` (`ui/reserva-acciones.tsx`). |
 | R6 | `iniciarPreparacionEnTx` (no estado move), `confirmarPreparacionEnTx` step 8. |
@@ -1280,8 +1280,8 @@ keyed by the requirement that now holds the rest of each row.
 | R22 | `motivoEtiquetaNoImprimible` (`domain/etiqueta.ts`) over `getPreparacionParaEtiqueta` (`asientoSinEfecto`, `recetaEstado`); `generarEtiquetaEnTx`, `getEtiquetaParaImprimirQuery`; `getRecetaDeToma.etiquetaNoImprimible`. |
 | R23 | The commands above. |
 | R24 | `iniciarPreparacionEnTx`, `confirmarPreparacionEnTx`. |
-| R25 | `requiereElegirPartida` (`domain/reparto-linea.ts`); `planificarConsumoEnTx` (`lineaEntradaInput.partidaIds`); `entradasDeReserva` (`recalcular-reserva-stock.ts`); `ElegirLotes` (`ui/confirmar-form.tsx`); `parseEntradas` (`ui/actions.ts`, field `partidas_<lineaId>`). |
-| R26 | `listPreparaciones` (`wherePestana`, `preparacion-repository.ts`); `/preparaciones` `AccionFila`; `hrefImprimirEtiquetas` (`domain/toma.ts`); `EtiquetasDeReceta.abrirAlMontar`. |
+| R25 | `requiereElegirPartida` (`domain/reparto-linea.ts`); `planificarConsumoEnTx` (`lineaEntradaInput.partidaIds`); `entradasDeReserva` (`recalcular-reserva-stock.ts`); `ElegirLotes` (`ui/confirmar-form/elegir-lotes.tsx`); `parseEntradas` (`ui/actions.ts`, field `partidas_<lineaId>`). |
+| R26 | `listPreparaciones` (`wherePestana`, `listado-queries.ts`); `ui/listado/tabla-preparaciones.tsx` `AccionFila`; `hrefImprimirEtiquetas` (`domain/toma.ts`); `EtiquetasDeReceta.abrirAlMontar`. |
 | R7 | The commands. |
 
 ## Invariants preserved

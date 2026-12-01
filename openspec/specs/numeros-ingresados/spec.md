@@ -96,7 +96,7 @@ Implemented 2026-10-19 (no schema change). Code: `shared/decimal/numero-ingresad
   receta, its presupuesto and the fichas preview), `modules/parametros/domain/parametros-registry.ts`,
   `modules/etiqueta-tamanos/application/medida-mm.ts`, `modules/costos-proveedor/domain/importacion-lista.ts`.
 - Live previews (same reading in the browser): receta presupuesto readiness (`modules/recetas/domain/presupuesto.ts`),
-  pesada tolerance (`modules/preparaciones/ui/confirmar-form.tsx` `cantidadValida`), factura totals.
+  pesada tolerance (`modules/preparaciones/ui/linea-pantalla.utils.ts` `cantidadValida`), factura totals.
 - Prefills (N7): receta edit, pesada/confirmation, factura and lista de precios imports, reglas de precio, unidad,
   droga, parámetros (etiqueta medidas already did).
 

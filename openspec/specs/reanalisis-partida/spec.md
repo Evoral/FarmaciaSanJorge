@@ -242,19 +242,19 @@ they differ, and the reanálisis history (date registered, anterior → nuevo, r
 
 **Por vencer** warnings SHALL be shown in: the home "Alertas de stock" card (por vencer count), `/stock` alert tab,
 partida detail banner, and inline (compact badge) wherever the partida is chosen for a descuento: the reserva /
-confirmation / modificar reserva form (`confirmar-form.tsx`), the pesar step (`lineas-ficha-tabla.tsx`) and the
+confirmation / modificar reserva form (`confirmar-form/{plan-linea,elegir-lotes}.tsx`), the pesar step (`lineas-ficha-tabla.tsx`) and the
 reserved partidas of the toma workspace.
 
 #### Scenario: Partida at the end of the alert window
 
 - **GIVEN** `dias_alerta_vencimiento_partida` at its default 30 and a droga partida whose vencimiento vigente is the jornada actual + 30
-- **WHEN** it is shown in the reserva / confirmation form (`confirmar-form.tsx`)
+- **WHEN** it is shown in the reserva / confirmation form (`confirmar-form/{plan-linea,elegir-lotes}.tsx`)
 - **THEN** it carries the compact por vencer badge
 
 #### Scenario: Partida beyond the alert window
 
 - **GIVEN** `dias_alerta_vencimiento_partida` at its default 30 and a droga partida whose vencimiento vigente is the jornada actual + 31
-- **WHEN** it is shown in the reserva / confirmation form (`confirmar-form.tsx`)
+- **WHEN** it is shown in the reserva / confirmation form (`confirmar-form/{plan-linea,elegir-lotes}.tsx`)
 - **THEN** it carries no por vencer badge
 
 #### Scenario: Home card
@@ -355,7 +355,7 @@ expiry is now its **vencimiento vigente**, not always the printed date.
 | R5 | App: `ordenarParaConsumo` / `proponerReparto` (callers load `fecha_vencimiento_vigente`), `planificarConsumoEnTx`, `fsj.v_stock_droga`. DB: `fsj.movimiento_stock_aplicar` (INV-S10). |
 | R6 | `marcarPartidaVencida` (`modules/stock/application/marcar-partida-vencida.ts`). |
 | R7 | App: permiso `stock.ajuste.autorizar` + `esDtVigenteHoy(session.usuario.id)` + `verificarPasswordDtPartidaCommand` (own instance of the stock co-firma with the DT fixed to the session's usuario: argon2, lockout counters, failed attempts audited). DB: INV-S22 (`registrado_por_id` DT vigente) for the reanálisis; INV-U05 (`autorizado_por_id` DT vigente) for the ajuste. |
-| R8 | `partida-repository.ts`, `preparacion-repository.ts`, `cotizacion-repository.ts`, `valorizado-repository.ts`, `trayectoria-repository.ts`. |
+| R8 | `partida-repository.ts`, `confirmacion-repository.ts`, `toma-queries.ts`, `cotizacion-repository.ts`, `valorizado-repository.ts`, `trayectoria-repository.ts`. |
 | R9 | `getPartida`, the page. |
 | R10 | `estadoVencimientoPartida`, `textoPorVencer`. |
 | R11 | `app/(app)/page.tsx`, `app/(app)/layout.tsx` (`resumenVencimientosDrogas`), `app/(app)/cierres/vencimientos/page.tsx` (`listVencimientosDrogas`), `app/(app)/stock/page.tsx`, `app/(app)/partidas/[id]/page.tsx`, `partidas-para-pesar.ts`, `get-toma-receta.ts`. |

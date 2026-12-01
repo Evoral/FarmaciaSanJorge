@@ -225,9 +225,9 @@ Status: implemented 2026-10-29 (migration 0110), pending verification. Rollback:
 
 | # | Enforced in |
 |---|---|
-| I1 | `FilasInsumos`, `BuscadorInsumo`, `CantidadInsumo` (`ui/pesaje-en-toma.tsx`); `listInsumosParaToma` |
+| I1 | `FilasInsumos`, `BuscadorInsumo`, `CantidadInsumo` (`ui/pesaje-en-toma/insumos.tsx`); `listInsumosParaToma` |
 | I2 | `cantidadCapsulas` (`domain/insumo.ts`); `filasInsumoIniciales`; `reservarStockAction` sends only rows with a droga |
-| I3 | `FilasInsumos`, `AgregarInsumo` (`ui/pesaje-en-toma.tsx`) |
+| I3 | `FilasInsumos`, `AgregarInsumo` (`ui/pesaje-en-toma/insumos.tsx`) |
 | I4 | `guardarInsumosBorrador`; migration 0110 (`fsj.insumo_borrador`) |
 | I5 | `MarcarPreparadaDialog`; `reservarStock` input (`decimalString`), `validarInsumosEnTx` |
 | I6 | `reservarInsumosEnTx`, `validarInsumosEnTx` (`application/insumos-preparacion.ts`); migration 0110 trigger and partial unique index |
@@ -236,7 +236,7 @@ Status: implemented 2026-10-29 (migration 0110), pending verification. Rollback:
 | I9 | `consumirInsumosEnTx`; `getItemPrescriptoDePreparacion`, `formatearFormulaPrescripcion` |
 | I10 | Migration 0110 (`validar_reserva_excipiente`, `validar_egreso_excipiente`) |
 | I11 | Toma page; `liberarReservaStock` (deletes every reserva of the preparación) |
-| I12 | `MarcarPreparadaDialog`, `InsumoFijo`, `InsumoEnDialogo` (`ui/pesaje-en-toma.tsx`) |
+| I12 | `MarcarPreparadaDialog`, `InsumoFijo`, `InsumoEnDialogo` (`ui/pesaje-en-toma/marcar-preparada-dialog.tsx`) |
 
 ## Decisions
 

@@ -444,11 +444,11 @@ Placement on the printed page (the PDF is the sheet, the label goes in a chosen 
 | R4 | `modules/preparaciones/domain/etiqueta.ts` (`fraccionDosisEtiqueta`) |
 | R5 | `MOSTRAR_PACIENTE_EN_ETIQUETA` |
 | R6 | `formatearMedicoEtiqueta`, `modules/preparaciones/infrastructure/etiqueta-pdf-trazos.ts` (`variantesMedico`, `lineaPrioritaria`) |
-| R8 | `getDtTitularParaEtiqueta` (preparacion-repository) |
+| R8 | `getDtTitularParaEtiqueta` (etiqueta-repository) |
 | R7 | `formatearContenidoEtiqueta`, `parsearContenidoEtiqueta` |
 | R9 | `formatearLineaRp` (`domain/etiqueta.ts`), `getPreparacionParaEtiqueta` |
 | R11 | `cantidadTotalEtiqueta`, `armarContenidoEtiqueta`, `formatearContenidoEtiqueta`, `parsearContenidoEtiqueta` (`domain/etiqueta.ts`), `getPreparacionParaEtiqueta`, `etiqueta-pdf.ts` (`dibujarPanel`) |
-| R10 | `modules/preparaciones/domain/etiqueta.ts` (`MARCA_EXCIPIENTE`, `lineasExcipientesRp`, `OpcionesEtiqueta`, `armarContenidoEtiqueta`), `modules/preparaciones/application/generar-etiqueta.ts`, `confirmar-reservas-receta.ts`, `modules/preparaciones/infrastructure/preparacion-repository.ts` (`getPreparacionParaEtiqueta`, `getIncluirExcipientesEnEtiqueta`), `modules/preparaciones/ui/reserva-acciones.tsx` (`EtiquetasDeReceta`), `imprimir-etiqueta-dialog.tsx`, `actions.ts` (`confirmarReservasRecetaAction`) |
+| R10 | `modules/preparaciones/domain/etiqueta.ts` (`MARCA_EXCIPIENTE`, `lineasExcipientesRp`, `OpcionesEtiqueta`, `armarContenidoEtiqueta`), `modules/preparaciones/application/generar-etiqueta.ts`, `confirmar-reservas-receta.ts`, `modules/preparaciones/infrastructure/etiqueta-repository.ts` (`getPreparacionParaEtiqueta`, `getIncluirExcipientesEnEtiqueta`), `modules/preparaciones/ui/reserva-acciones.tsx` (`EtiquetasDeReceta`), `imprimir-etiqueta-dialog.tsx`, `actions.ts` (`confirmarReservasRecetaAction`) |
 | R12 | `modules/preparaciones/infrastructure/etiqueta-pdf-trazos.ts` (`distribuirColumnasRp`, `dibujarFormula`), `etiqueta-pdf.ts` (`AREA_RP`, `distribuirColumnasRp`, `dibujarRp`) |
 | R13 | `modules/preparaciones/infrastructure/etiqueta-pdf-compacta.ts` (`disposicionCompacta`, `dibujarApaisada`, `dibujarAlta`, `lineasPaciente`, `variantesDt`), `etiqueta-pdf.ts` (`dibujarEtiqueta` picks the design, `colocarEtiqueta` takes the design space) |
 

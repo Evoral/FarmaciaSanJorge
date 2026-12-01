@@ -238,7 +238,7 @@ A línea whose unit can not be converted into the droga's stock unit (prescribed
 in mL, stock in g: no density) SHALL be weighed on the balance: the pharmacist
 types the physical quantity in the stock unit and the línea works as an enrase
 manual one (P7). The prescription SHALL be a reference only, never a prefill.
-Code: `getLineasParaPreparacion` (`modules/preparaciones/infrastructure/preparacion-repository.ts`).
+Code: `getLineasParaPreparacion` (`modules/preparaciones/infrastructure/confirmacion-repository.ts`).
 
 #### Scenario: Liquid prescribed in mL, stock in g
 
@@ -465,17 +465,17 @@ while weighing, and the dialog only confirms.
 
 | # | Enforced in |
 |---|---|
-| P1 | `ElegirLotes`, `lotesPorDefecto` (`ui/confirmar-form.tsx`); `planificarConsumoEnTx` (`partidaIds`). |
-| P2 | `pesadaDeLinea`, `PesadaReal` (`ui/confirmar-form.tsx`); `precisionDeLinea`, `redondearABalanza` (`domain/pesada-real.ts`). |
+| P1 | `ElegirLotes` (`ui/confirmar-form/elegir-lotes.tsx`), `lotesPorDefecto` (`ui/linea-pantalla.utils.ts`); `planificarConsumoEnTx` (`partidaIds`). |
+| P2 | `pesadaDeLinea` (`ui/linea-pantalla.utils.ts`), `PesadaReal` (`ui/confirmar-form/pesada-real.tsx`); `precisionDeLinea`, `redondearABalanza` (`domain/pesada-real.ts`). |
 | P3 | `evaluarPesada` (`domain/pesada-real.ts`); `planificarConsumoEnTx`; `autorizacionDePesadaReal` (`application/co-firma-pesada-real.ts`); DB `pesada_real_tolerancia_check`. |
 | P4 | `planificarConsumoEnTx`, `confirmarPreparacionEnTx`. |
 | P5 | `reservasDelPlan`, `lineasDesdeReservas`, `entradasDeReserva`, `autorizacionesDeReserva`. |
 | P6 | Migration 0088 (`fsj.linea_pesaje_validar_consumo`, `trg_pesada_real_validar_autorizacion`, its date fixed by 0103); `pesadasDelPlan`. |
 | P7 | — |
-| P8 | `PesajeTabla`, `FilasLinea` (`ui/pesaje-en-toma.tsx`) |
-| P9 | `CantidadReal` (`ui/pesaje-en-toma.tsx`) |
+| P8 | `PesajeTabla`, `FilasLinea` (`ui/pesaje-en-toma/pesaje-tabla.tsx`) |
+| P9 | `CantidadReal` (`ui/pesaje-en-toma/pesaje-tabla.tsx`) |
 | P10 | `guardarBorradorPesada` (`application/guardar-borrador-pesada.ts`); migration 0090 |
-| P11 | `MarcarPreparadaDialog` (`ui/pesaje-en-toma.tsx`); `ui/confirmar-form.tsx` |
+| P11 | `MarcarPreparadaDialog` (`ui/pesaje-en-toma/marcar-preparada-dialog.tsx`); `ui/confirmar-form/confirmar-form.tsx` |
 | P12 | `conExceso` (`ui/lineas-ficha-tabla.tsx`) |
 
 ## Decisions

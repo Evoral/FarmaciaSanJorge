@@ -255,7 +255,7 @@ Replaces the free-text "Excipiente utilizado" of a reserved ítem (migration 008
 
 | # | Enforced in |
 |---|---|
-| E1 | `FilaExcipiente` (`ui/pesaje-en-toma.tsx`) |
+| E1 | `FilaExcipiente` (`ui/pesaje-en-toma/excipiente.tsx`) |
 | E2 | `guardarExcipienteBorrador`; migration 0092 |
 | E3 | `MarcarPreparadaDialog`; `reservarStock` input |
 | E4 | `reservarExcipienteEnTx` (`application/excipiente-preparacion.ts`) |
@@ -263,7 +263,7 @@ Replaces the free-text "Excipiente utilizado" of a reserved ítem (migration 008
 | E6 | `consumirExcipienteEnTx`; `confirmarPreparacionEnTx` |
 | E7 | Migration 0092 triggers (relaxed by 0110 for the insumos) |
 | E8 | Toma page |
-| E9 | `MarcarPreparadaDialog`, `BuscadorExcipiente` / `CantidadExcipiente` (`ui/pesaje-en-toma.tsx`) |
+| E9 | `MarcarPreparadaDialog` (`ui/pesaje-en-toma/marcar-preparada-dialog.tsx`), `BuscadorExcipiente` / `CantidadExcipiente` (`ui/pesaje-en-toma/excipiente.tsx`) |
 
 ## Decisions
 

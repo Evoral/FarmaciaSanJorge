@@ -351,7 +351,7 @@ Tipo de vencimiento (R9-R14): implemented 2026-10-21 (migration 0096). Rollback:
 | R7 | `modules/preparaciones/domain/etiqueta.ts` (`formatearVenceEtiqueta`, `armarContenidoEtiqueta`, `parsearContenidoEtiqueta`); `getPreparacionParaEtiqueta` loads the date; `imprimirEtiquetaPdf`. |
 | R8 | `confirmarPreparacionCommand` (`valorNuevo`) / `confirmarReservasRecetaCommand` (`valorNuevo.preparaciones[]`; the toma workspace confirms at "Imprimir etiquetas", openspec/specs/reserva-stock-preparacion/spec.md). |
 | R9 | `modules/preparaciones/domain/vencimiento.ts` (`TIPOS_VENCIMIENTO_PREPARADO`, `DIAS_POR_TIPO_VENCIMIENTO`, `calcularVencimientoPorTipo`). |
-| R10 | `modules/preparaciones/ui/tipo-vencimiento-select.tsx`, `reserva-acciones.tsx`, `confirmar-form.tsx`; `confirmarReservasRecetaCommand` (`tiposVencimiento`) / `confirmarPreparacionCommand` (`tipoVencimiento`). |
+| R10 | `modules/preparaciones/ui/tipo-vencimiento-select.tsx`, `reserva-acciones.tsx`, `confirmar-form/confirmar-form.tsx`; `confirmarReservasRecetaCommand` (`tiposVencimiento`) / `confirmarPreparacionCommand` (`tipoVencimiento`). |
 | R11 | `updatePreparacionConfirmada`; DB: `fsj.preparacion_validar_update()` and CHECK `preparacion_tipo_vencimiento_check` (migration 0096). |
 | R12 | `formatearVenceEtiqueta(fecha, tipo)`. |
 | R13 | `conservacionEtiqueta(tipo)` (`modules/preparaciones/domain/etiqueta.ts`). |

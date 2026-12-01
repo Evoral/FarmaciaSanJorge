@@ -185,7 +185,7 @@ Every domicilio SHALL be free text, optional, trimmed, `''` = `NULL`, máx. 300.
   `infrastructure/paciente-repository.ts`, `ui/{paciente-form.tsx,actions.ts}`; `app/(app)/clientes/[id]/page.tsx`.
 - `modules/recetas/`: `application/{crear,editar,importar}-receta.ts`, `application/leer-receta-pdf.ts`,
   `infrastructure/{receta,importacion}-repository.ts` (`actualizarDomicilioPaciente`), `domain/importacion-receta.ts`,
-  `ui/{receta-form.tsx,receta-form-inicial.ts,actions.ts}`; `app/(app)/recetas/[id]/page.tsx`.
+  `ui/{receta-form/receta-form.tsx,receta-form/encabezado.tsx,receta-form-inicial.ts,actions.ts}`; `app/(app)/recetas/[id]/page.tsx`.
 - `modules/entregas/`: `domain/entrega.ts` (`domicilioDeEnvio`), `application/{registrar-entrega,get-entrega-estado}.ts`,
   `infrastructure/entrega-repository.ts`, `ui/*` (`domicilioEnvio`).
 
