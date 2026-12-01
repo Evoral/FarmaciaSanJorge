@@ -107,6 +107,18 @@ The ESLint config enforces most of these rules. Full rationale: `docs/architectu
 - Follow the patterns of the nearest existing module; don't introduce new ones
   without a reason stated in the change.
 
+## File size and structure
+
+Detail, refactor procedure and per-module status: `docs/module-structure.md`.
+
+- **Files stay under 500 lines** (ESLint `max-lines` warns). Don't grow a file past it; split it in its own
+  `refactor:` commit that only moves code (no renames, signature or behavior changes), with no barrel re-exports.
+- **`infrastructure/` splits by flow.** `<flujo>-repository.ts`: a flow's writes with their locks and in-transaction
+  reads. `<pantalla>-queries.ts`: read models for screens and listings, no locks or writes. Never a catch-all file.
+- **`ui/` splits by screen.** Over ~300 lines a screen becomes a folder: orchestrator, `use-*.ts` hooks, one
+  component per file. Business calculations go to `domain/`; `*.utils.ts` is presentation only.
+- A module imports only its own `infrastructure/`; another module's data comes through its `application/`.
+
 ## How to work
 
 - **Go straight to the fix.** Locate the cause with targeted searches, make the
@@ -138,6 +150,7 @@ The ESLint config enforces most of these rules. Full rationale: `docs/architectu
 |---|---|
 | Any business feature | `openspec/specs/<feature>/spec.md` (most specs link the code they govern) |
 | A module you don't know | `modules/README.md` (module map) |
+| Splitting a large file, the refactor plan | `docs/module-structure.md` |
 | Auth, sessions, permissions | `shared/auth/README.md` |
 | Auditing | `shared/audit/README.md` |
 | DB roles, RLS, tenancy, Supabase setup | `docs/architecture.md`, `README.md` |

@@ -52,6 +52,13 @@ const eslintConfig = defineConfig([
       "no-restricted-imports": ["error", { patterns: appBoundaryPatterns }],
     },
   },
+  // Warn, not error: the existing large files are split one module at a time (docs/module-structure.md).
+  {
+    files: ["app/**/*.{ts,tsx}", "modules/**/*.{ts,tsx}", "shared/**/*.{ts,tsx}"],
+    rules: {
+      "max-lines": ["warn", { max: 500, skipBlankLines: true, skipComments: true }],
+    },
+  },
   // The use-case pipeline (requireSession -> authorize -> zod -> tx -> audit)
   // is only a guarantee if nothing else opens a tenant transaction. Business
   // code must go through shared/usecase.ts; modules/auth is exempt because
