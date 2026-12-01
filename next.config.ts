@@ -51,7 +51,9 @@ const nextConfig: NextConfig = {
   // dynamic `import("unpdf/pdfjs")`; keeping the package out of the server
   // bundle lets Node resolve that import natively instead of relying on the
   // bundler to follow it (modules/recetas/infrastructure/receta-pdf.server.ts).
-  serverExternalPackages: ["unpdf"],
+  // pdfkit reads its font metrics and ICC profile from disk relative to its own
+  // file; bundled, that base is no longer a file: URL and fs rejects it.
+  serverExternalPackages: ["unpdf", "pdfkit"],
   experimental: {
     serverActions: {
       // One limit for every Server Action upload, so it must cover the largest:
