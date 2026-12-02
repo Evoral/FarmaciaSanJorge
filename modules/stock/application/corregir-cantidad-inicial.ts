@@ -12,13 +12,15 @@ import {
   relevamientoInicialAbierto,
 } from "../infrastructure/existencia-inicial-repository";
 import {
-  convertirUnidad,
   getPartidaParaAccion,
-  insertCorreccionInicialResta,
-  insertCorreccionInicialSuma,
   lockPartidaParaAccion,
   reservadoPorPartida,
 } from "../infrastructure/partida-repository";
+import {
+  insertCorreccionInicialResta,
+  insertCorreccionInicialSuma,
+} from "../infrastructure/ajuste-repository";
+import { convertirUnidad } from "../infrastructure/referencias-repository";
 import { verificarCoFirmaDtEnTx } from "./verificar-co-firma-dt";
 
 export const corregirCantidadInicialInput = z.object({

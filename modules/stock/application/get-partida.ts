@@ -5,13 +5,12 @@ import { uuid } from "@/shared/validation";
 import { NotFoundError } from "@/shared/errors";
 import { estadoVencimientoPartida, type EstadoVencimientoPartida } from "../domain/vencimiento-partida";
 import {
-  getDiasAlertaVencimiento,
   getPartidaParaAccion,
   getReservadoEnPreparacion,
-  jornadaActualTenant,
   listReanalisisDePartida,
 } from "../infrastructure/partida-repository";
 import type { PartidaParaAccion, ReanalisisItem } from "../infrastructure/partida-repository";
+import { getDiasAlertaVencimiento, jornadaActualTenant } from "../infrastructure/referencias-repository";
 import { esDtVigenteHoy } from "../infrastructure/co-firma-repository";
 import { getElaboracionDePartida, listLotesElaboradosDesde, type ElaboracionDePartida } from "../infrastructure/elaboracion-lote-repository";
 import type { TipoElaboracion } from "@/generated/prisma/enums";

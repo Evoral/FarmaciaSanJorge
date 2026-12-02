@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { fechaIso, uuid } from "@/shared/validation";
-import { getZonaHorariaTenant, kardexMovimientos as kardexMovimientosRepo } from "../infrastructure/partida-repository";
-import type { KardexResult } from "../infrastructure/partida-repository";
+import { kardexMovimientos as kardexMovimientosRepo } from "../infrastructure/kardex-queries";
+import type { KardexResult } from "../infrastructure/kardex-queries";
+import { getZonaHorariaTenant } from "../infrastructure/referencias-repository";
 
 const TIPOS_MOVIMIENTO = [
   "INGRESO_COMPRA",

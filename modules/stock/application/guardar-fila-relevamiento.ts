@@ -12,7 +12,7 @@ import {
 } from "../domain/partida";
 import { dec } from "@/shared/decimal";
 import { MENSAJE_RELEVAMIENTO_CERRADO } from "../domain/existencia-inicial";
-import { getDrogaParaIngreso } from "../infrastructure/partida-repository";
+import { getDrogaParaIngreso } from "../infrastructure/referencias-repository";
 import { upsertFilaRelevamiento } from "../infrastructure/relevamiento-fila-repository";
 import {
   lockTenantRelevamientoCompartido,

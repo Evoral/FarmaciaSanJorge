@@ -22,11 +22,11 @@ import {
   lockTenantRelevamientoCompartido,
   relevamientoInicialAbierto,
 } from "../infrastructure/existencia-inicial-repository";
+import { insertCorreccionInicialSuma } from "../infrastructure/ajuste-repository";
 import {
   getDrogaParaIngreso,
   convertirUnidad,
-  insertCorreccionInicialSuma,
-} from "../infrastructure/partida-repository";
+} from "../infrastructure/referencias-repository";
 import { registrarPartidaCompra } from "./ingresar-partida";
 
 const pasarGrupoAStockInput = z.object({

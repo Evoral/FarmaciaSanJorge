@@ -9,7 +9,8 @@ import { DomainError, NotFoundError } from "@/shared/errors";
 import { positiveDecimalString, uuid } from "@/shared/validation";
 import { formulasDeDrogasEnTx } from "@/modules/drogas/application/formula-de-droga";
 import { MENSAJE_CONTRALOR_ELABORACION, NOMBRE_LOTE_MAX, codigoLoteElaborado, prefijoLoteElaborado, validarElaboracion } from "../domain/elaboracion-lote";
-import { existePartidaLote, getFechaActivacionContralor, jornadaActualTenant } from "../infrastructure/partida-repository";
+import { existePartidaLote } from "../infrastructure/ingreso-repository";
+import { getFechaActivacionContralor, jornadaActualTenant } from "../infrastructure/referencias-repository";
 import {
   contarLotesConPrefijo,
   getDrogaProducida,

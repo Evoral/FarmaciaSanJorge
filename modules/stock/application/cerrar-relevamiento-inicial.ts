@@ -23,7 +23,7 @@ import {
   countFilasRelevamiento,
   deleteAllFilasRelevamiento,
 } from "../infrastructure/relevamiento-fila-repository";
-import { getFechaActivacionContralor, getZonaHorariaTenant } from "../infrastructure/partida-repository";
+import { getFechaActivacionContralor, getZonaHorariaTenant } from "../infrastructure/referencias-repository";
 import { esDtVigenteHoy } from "../infrastructure/co-firma-repository";
 import { verificarPasswordDtPartidaCommand } from "./verificar-password-dt-partida";
 

@@ -2,8 +2,8 @@ import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { fechaIso } from "@/shared/validation";
 import { MOTIVOS_AJUSTE } from "../domain/partida";
-import { listAjustes as listAjustesRepo } from "../infrastructure/partida-repository";
-import type { ListAjustesResult } from "../infrastructure/partida-repository";
+import { listAjustes as listAjustesRepo } from "../infrastructure/ajustes-queries";
+import type { ListAjustesResult } from "../infrastructure/ajustes-queries";
 
 const listAjustesInput = z
   .object({

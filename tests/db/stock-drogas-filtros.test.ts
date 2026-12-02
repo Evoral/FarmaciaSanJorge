@@ -19,7 +19,7 @@ import type { Client } from "pg";
 import { dbTestSkipReason } from "./env";
 import { asOwner, inRollbackTx, setRelojPrueba } from "./helpers";
 import { insertTenant, createSistemaUser, insertProveedor, crearPartidaConIngreso, createUserWithRole, designarDt, FUTURO } from "./fixtures";
-import { listStockDrogasSql, type ListStockDrogasFilter, type ListStockDrogasRow } from "@/modules/stock/infrastructure/partida-repository";
+import { listStockDrogasSql, type ListStockDrogasFilter, type ListStockDrogasRow } from "@/modules/stock/infrastructure/stock-queries";
 
 const JORNADA = "2026-06-15T12:00:00-03:00";
 const DIAS_ALERTA = 30;

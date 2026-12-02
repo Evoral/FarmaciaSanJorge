@@ -18,7 +18,7 @@ import type { Client } from "pg";
 import { dbTestSkipReason } from "./env";
 import { asOwner, inRollbackTx } from "./helpers";
 import { insertTenant, createSistemaUser, createUserWithRole, designarDt, insertProveedor, crearPartidaConIngreso, FUTURO } from "./fixtures";
-import { listAjustesSql, type ListAjustesFilter, type ListAjustesRow } from "@/modules/stock/infrastructure/partida-repository";
+import { listAjustesSql, type ListAjustesFilter, type ListAjustesRow } from "@/modules/stock/infrastructure/ajustes-queries";
 
 interface Escenario {
   tenantId: string;

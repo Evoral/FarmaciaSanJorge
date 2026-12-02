@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ValidationError } from "@/shared/errors";
 import type { AuthenticatedSession } from "@/shared/auth/session";
-import type { listPartidasHistorial } from "@/modules/stock/infrastructure/partida-repository";
+import type { listPartidasHistorial } from "@/modules/stock/infrastructure/partidas-queries";
 import type { tiposElaboracionDePartidas } from "@/modules/stock/infrastructure/elaboracion-lote-repository";
 
 vi.mock("@/shared/audit", () => ({
@@ -53,10 +53,16 @@ const listPartidasHistorialMock = vi.fn<typeof listPartidasHistorial>(async () =
   proveedores: [],
 }));
 
-vi.mock("@/modules/stock/infrastructure/partida-repository", () => ({
+vi.mock("@/modules/stock/infrastructure/partidas-queries", () => ({
   listPartidasHistorial: (...args: Parameters<typeof listPartidasHistorial>) => listPartidasHistorialMock(...args),
+}));
+
+vi.mock("@/modules/stock/infrastructure/referencias-repository", () => ({
   jornadaActualTenant: vi.fn(async () => "2026-11-03"),
   getDiasAlertaVencimiento: vi.fn(async () => 30),
+}));
+
+vi.mock("@/modules/stock/infrastructure/stock-queries", () => ({
   getStockDeDroga: (...args: unknown[]) => getStockDeDrogaMock(...(args as [unknown, string, string])),
 }));
 

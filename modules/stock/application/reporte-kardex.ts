@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { defineQuery, defineCommand, TipoAccion } from "@/shared/usecase";
 import { fechaIso, uuid } from "@/shared/validation";
-import { kardexMovimientos as kardexMovimientosRepo } from "../infrastructure/partida-repository";
-import type { KardexItem } from "../infrastructure/partida-repository";
+import { kardexMovimientos as kardexMovimientosRepo } from "../infrastructure/kardex-queries";
+import type { KardexItem } from "../infrastructure/kardex-queries";
 
 export type { KardexItem };
 

@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { Decimal } from "@/shared/decimal";
-import { mapPartidaActividadDbError } from "./partida-repository";
+import { mapPartidaActividadDbError } from "./ingreso-repository";
 
 export interface UpsertFilaRelevamientoInput {
   id: string;

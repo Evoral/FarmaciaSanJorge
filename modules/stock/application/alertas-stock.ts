@@ -5,9 +5,9 @@ import {
   alertasPorVencer,
   alertasVencidasConSaldo,
   contarDrogasBajoMinimo,
-  getDiasAlertaVencimiento,
-} from "../infrastructure/partida-repository";
-import type { AlertaBajoMinimo, AlertaPorVencer, AlertaVencidaConSaldo } from "../infrastructure/partida-repository";
+} from "../infrastructure/alertas-queries";
+import type { AlertaBajoMinimo, AlertaPorVencer, AlertaVencidaConSaldo } from "../infrastructure/alertas-queries";
+import { getDiasAlertaVencimiento } from "../infrastructure/referencias-repository";
 
 const alertasStockInput = z.object({});
 

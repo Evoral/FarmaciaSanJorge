@@ -89,11 +89,14 @@ const getDrogaParaIngresoMock = vi.fn(async () => ({
   fechaBaja: null,
 }));
 
-vi.mock("@/modules/stock/infrastructure/partida-repository", () => ({
+vi.mock("@/modules/stock/infrastructure/referencias-repository", () => ({
   getDrogaParaIngreso: getDrogaParaIngresoMock,
   convertirUnidad: vi.fn(async (_tx: unknown, valor: string, origen: string, destino: string) =>
     new Decimal(valor).times(FACTOR_A_MG[origen]!).dividedBy(FACTOR_A_MG[destino]!).toString(),
   ),
+}));
+
+vi.mock("@/modules/stock/infrastructure/ajuste-repository", () => ({
   insertCorreccionInicialSuma: vi.fn(async () => undefined),
 }));
 

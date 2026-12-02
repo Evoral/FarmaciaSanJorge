@@ -33,9 +33,6 @@ vi.mock("@/shared/auth/session", () => ({
 // is enough; DB-shaped behavior is covered by tests/db and
 // tests/unit/stock-m3-lock-order.test.ts.
 vi.mock("@/modules/stock/infrastructure/partida-repository", () => ({
-  jornadaActualTenant: vi.fn(async () => "2026-06-15"),
-  listStockDrogas: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 20 })),
-  listPartidasDeDroga: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 20 })),
   getPartidaParaAccion: vi.fn(async () => ({
     id: "p1",
     drogaId: "d1",
@@ -57,26 +54,53 @@ vi.mock("@/modules/stock/infrastructure/partida-repository", () => ({
     potenciaDeclarada: null,
   })),
   lockPartidaParaAccion: vi.fn(async () => true),
+  insertReanalisis: vi.fn(async () => ({ id: "rean-1", fechaVencimientoAnterior: "2026-01-01" })),
+  listReanalisisDePartida: vi.fn(async () => []),
+  getReservadoEnPreparacion: vi.fn(async () => ({ cantidad: "0", recetas: [] })),
+  updateCostoPartida: vi.fn(async () => true),
+}));
+
+vi.mock("@/modules/stock/infrastructure/referencias-repository", () => ({
+  jornadaActualTenant: vi.fn(async () => "2026-06-15"),
   getDrogaParaIngreso: vi.fn(async () => ({ id: "d1", unidadBaseId: "u1", tipoControl: "NINGUNO", fechaBaja: null })),
-  getProveedorParaIngreso: vi.fn(async () => ({ id: "pv1", fechaBaja: null })),
   convertirUnidad: vi.fn(async () => "100"),
   getUnidadesParaConversion: vi.fn(
     async (_tx: unknown, ids: string[]) =>
       new Map(ids.map((id) => [id, { id, codigo: "GRAMO", simbolo: "g", tipoMagnitud: "MASA", fechaBaja: null }])),
   ),
   getFechaActivacionContralor: vi.fn(async () => null),
+  getDiasAlertaVencimiento: vi.fn(async () => 30),
+}));
+
+vi.mock("@/modules/stock/infrastructure/ingreso-repository", () => ({
+  getProveedorParaIngreso: vi.fn(async () => ({ id: "pv1", fechaBaja: null })),
   insertPartidaConIngreso: vi.fn(async () => ({ id: "p-new" })),
+}));
+
+vi.mock("@/modules/stock/infrastructure/ajuste-repository", () => ({
   insertAjuste: vi.fn(async () => ({ id: "mov-1" })),
-  insertReanalisis: vi.fn(async () => ({ id: "rean-1", fechaVencimientoAnterior: "2026-01-01" })),
-  listReanalisisDePartida: vi.fn(async () => []),
-  getReservadoEnPreparacion: vi.fn(async () => ({ cantidad: "0", recetas: [] })),
-  updateCostoPartida: vi.fn(async () => true),
+}));
+
+vi.mock("@/modules/stock/infrastructure/stock-queries", () => ({
+  listStockDrogas: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 20 })),
+}));
+
+vi.mock("@/modules/stock/infrastructure/partidas-queries", () => ({
+  listPartidasDeDroga: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 20 })),
+}));
+
+vi.mock("@/modules/stock/infrastructure/kardex-queries", () => ({
   kardexMovimientos: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 20 })),
+}));
+
+vi.mock("@/modules/stock/infrastructure/ajustes-queries", () => ({
   listAjustes: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 20, zonaHoraria: "America/Argentina/Mendoza" })),
+}));
+
+vi.mock("@/modules/stock/infrastructure/alertas-queries", () => ({
   alertasBajoMinimo: vi.fn(async () => []),
   alertasPorVencer: vi.fn(async () => []),
   alertasVencidasConSaldo: vi.fn(async () => []),
-  getDiasAlertaVencimiento: vi.fn(async () => 30),
 }));
 
 export const esDtVigenteHoyMock = vi.fn(async () => true);

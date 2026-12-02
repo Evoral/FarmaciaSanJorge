@@ -37,7 +37,7 @@ vi.mock("@/modules/stock/infrastructure/relevamiento-fila-repository", () => ({
 }));
 
 const getDrogaParaIngresoMock = vi.fn();
-vi.mock("@/modules/stock/infrastructure/partida-repository", () => ({
+vi.mock("@/modules/stock/infrastructure/referencias-repository", () => ({
   getDrogaParaIngreso: getDrogaParaIngresoMock,
 }));
 

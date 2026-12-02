@@ -37,7 +37,7 @@ vi.mock("@/modules/stock/infrastructure/valorizado-repository", () => ({
   iterarValorizadoParaExportar: vi.fn(async function* () {}),
 }));
 
-vi.mock("@/modules/stock/infrastructure/partida-repository", () => ({
+vi.mock("@/modules/stock/infrastructure/kardex-queries", () => ({
   kardexMovimientos: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 500 })),
 }));
 

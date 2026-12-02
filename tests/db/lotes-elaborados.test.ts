@@ -37,7 +37,7 @@ import {
 import {
   listStockDrogasSql,
   type ListStockDrogasRow,
-} from "@/modules/stock/infrastructure/partida-repository";
+} from "@/modules/stock/infrastructure/stock-queries";
 
 const JORNADA = "2026-10-29T12:00:00-03:00";
 

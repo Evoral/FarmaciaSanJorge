@@ -13,7 +13,7 @@ import {
 import {
   getEstadoRelevamientoInicial,
 } from "../infrastructure/existencia-inicial-repository";
-import { jornadaActualTenant } from "../infrastructure/partida-repository";
+import { jornadaActualTenant } from "../infrastructure/referencias-repository";
 import {
   listDrogasFaltanCargar,
   listFilasRelevamiento,

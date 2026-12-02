@@ -21,17 +21,19 @@ import {
   requiereAsientoContralor,
 } from "../domain/partida";
 import {
-  getDrogaParaIngreso,
   getProveedorParaIngreso,
-  getFechaActivacionContralor,
   getEtiquetaUnidad,
-  getUnidadesParaConversion,
-  convertirUnidad,
-  jornadaActualTenant,
   insertPartidaConIngreso,
   insertAsientoContralorStock,
   existePartidaLote,
-} from "../infrastructure/partida-repository";
+} from "../infrastructure/ingreso-repository";
+import {
+  getDrogaParaIngreso,
+  getFechaActivacionContralor,
+  getUnidadesParaConversion,
+  convertirUnidad,
+  jornadaActualTenant,
+} from "../infrastructure/referencias-repository";
 import { lockTenantRelevamientoCompartido, relevamientoInicialAbierto } from "../infrastructure/existencia-inicial-repository";
 import { MENSAJE_RELEVAMIENTO_CERRADO } from "../domain/existencia-inicial";
 

@@ -16,14 +16,16 @@ import type { AuthenticatedSession } from "@/shared/auth/session";
 import {
   lockPartidaParaAccion,
   getPartidaParaAccion,
-  getUnidadesParaConversion,
-  convertirUnidad,
-  insertAjuste,
-  insertAsientoContralorStock,
-  getDrogaParaIngreso,
-  getFechaActivacionContralor,
   getReservadoEnPreparacion,
 } from "../infrastructure/partida-repository";
+import { insertAjuste } from "../infrastructure/ajuste-repository";
+import { insertAsientoContralorStock } from "../infrastructure/ingreso-repository";
+import {
+  getUnidadesParaConversion,
+  convertirUnidad,
+  getDrogaParaIngreso,
+  getFechaActivacionContralor,
+} from "../infrastructure/referencias-repository";
 import { verificarCoFirmaDtCommand } from "./verificar-co-firma-dt";
 
 const registrarAjusteInternalInput = z.object({

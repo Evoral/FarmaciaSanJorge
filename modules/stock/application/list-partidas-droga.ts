@@ -2,8 +2,9 @@
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";
-import { getDiasAlertaVencimiento, jornadaActualTenant, listPartidasDeDroga } from "../infrastructure/partida-repository";
-import type { ListPartidasDrogaResult } from "../infrastructure/partida-repository";
+import { listPartidasDeDroga } from "../infrastructure/partidas-queries";
+import type { ListPartidasDrogaResult } from "../infrastructure/partidas-queries";
+import { getDiasAlertaVencimiento, jornadaActualTenant } from "../infrastructure/referencias-repository";
 
 const listPartidasDrogaInput = z.object({
   drogaId: uuid,

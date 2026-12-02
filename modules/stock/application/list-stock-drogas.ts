@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { ORDENES_STOCK_DROGAS } from "../domain/partida";
-import { getDiasAlertaVencimiento, listStockDrogas as listStockDrogasRepo } from "../infrastructure/partida-repository";
-import type { ListStockDrogasResult } from "../infrastructure/partida-repository";
+import { getDiasAlertaVencimiento } from "../infrastructure/referencias-repository";
+import { listStockDrogas as listStockDrogasRepo } from "../infrastructure/stock-queries";
+import type { ListStockDrogasResult } from "../infrastructure/stock-queries";
 
 const listStockDrogasInput = z.object({
   search: z.string().trim().optional(),

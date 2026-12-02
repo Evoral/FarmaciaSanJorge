@@ -15,7 +15,7 @@ import {
   type ConsumoElaboracion,
 } from "@/modules/stock/domain/elaboracion-lote";
 import { campoFaltanteFila, conflictosGrupo } from "@/modules/stock/domain/existencia-inicial";
-import { mapPartidaActividadDbError } from "@/modules/stock/infrastructure/partida-repository";
+import { mapPartidaActividadDbError } from "@/modules/stock/infrastructure/ingreso-repository";
 
 describe("parsearActividadOValor & actividadDeclaradaString (UI4)", () => {
   it("parses plain positive numbers and certificate expressions into U.I./g", () => {

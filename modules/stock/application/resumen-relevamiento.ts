@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { getEstadoRelevamientoInicial } from "../infrastructure/existencia-inicial-repository";
-import { jornadaActualTenant } from "../infrastructure/partida-repository";
+import { jornadaActualTenant } from "../infrastructure/referencias-repository";
 import {
   countFilasRelevamiento,
   countDrogasFaltanCargar,

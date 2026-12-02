@@ -118,17 +118,26 @@ async function convertirConFactores(...args: unknown[]): Promise<string> {
 vi.mock("@/modules/stock/infrastructure/partida-repository", () => ({
   lockPartidaParaAccion: (...args: unknown[]) => lockPartidaMock(...args),
   getPartidaParaAccion: (...args: unknown[]) => getPartidaParaAccionMock(...args),
-  insertAjuste: (...args: unknown[]) => insertAjusteMock(...args),
   updateCostoPartida: (...args: unknown[]) => updateCostoPartidaMock(...args),
+  getReservadoEnPreparacion: vi.fn(async () => ({ cantidad: "0" })),
+}));
+
+vi.mock("@/modules/stock/infrastructure/ajuste-repository", () => ({
+  insertAjuste: (...args: unknown[]) => insertAjusteMock(...args),
+}));
+
+vi.mock("@/modules/stock/infrastructure/referencias-repository", () => ({
   getDrogaParaIngreso: (...args: unknown[]) => getDrogaParaIngresoMock(...args),
-  getProveedorParaIngreso: (...args: unknown[]) => getProveedorParaIngresoMock(...args),
   getFechaActivacionContralor: (...args: unknown[]) => getFechaActivacionContralorMock(...args),
-  getEtiquetaUnidad: async () => "gramo (g)",
   jornadaActualTenant: (...args: unknown[]) => jornadaActualTenantMock(...args),
   convertirUnidad: (...args: unknown[]) => convertirUnidadMock(...args),
   getUnidadesParaConversion: (...args: unknown[]) => getUnidadesParaConversionMock(...args),
+}));
+
+vi.mock("@/modules/stock/infrastructure/ingreso-repository", () => ({
+  getProveedorParaIngreso: (...args: unknown[]) => getProveedorParaIngresoMock(...args),
+  getEtiquetaUnidad: async () => "gramo (g)",
   insertPartidaConIngreso: (...args: unknown[]) => insertPartidaConIngresoMock(...args),
-  getReservadoEnPreparacion: vi.fn(async () => ({ cantidad: "0" })),
   existePartidaLote: vi.fn(async () => false),
 }));
 

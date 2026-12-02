@@ -42,7 +42,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaClient, type Prisma } from "@/generated/prisma/client";
-import { kardexMovimientos } from "@/modules/stock/infrastructure/partida-repository";
+import { kardexMovimientos } from "@/modules/stock/infrastructure/kardex-queries";
 import { dbTestSkipReason, requireDbTestEnv } from "./env";
 import {
   crearPartidaConIngreso,

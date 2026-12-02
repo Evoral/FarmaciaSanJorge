@@ -6,7 +6,7 @@ import { uuid } from "@/shared/validation";
 import { formulasDeDrogasEnTx, type FormulaLeida } from "@/modules/drogas/application/formula-de-droga";
 import { ordenarParaConsumo } from "../domain/reparto";
 import { codigoLoteElaborado, prefijoLoteElaborado, type TipoElaboracion } from "../domain/elaboracion-lote";
-import { getFechaActivacionContralor, jornadaActualTenant } from "../infrastructure/partida-repository";
+import { getFechaActivacionContralor, jornadaActualTenant } from "../infrastructure/referencias-repository";
 import {
   contarLotesConPrefijo,
   getDrogaProducida,

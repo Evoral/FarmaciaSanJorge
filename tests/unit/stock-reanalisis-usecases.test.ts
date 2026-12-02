@@ -121,15 +121,24 @@ vi.mock("@/shared/auth/session", () => ({
 vi.mock("@/modules/stock/infrastructure/partida-repository", () => ({
   lockPartidaParaAccion: lockPartidaMock,
   getPartidaParaAccion: getPartidaParaAccionMock,
-  insertAjuste: insertAjusteMock,
   insertReanalisis: insertReanalisisMock,
   getReservadoEnPreparacion: getReservadoEnPreparacionMock,
+}));
+
+vi.mock("@/modules/stock/infrastructure/ajuste-repository", () => ({
+  insertAjuste: insertAjusteMock,
+}));
+
+vi.mock("@/modules/stock/infrastructure/referencias-repository", () => ({
   jornadaActualTenant: async () => JORNADA,
   convertirUnidad: convertirUnidadMock,
   getUnidadesParaConversion: getUnidadesParaConversionMock,
   // Contralor inactive: no asiento_contralor (INV-L08 path covered in stock-contralor-asientos.test.ts).
   getDrogaParaIngreso: async () => ({ tipoControl: "NINGUNO" }),
   getFechaActivacionContralor: async () => null,
+}));
+
+vi.mock("@/modules/stock/infrastructure/ingreso-repository", () => ({
   insertAsientoContralorStock: vi.fn(),
 }));
 

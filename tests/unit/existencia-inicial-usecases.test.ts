@@ -106,14 +106,17 @@ const getFechaActivacionContralorMock = vi.fn(async (): Promise<Date | null> => 
 const getEtiquetaUnidadMock = vi.fn(async () => "g");
 const insertPartidaConIngresoMock = vi.fn(async () => ({ id: "p-nueva" }));
 
-vi.mock("@/modules/stock/infrastructure/partida-repository", () => ({
+vi.mock("@/modules/stock/infrastructure/referencias-repository", () => ({
   getDrogaParaIngreso: getDrogaParaIngresoMock,
-  getProveedorParaIngreso: getProveedorParaIngresoMock,
-  existePartidaLote: existePartidaLoteMock,
   jornadaActualTenant: jornadaActualTenantMock,
   getUnidadesParaConversion: getUnidadesParaConversionMock,
   convertirUnidad: convertirUnidadMock,
   getFechaActivacionContralor: getFechaActivacionContralorMock,
+}));
+
+vi.mock("@/modules/stock/infrastructure/ingreso-repository", () => ({
+  getProveedorParaIngreso: getProveedorParaIngresoMock,
+  existePartidaLote: existePartidaLoteMock,
   getEtiquetaUnidad: getEtiquetaUnidadMock,
   insertPartidaConIngreso: insertPartidaConIngresoMock,
 }));

@@ -12,10 +12,12 @@ import {
   lockPartidaParaAccion,
   getPartidaParaAccion,
   updateCostoPartida,
+} from "../infrastructure/partida-repository";
+import {
   getDrogaParaIngreso,
   getUnidadesParaConversion,
   convertirUnidad,
-} from "../infrastructure/partida-repository";
+} from "../infrastructure/referencias-repository";
 
 const corregirCostoPartidaInput = z.object({
   id: uuid,

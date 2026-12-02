@@ -3,8 +3,11 @@ import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { fechaIso, uuid } from "@/shared/validation";
 import { parseBusquedaFactura } from "../domain/busqueda-factura";
-import { getDiasAlertaVencimiento, getStockDeDroga, jornadaActualTenant, listPartidasHistorial } from "../infrastructure/partida-repository";
-import type { ListPartidasHistorialResult, StockDeDroga } from "../infrastructure/partida-repository";
+import { listPartidasHistorial } from "../infrastructure/partidas-queries";
+import type { ListPartidasHistorialResult } from "../infrastructure/partidas-queries";
+import { getDiasAlertaVencimiento, jornadaActualTenant } from "../infrastructure/referencias-repository";
+import { getStockDeDroga } from "../infrastructure/stock-queries";
+import type { StockDeDroga } from "../infrastructure/stock-queries";
 import { tiposElaboracionDePartidas } from "../infrastructure/elaboracion-lote-repository";
 import type { TipoElaboracion } from "@/generated/prisma/enums";
 

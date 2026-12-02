@@ -14,7 +14,8 @@ import {
   observacionLoteElaboradoVencido,
   rechazoMarcarVencida,
 } from "../domain/vencimiento-partida";
-import { getPartidaParaAccion, jornadaActualTenant, lockPartidaParaAccion } from "../infrastructure/partida-repository";
+import { getPartidaParaAccion, lockPartidaParaAccion } from "../infrastructure/partida-repository";
+import { jornadaActualTenant } from "../infrastructure/referencias-repository";
 import { esDtVigenteHoy } from "../infrastructure/co-firma-repository";
 import { lotesElaboradosConSaldo } from "../infrastructure/elaboracion-lote-repository";
 import { registrarAjusteEnTx } from "./registrar-ajuste";

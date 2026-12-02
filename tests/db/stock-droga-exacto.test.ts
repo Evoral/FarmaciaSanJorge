@@ -15,7 +15,7 @@ import { randomUUID } from "node:crypto";
 import { PrismaClient, type Prisma } from "@/generated/prisma/client";
 import { dbTestSkipReason, requireDbTestEnv } from "./env";
 import { insertTenant, insertDroga } from "./fixtures";
-import { getStockDeDroga } from "@/modules/stock/infrastructure/partida-repository";
+import { getStockDeDroga } from "@/modules/stock/infrastructure/stock-queries";
 import { dec } from "@/shared/decimal";
 
 class RollbackSentinel extends Error {}

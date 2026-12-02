@@ -68,8 +68,11 @@ vi.mock("@/modules/drogas/application/formula-de-droga", () => ({
   formulasDeDrogasEnTx: formulasDeDrogasEnTxMock,
 }));
 
-vi.mock("@/modules/stock/infrastructure/partida-repository", () => ({
+vi.mock("@/modules/stock/infrastructure/ingreso-repository", () => ({
   existePartidaLote: existePartidaLoteMock,
+}));
+
+vi.mock("@/modules/stock/infrastructure/referencias-repository", () => ({
   getFechaActivacionContralor: getFechaActivacionContralorMock,
   jornadaActualTenant: jornadaActualTenantMock,
 }));

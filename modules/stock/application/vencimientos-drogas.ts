@@ -4,11 +4,10 @@ import { defineQuery } from "@/shared/usecase";
 import {
   alertasPorVencer,
   alertasVencidasConSaldo,
-  getDiasAlertaVencimiento,
-  jornadaActualTenant,
   resumenVencimientosDrogas as resumenVencimientosDrogasRepo,
-} from "../infrastructure/partida-repository";
-import type { AlertaPorVencer, ResumenVencimientosDrogas } from "../infrastructure/partida-repository";
+} from "../infrastructure/alertas-queries";
+import type { AlertaPorVencer, ResumenVencimientosDrogas } from "../infrastructure/alertas-queries";
+import { getDiasAlertaVencimiento, jornadaActualTenant } from "../infrastructure/referencias-repository";
 import { esDtVigenteHoy } from "../infrastructure/co-firma-repository";
 
 export type VencimientoDroga = AlertaPorVencer;
