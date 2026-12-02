@@ -76,7 +76,7 @@ A form that receives a date that does not exist in the calendar SHALL refuse it,
 
 - `shared/validation/index.ts`: `esFechaIso` (shape + UTC round trip), `fechaIso` (zod: shape message with `abort`, then the calendar message), `fechaVencimientoLote` (accepts `AAAA-MM` or `AAAA-MM-DD`, normalizes via `finDeMes` to the month's last day and checks `esFechaIso` with `"Debe ser un mes que exista en el calendario."`) and `filtroFechaIso` (page helper: the date or `undefined`).
 - Use cases validate with `fechaIso` (or `fechaVencimientoLote` for lot vencimientos), so a caller that skips the page helper gets a `ValidationError`, never a Postgres `date` cast error.
-- Not covered: `shared/ui/date-input.tsx#isValidIso` (client component, own year bounds); `auditoria/domain/presentacion.ts` and `recetas/domain/receta-rcta-json.ts` parse text, they do not validate input.
+- Not covered: `shared/ui/date-input.utils.ts#isValidIso` (client component, own year bounds); `auditoria/domain/presentacion.ts` and `recetas/domain/receta-rcta-json.ts` parse text, they do not validate input.
 
 ## Code
 
