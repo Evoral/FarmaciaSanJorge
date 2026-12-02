@@ -41,20 +41,45 @@ export function unidadesDelItem(item: ItemDosificable): UnidadesDelItem | null {
   return { cantidad: dec(item.cantidadUnidades), dosis, singular: nombre[0], plural: nombre[1] };
 }
 
+export interface PesoFisico {
+  cantidad: Decimal | string;
+  unidad: UnidadDeConversion;
+}
+
 export interface LineaConPeso {
   cantidadAPesar: string | null;
   esEnraseManual: boolean;
   unidad: UnidadDeConversion;
+  /** What the chosen lots weigh (a lot with corrected potencia or in U.I. weighs other than the active); absent without a lot plan. */
+  pesoFisico?: PesoFisico | null;
 }
 
-/** Total drug weight in MASA base unit; `null` if any line is not a fixed weight (volume, units, manual enrase) so nothing can be subtracted. */
+function pesoDeLinea(linea: LineaConPeso): PesoFisico | null {
+  if (linea.pesoFisico) return linea.pesoFisico;
+  return linea.cantidadAPesar === null ? null : { cantidad: linea.cantidadAPesar, unidad: linea.unidad };
+}
+
+/** Total drug weight in MASA base unit; `null` if any line is not a fixed weight (volume, U.I. without lots, manual enrase) so nothing can be subtracted. */
 export function pesoDeDrogas(lineas: readonly LineaConPeso[]): Decimal | null {
   let suma = dec(0);
   for (const linea of lineas) {
-    if (linea.esEnraseManual || linea.cantidadAPesar === null || linea.unidad.tipoMagnitud !== "MASA") return null;
-    suma = suma.plus(dec(linea.cantidadAPesar).times(linea.unidad.factorABase));
+    const peso = linea.esEnraseManual ? null : pesoDeLinea(linea);
+    if (!peso || peso.unidad.tipoMagnitud !== "MASA") return null;
+    suma = suma.plus(dec(peso.cantidad).times(peso.unidad.factorABase));
   }
   return suma;
+}
+
+/** Physical weight per línea from its lot quantities (droga's unidad base); a línea without any is left to its active weight. */
+export function conPesoFisico<L extends { id: string; unidadStock: UnidadDeConversion }>(
+  lineas: readonly L[],
+  cantidades: readonly { lineaPesajeId: string; cantidad: Decimal | string }[],
+): (L & { pesoFisico: PesoFisico | null })[] {
+  return lineas.map((linea) => {
+    const deLinea = cantidades.filter((c) => c.lineaPesajeId === linea.id);
+    const total = deLinea.reduce((suma, c) => suma.plus(c.cantidad), dec(0));
+    return { ...linea, pesoFisico: deLinea.length > 0 ? { cantidad: total, unidad: linea.unidadStock } : null };
+  });
 }
 
 export interface ExcipienteAPesar {
@@ -97,9 +122,9 @@ export function textoDesglosePorUnidad(cantidadPorUnidad: Decimal | string, unid
   return `${formatNumero(dec(cantidadPorUnidad).toString())} ${unidadSimbolo} × ${formatNumero(dec(unidades).toString())} ${plural}`;
 }
 
-/** Notice shown when a line is prescribed in U.I. (`ACTIVIDAD`), whose weight is not subtracted from the excipiente. */
-export function avisoExcipienteUi(lineas: readonly { drogaNombre: string; unidad: { tipoMagnitud: string } }[]): string | null {
-  const ui = lineas.filter((l) => l.unidad.tipoMagnitud === "ACTIVIDAD").map((l) => l.drogaNombre);
+/** Notice shown when a U.I. (`ACTIVIDAD`) line has no lot plan yet, so its weight is unknown and not subtracted from the excipiente. */
+export function avisoExcipienteUi(lineas: readonly { drogaNombre: string; unidad: { tipoMagnitud: string }; pesoFisico?: PesoFisico | null }[]): string | null {
+  const ui = lineas.filter((l) => l.unidad.tipoMagnitud === "ACTIVIDAD" && !l.pesoFisico).map((l) => l.drogaNombre);
   if (ui.length === 0) return null;
   if (ui.length === 1) return `El peso de ${ui[0]} (U.I.) no está descontado del excipiente.`;
   return `El peso de ${ui.join(", ")} (U.I.) no está descontado del excipiente.`;

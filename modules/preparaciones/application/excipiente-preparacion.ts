@@ -10,7 +10,7 @@ import { Decimal, dec } from "@/shared/decimal";
 import { DomainError } from "@/shared/errors";
 import { formatNumero } from "@/shared/format/cantidad";
 import { estaVencida } from "@/modules/stock/domain/reparto";
-import { cantidadExcipienteAPesar, pesoDeDrogas, textoFormulaExcipiente, unidadesDelItem, type UnidadesDelItem } from "../domain/excipiente-por-unidad";
+import { cantidadExcipienteAPesar, conPesoFisico, pesoDeDrogas, textoFormulaExcipiente, unidadesDelItem, type UnidadesDelItem } from "../domain/excipiente-por-unidad";
 import { repartirLinea } from "../domain/reparto-linea";
 import {
   getLineasParaPreparacion,
@@ -26,7 +26,7 @@ import {
   listInsumosDePreparacion,
   setExcipienteEstructurado,
 } from "../infrastructure/insumos-repository";
-import { deleteReservasSinLinea, insertReservasSinLinea, listReservasSinLinea } from "../infrastructure/reserva-repository";
+import { deleteReservasSinLinea, insertReservasSinLinea, listReservasDePreparacion, listReservasSinLinea } from "../infrastructure/reserva-repository";
 
 export interface ExcipienteAReservar {
   drogaId: string;
@@ -41,7 +41,19 @@ export type ResumenExcipiente = {
   cargado?: string;
   drogasRestadas?: string;
   partidas: { partidaId: string; cantidad: string }[];
+  /** Set when the drogas' lots changed what they weigh, so the excipiente to weigh changed with them. */
+  recalculado?: ExcipienteRecalculado;
 };
+
+export type ExcipienteRecalculado = { cantidad: string; cantidadPorUnidad: string | null; texto: string };
+
+/** The drogas' reservas, physical quantities per línea (droga's unidad base). */
+type CantidadDeLinea = { lineaPesajeId: string; cantidad: string };
+
+/** What the drogas weigh with the given reservas: a lot with corrected potencia or in U.I. weighs other than the active. */
+async function pesoDeDrogasReservadas(tx: Prisma.TransactionClient, tenantId: string, fichaTecnicaId: string, reservas: readonly CantidadDeLinea[]): Promise<Decimal | null> {
+  return pesoDeDrogas(conPesoFisico(await getLineasParaPreparacion(tx, tenantId, fichaTecnicaId), reservas));
+}
 
 async function drogaExcipienteValida(tx: Prisma.TransactionClient, tenantId: string, drogaId: string) {
   const droga = await getDrogaExcipiente(tx, tenantId, drogaId);
@@ -105,7 +117,7 @@ export async function reservarExcipienteEnTx(
   const aPesar = cantidadExcipienteAPesar({
     cantidad: input.excipiente.cantidad,
     unidades,
-    pesoDrogas: pesoDeDrogas(await getLineasParaPreparacion(tx, tenantId, input.fichaTecnicaId)),
+    pesoDrogas: await pesoDeDrogasReservadas(tx, tenantId, input.fichaTecnicaId, await listReservasDePreparacion(tx, tenantId, input.preparacionId)),
     unidad: droga.unidad,
   });
   if (!aPesar.total.greaterThan(0)) {
@@ -143,25 +155,60 @@ export async function reservarExcipienteEnTx(
   };
 }
 
-/** Re-plans without writing so a failed re-plan leaves existing reservas intact. */
+/**
+ * The excipiente to weigh shifted by what the drogas' new lots weigh against the reserved ones (the weight typed is
+ * not stored, only the excipiente after subtracting the drogas). `null` when nothing changes or nothing is subtracted.
+ */
+async function excipienteConLotesNuevos(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  preparacionId: string,
+  excipiente: { drogaId: string; cantidad: string; cantidadPorUnidad: string | null },
+  ajuste: { fichaTecnicaId: string; reservasNuevas: readonly CantidadDeLinea[] },
+): Promise<ExcipienteRecalculado | null> {
+  const droga = await getDrogaExcipiente(tx, tenantId, excipiente.drogaId);
+  if (!droga || droga.unidad.tipoMagnitud !== "MASA") return null;
+  const antes = await pesoDeDrogasReservadas(tx, tenantId, ajuste.fichaTecnicaId, await listReservasDePreparacion(tx, tenantId, preparacionId));
+  const despues = await pesoDeDrogasReservadas(tx, tenantId, ajuste.fichaTecnicaId, ajuste.reservasNuevas);
+  if (antes === null || despues === null || antes.equals(despues)) return null;
+  const total = dec(excipiente.cantidad).plus(antes.minus(despues).dividedBy(droga.unidad.factorABase));
+  if (!total.greaterThan(0)) {
+    throw new DomainError(`Con los lotes nuevos las drogas pesan más que el peso cargado del excipiente ${droga.nombre}: liberá la reserva y cargá otro peso.`);
+  }
+  const unidades = excipiente.cantidadPorUnidad ? await unidadesParaExcipiente(tx, tenantId, ajuste.fichaTecnicaId) : null;
+  return {
+    cantidad: total.toString(),
+    cantidadPorUnidad: unidades ? total.dividedBy(unidades.cantidad).toDecimalPlaces(6).toString() : null,
+    texto: textoFormulaExcipiente(droga.nombre, droga.unidadSimbolo, unidades ? total.dividedBy(unidades.dosis).toDecimalPlaces(6) : null),
+  };
+}
+
+/** Re-plans without writing so a failed re-plan leaves existing reservas intact; call it before replacing the drogas' reservas. */
 export async function replanificarExcipienteEnTx(
   tx: Prisma.TransactionClient,
   session: AuthenticatedSession,
-  input: { preparacionId: string; jornada: string },
+  input: { preparacionId: string; jornada: string; ajuste?: { fichaTecnicaId: string; reservasNuevas: readonly CantidadDeLinea[] } },
 ): Promise<ResumenExcipiente | null> {
   const { tenantId } = session;
   const excipiente = await getExcipienteDePreparacion(tx, tenantId, input.preparacionId);
   if (!excipiente) return null;
+  const recalculado = input.ajuste ? await excipienteConLotesNuevos(tx, tenantId, input.preparacionId, excipiente, input.ajuste) : null;
+  const cantidad = recalculado ? recalculado.cantidad : excipiente.cantidad;
   const candidatas = await listPartidasElegiblesDroga(tx, tenantId, excipiente.drogaId, input.preparacionId);
   const partes = await planificar(tx, tenantId, {
     preparacionId: input.preparacionId,
     droga: { nombre: excipiente.drogaNombre, unidadSimbolo: excipiente.unidadSimbolo },
-    cantidad: dec(excipiente.cantidad),
+    cantidad: dec(cantidad),
     partidaIds: candidatas.map((p) => p.id),
     jornada: input.jornada,
     mensajeFaltante: "Liberá la reserva y elegí otro excipiente, o ingresá stock.",
   });
-  return { droga: excipiente.drogaNombre, cantidad: `${excipiente.cantidad} ${excipiente.unidadSimbolo}`, partidas: partes.map((p) => ({ partidaId: p.partidaId, cantidad: p.cantidad.toString() })) };
+  return {
+    droga: excipiente.drogaNombre,
+    cantidad: `${cantidad} ${excipiente.unidadSimbolo}`,
+    partidas: partes.map((p) => ({ partidaId: p.partidaId, cantidad: p.cantidad.toString() })),
+    ...(recalculado ? { recalculado } : {}),
+  };
 }
 
 export async function guardarReservaExcipienteEnTx(
@@ -173,6 +220,9 @@ export async function guardarReservaExcipienteEnTx(
   if (!resumen) return;
   const excipiente = await getExcipienteDePreparacion(tx, session.tenantId, preparacionId);
   if (excipiente) await deleteReservasSinLinea(tx, session.tenantId, preparacionId, excipiente.drogaId);
+  if (excipiente && resumen.recalculado) {
+    await setExcipienteEstructurado(tx, session.tenantId, preparacionId, { drogaId: excipiente.drogaId, ...resumen.recalculado });
+  }
   await insertReservasSinLinea(tx, { tenantId: session.tenantId, preparacionId, reservadaPorId: session.usuario.id, partes: resumen.partidas });
 }
 

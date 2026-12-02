@@ -47,7 +47,7 @@ The "Excipiente" row of E1 SHALL take the weight typed (the weight of the whole,
 
 ### Requirement: E1b — c.s.p.: the weight typed minus the drogas
 
-The user SHALL type the weight of the whole, not the excipiente's. The excipiente to weigh SHALL be that weight minus the ficha's drogas (their cantidad a pesar): `total − drogas`, or `peso por unidad × unidades − drogas`. That quantity is shown in the toma ("A pesar"), printed in the ficha, reserved and descontado. A weight that does not exceed the drogas SHALL be refused. Code: `modules/preparaciones/domain/excipiente-por-unidad.ts`.
+The user SHALL type the weight of the whole, not the excipiente's. The excipiente to weigh SHALL be that weight minus the ficha's drogas (what their lots weigh, E1e): `total − drogas`, or `peso por unidad × unidades − drogas`. That quantity is shown in the toma ("A pesar"), printed in the ficha, reserved and descontado. A weight that does not exceed the drogas SHALL be refused. Code: `modules/preparaciones/domain/excipiente-por-unidad.ts`.
 
 #### Scenario: c.s.p.
 
@@ -59,6 +59,16 @@ The user SHALL type the weight of the whole, not the excipiente's. The excipient
 
 - **WHEN** the weight typed does not exceed the drogas
 - **THEN** the toma warns and Marcar como preparada is refused
+
+### Requirement: E1e — The drogas weigh what their lots weigh
+
+The drogas subtracted SHALL be the physical weight of each línea's chosen lots (reserved, or picked in the toma), not the active: a lot with corrected potencia or in U.I. weighs other than the active. A línea without lots yet counts its active weight. When the reserva is recalculated or a lot is lost, the excipiente to weigh SHALL shift by what the drogas' new lots weigh more or less. Code: `pesoDeDrogas`, `conPesoFisico`.
+
+#### Scenario: Lot concentrated 3:1
+
+- **GIVEN** 100 mg of acetato de hidrocortisona from a lot at 3:1 (300 %), 0,0334 g to weigh
+- **WHEN** the user types Total (c.s.p.) 1 g of Vaselina sólida
+- **THEN** the excipiente to weigh is 0,9666 g, not 0,9 g
 
 ### Requirement: E1c — Por unidad
 
@@ -72,7 +82,7 @@ Formas counted by units (CAPSULA, COMPRIMIDO, OVULO, SUPOSITORIO) MAY type it po
 
 ### Requirement: E1d — Nothing subtracted when not a weight
 
-When the excipiente or any droga of the ficha is not a weight (a volume, units, an enrase manual) nothing SHALL be subtracted: the weight typed is the excipiente's (an enrase) and the toma says so.
+When the excipiente or any droga of the ficha is not a weight (a volume, units, an enrase manual, a U.I. línea without lots yet) nothing SHALL be subtracted: the weight typed is the excipiente's (an enrase) and the toma says so.
 
 #### Scenario: A droga that is not a weight
 

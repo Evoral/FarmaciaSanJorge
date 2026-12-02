@@ -15,13 +15,14 @@ import { usePesaje, type FilaInsumo } from "./pesaje-contexto";
 import { CamposInsumo } from "./borradores";
 import { BuscadorExcipiente, CantidadExcipiente } from "./excipiente";
 import { AgregarInsumo, BuscadorInsumo, CantidadInsumo } from "./insumos";
-import { excipienteAPesar, faltanteDeStock } from "./pesaje.utils";
+import { excipienteAPesar, faltanteDeStock, lineasConPesoFisico } from "./pesaje.utils";
 
 export function MarcarPreparadaDialog({ itemNombre }: { itemNombre: string }) {
   const { datos, elegidas, reales, manuales, equivalenciaManuales, motivos, planes, pesadas, excipiente, insumos, setMotivo, guardar } = usePesaje();
   const excipienteElegido = excipiente?.opciones.find((o) => o.id === excipiente.drogaId) ?? null;
-  const aPesarExcipiente = excipiente ? excipienteAPesar(excipiente, datos.lineas) : null;
-  const avisoUiExcipiente = avisoExcipienteUi(datos.lineas);
+  const lineasConPeso = lineasConPesoFisico(datos.lineas, planes);
+  const aPesarExcipiente = excipiente ? excipienteAPesar(excipiente, lineasConPeso) : null;
+  const avisoUiExcipiente = avisoExcipienteUi(lineasConPeso);
   const faltaExcipiente = excipienteElegido !== null && cantidadValida(excipiente?.cantidad) === null;
   const filasInsumo = insumos?.filas ?? [];
   const insumoSinCantidad = (f: FilaInsumo) => f.drogaId !== null && cantidadValida(f.cantidad) === null;

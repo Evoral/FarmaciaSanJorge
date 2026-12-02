@@ -142,11 +142,17 @@ part computed, part manual.
 
 ### Requirement: UI8 — Excipiente con un activo en U.I.
 
-With a línea in U.I., the excipiente SHALL be used as typed (no drogas' weight subtracted), and the preparación SHALL
-show that the U.I. droga's weight is not subtracted.
+With a línea in U.I., the excipiente SHALL subtract the grams its lots weigh, like any droga (excipiente-preparacion
+E1e). While the U.I. línea has no lots the excipiente SHALL be used as typed and the preparación SHALL show that the
+U.I. droga's weight is not subtracted.
 
 #### Scenario: Cápsulas con excipiente por unidad
-- **GIVEN** cápsulas with a U.I. línea and an excipiente typed as 0,4 g per cápsula
+- **GIVEN** 30 cápsulas with a U.I. línea whose lot weighs 0,05 g and an excipiente typed as 0,4 g per cápsula
+- **WHEN** the excipiente is computed
+- **THEN** it is 0,4 g × 30 − 0,05 g = 11,95 g
+
+#### Scenario: U.I. línea sin lote
+- **GIVEN** the U.I. línea has no lot chosen yet
 - **WHEN** the excipiente is computed
 - **THEN** it is 0,4 g × units, and the notice "El peso de Vitamina D3 (U.I.) no está descontado del excipiente" is shown
 

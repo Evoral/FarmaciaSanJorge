@@ -119,12 +119,21 @@ export async function getExcipienteDePreparacion(
   tx: Prisma.TransactionClient,
   tenantId: string,
   preparacionId: string,
-): Promise<{ drogaId: string; drogaNombre: string; cantidad: string; unidadSimbolo: string } | null> {
-  const preparacion = await tx.preparacion.findUnique({ where: { id: preparacionId, tenantId }, select: { excipienteDrogaId: true, excipienteCantidad: true } });
+): Promise<{ drogaId: string; drogaNombre: string; cantidad: string; cantidadPorUnidad: string | null; unidadSimbolo: string } | null> {
+  const preparacion = await tx.preparacion.findUnique({
+    where: { id: preparacionId, tenantId },
+    select: { excipienteDrogaId: true, excipienteCantidad: true, excipienteCantidadPorUnidad: true },
+  });
   if (!preparacion?.excipienteDrogaId || !preparacion.excipienteCantidad) return null;
   const droga = await getDrogaExcipiente(tx, tenantId, preparacion.excipienteDrogaId);
   if (!droga) return null;
-  return { drogaId: droga.id, drogaNombre: droga.nombre, cantidad: preparacion.excipienteCantidad.toString(), unidadSimbolo: droga.unidadSimbolo };
+  return {
+    drogaId: droga.id,
+    drogaNombre: droga.nombre,
+    cantidad: preparacion.excipienteCantidad.toString(),
+    cantidadPorUnidad: preparacion.excipienteCantidadPorUnidad?.toString() ?? null,
+    unidadSimbolo: droga.unidadSimbolo,
+  };
 }
 
 export async function setExcipienteEstructurado(

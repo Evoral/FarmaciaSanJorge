@@ -113,7 +113,11 @@ const registrarPerdidaInternalCommand = defineCommand({
         jornada,
       });
       // Re-plan excipiente and insumos before deleting reservas so a shortfall leaves existing reservas intact.
-      const excipiente = await replanificarExcipienteEnTx(tx, session, { preparacionId: input.preparacionId, jornada });
+      const excipiente = await replanificarExcipienteEnTx(tx, session, {
+        preparacionId: input.preparacionId,
+        jornada,
+        ajuste: { fichaTecnicaId: preparacion.fichaTecnicaId, reservasNuevas: reservasDelPlan(plan) },
+      });
       const insumos = await replanificarInsumosEnTx(tx, session, { preparacionId: input.preparacionId, jornada });
       await deleteReservasDePreparacion(tx, session.tenantId, input.preparacionId);
       await insertReservas(tx, { tenantId: session.tenantId, preparacionId: input.preparacionId, reservadaPorId: session.usuario.id, reservas: reservasDelPlan(plan) });

@@ -5,6 +5,7 @@ import { uuid } from "@/shared/validation";
 import { NotFoundError } from "@/shared/errors";
 import { getFichaParaImprimir as getFichaParaImprimirRepo } from "../infrastructure/ficha-queries";
 import type { FichaParaImprimir } from "../infrastructure/ficha-queries";
+import type { PesoFisico } from "@/modules/preparaciones/domain/excipiente-por-unidad";
 
 export type { FichaParaImprimir };
 
@@ -17,8 +18,13 @@ export const getFichaParaImprimirQuery = defineQuery({
   handler: async ({ tx, session, input }) => getFichaParaImprimirEnTx(tx, session.tenantId, input.id),
 });
 
-export async function getFichaParaImprimirEnTx(tx: Prisma.TransactionClient, tenantId: string, id: string): Promise<FichaParaImprimir> {
-  const ficha = await getFichaParaImprimirRepo(tx, tenantId, id);
+export async function getFichaParaImprimirEnTx(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string,
+  pesosFisicos?: ReadonlyMap<number, PesoFisico>,
+): Promise<FichaParaImprimir> {
+  const ficha = await getFichaParaImprimirRepo(tx, tenantId, id, pesosFisicos);
   if (!ficha) throw new NotFoundError("Ficha técnica no encontrada.");
   return ficha;
 }

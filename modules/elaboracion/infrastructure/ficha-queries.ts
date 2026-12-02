@@ -6,6 +6,7 @@ import {
   unidadesDelItem,
   type ItemDosificable,
   type LineaConPeso,
+  type PesoFisico,
 } from "@/modules/preparaciones/domain/excipiente-por-unidad";
 
 export interface FichaVersionListItem {
@@ -176,7 +177,13 @@ async function getInsumosParaImprimir(
   return insumos;
 }
 
-export async function getFichaParaImprimir(tx: Prisma.TransactionClient, tenantId: string, fichaId: string): Promise<FichaParaImprimir | null> {
+/** `pesosFisicos` (by línea `orden`): what the toma's lots weigh, subtracted from a draft excipiente instead of the active. */
+export async function getFichaParaImprimir(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  fichaId: string,
+  pesosFisicos?: ReadonlyMap<number, PesoFisico>,
+): Promise<FichaParaImprimir | null> {
   const ficha = await tx.fichaTecnica.findUnique({
     where: { id: fichaId, tenantId },
     select: {
@@ -265,6 +272,7 @@ export async function getFichaParaImprimir(tx: Prisma.TransactionClient, tenantI
       cantidadAPesar: l.cantidadAPesar ? l.cantidadAPesar.toString() : null,
       esEnraseManual: l.esEnraseManual,
       unidad: { factorABase: l.unidadMedida.factorABase.toString(), tipoMagnitud: l.unidadMedida.tipoMagnitud },
+      pesoFisico: pesosFisicos?.get(l.orden) ?? null,
     }))),
   };
 }

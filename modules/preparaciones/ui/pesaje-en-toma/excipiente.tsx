@@ -9,7 +9,7 @@ import { avisoExcipienteUi, textoDesglosePorUnidad } from "../../domain/excipien
 import { cantidadValida } from "../linea-pantalla.utils";
 import { CLAVE_EXCIPIENTE, usePesaje } from "./pesaje-contexto";
 import { TextoSinStock } from "./pesaje-tabla";
-import { excipienteAPesar, faltanteDeStock } from "./pesaje.utils";
+import { excipienteAPesar, faltanteDeStock, lineasConPesoFisico } from "./pesaje.utils";
 
 export function FilaExcipiente({ columnas }: { columnas: number }) {
   const { excipiente } = usePesaje();
@@ -55,7 +55,7 @@ export function BuscadorExcipiente({ flotante = false }: { flotante?: boolean })
 }
 
 export function CantidadExcipiente() {
-  const { excipiente, guardar, guardados, datos } = usePesaje();
+  const { excipiente, guardar, guardados, datos, planes } = usePesaje();
   const id = useId();
   if (!excipiente) return null;
   const elegido = excipiente.opciones.find((o) => o.id === excipiente.drogaId) ?? null;
@@ -63,7 +63,9 @@ export function CantidadExcipiente() {
   const guardado = guardados[CLAVE_EXCIPIENTE];
   const faltaCantidad = cantidadValida(excipiente.cantidad) === null;
   const unidades = excipiente.porUnidad ? excipiente.unidades : null;
-  const aPesar = excipienteAPesar(excipiente, datos.lineas);
+  const lineasConPeso = lineasConPesoFisico(datos.lineas, planes);
+  const aPesar = excipienteAPesar(excipiente, lineasConPeso);
+  const avisoUi = avisoExcipienteUi(lineasConPeso);
   const simbolo = elegido.unidadSimbolo;
   const sinStock = aPesar ? faltanteDeStock(elegido.disponible, aPesar.total) !== null : false;
 
@@ -134,8 +136,8 @@ export function CantidadExcipiente() {
           </dl>
         ) : null}
         {aPesar && aPesar.drogas === null ? (
-          <p className={avisoExcipienteUi(datos.lineas) ? "text-amber-700 dark:text-amber-300" : undefined}>
-            {avisoExcipienteUi(datos.lineas) ?? "Las drogas no están todas en peso: no se restan."} A pesar:{" "}
+          <p className={avisoUi ? "text-amber-700 dark:text-amber-300" : undefined}>
+            {avisoUi ?? "Las drogas no están todas en peso: no se restan."} A pesar:{" "}
             <span className="font-mono font-medium text-zinc-900">
               {formatNumero(aPesar.total.toString())} {simbolo}
             </span>

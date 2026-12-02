@@ -4,9 +4,18 @@ import { formatPotencia } from "@/shared/format/potencia";
 import { formatVencimientoLote } from "@/shared/format/fecha";
 import { estadoVencimientoPartida } from "@/modules/stock/domain/vencimiento-partida";
 import type { DatosConfirmacion, LineaPantalla } from "../../application/datos-confirmacion";
-import { cantidadExcipienteAPesar, pesoDeDrogas, type ExcipienteAPesar, type LineaConPeso } from "../../domain/excipiente-por-unidad";
-import { cantidadValida } from "../linea-pantalla.utils";
+import { cantidadExcipienteAPesar, pesoDeDrogas, type ExcipienteAPesar, type LineaConPeso, type PesoFisico } from "../../domain/excipiente-por-unidad";
+import { cantidadValida, type PlanDeLinea } from "../linea-pantalla.utils";
 import type { PesajeContexto } from "./pesaje-contexto";
+
+/** Each línea with what its chosen lots weigh (the "A pesar" physical total), so the excipiente subtracts that, not the active. */
+export function lineasConPesoFisico(lineas: readonly LineaPantalla[], planes: readonly PlanDeLinea[]): (LineaPantalla & { pesoFisico: PesoFisico | null })[] {
+  return lineas.map((linea, i) => {
+    const plan = planes[i];
+    const ok = plan !== null && plan !== undefined && plan !== "elegir" && plan.ok;
+    return { ...linea, pesoFisico: ok ? { cantidad: plan.totalFisico, unidad: linea.unidadStock } : null };
+  });
+}
 
 export function excipienteAPesar(excipiente: NonNullable<PesajeContexto["excipiente"]>, lineas: readonly LineaConPeso[]): ExcipienteAPesar | null {
   const cantidad = cantidadValida(excipiente.cantidad);

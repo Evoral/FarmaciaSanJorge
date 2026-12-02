@@ -18,6 +18,7 @@ import {
   type LotePesadaImprimir,
   type PesadaDeLineaImprimir,
 } from "@/modules/elaboracion/application/imprimir-ficha-tecnica-pdf";
+import type { PesoFisico } from "../domain/excipiente-por-unidad";
 import { POTENCIA_SIN_CORRECCION } from "../domain/potencia";
 import { partidasCompatiblesConLinea, repartirLinea } from "../domain/reparto-linea";
 import { getPreparacionVivaDeFicha } from "../infrastructure/preparacion-repository";
@@ -59,7 +60,6 @@ export async function getFichaYPesadaDeTomaEnTx(
   tenantId: string,
   fichaId: string,
 ): Promise<{ ficha: FichaParaImprimir; pesada: Map<number, PesadaDeLineaImprimir> }> {
-  const ficha = await getFichaParaImprimirEnTx(tx, tenantId, fichaId);
   const todas = await getLineasParaPreparacion(tx, tenantId, fichaId);
   const lineas = todas.filter(esLineaPesable);
   const enrases = todas.filter((l) => l.esEnraseManual);
@@ -90,7 +90,7 @@ export async function getFichaYPesadaDeTomaEnTx(
       );
     }
     for (const linea of enrases) ponerEnrase(linea, totalEnStock(porLinea.get(linea.id) ?? []), linea.unidadStock.simbolo);
-    return { ficha, pesada };
+    return { ficha: await getFichaParaImprimirEnTx(tx, tenantId, fichaId), pesada };
   }
 
   if (preparacion) {
@@ -114,12 +114,14 @@ export async function getFichaYPesadaDeTomaEnTx(
       poner(linea, pesadaPorLotes(lotes));
     }
     for (const linea of enrases) ponerEnrase(linea, totalEnStock(porLinea.get(linea.id) ?? []), linea.unidadStock.simbolo);
-    return { ficha, pesada };
+    return { ficha: await getFichaParaImprimirEnTx(tx, tenantId, fichaId), pesada };
   }
 
   const borradores = await getBorradoresDeFicha(tx, tenantId, fichaId);
   for (const linea of enrases) ponerEnrase(linea, borradores.get(linea.id)?.cantidadManual ?? null, linea.unidadSimbolo);
   const partidasPorDroga = await cargarPartidasPorDroga(tx, tenantId, lineas.map((l) => l.drogaId));
+  // Without a preparación the excipiente is the draft's weight minus what these lots weigh.
+  const pesosFisicos = new Map<number, PesoFisico>();
   for (const linea of lineas) {
     const tipoMagnitud = linea.unidad.tipoMagnitud;
     const esActividad = tipoMagnitud === "ACTIVIDAD";
@@ -127,6 +129,7 @@ export async function getFichaYPesadaDeTomaEnTx(
     const borrador = borradores.get(linea.id);
     if (linea.seDosificaEnUi && compatibles.length === 0) {
       poner(linea, { tipo: "MANUAL", cantidad: borrador?.cantidadManual ?? null, unidadSimbolo: linea.unidadStock.simbolo });
+      if (borrador?.cantidadManual) pesosFisicos.set(linea.orden, { cantidad: borrador.cantidadManual, unidad: linea.unidadStock });
       continue;
     }
     if (!esActividad && !mismaMagnitud(linea.unidad, linea.unidadStock)) continue;
@@ -136,6 +139,7 @@ export async function getFichaYPesadaDeTomaEnTx(
     const porEleccion = elegidas.length > 0 ? repartirLinea(elegidas, requerida, partidasPorDroga.jornada, false, linea.unidadStock) : null;
     const reparto = porEleccion?.ok ? porEleccion : repartirLinea(compatibles, requerida, partidasPorDroga.jornada, false, linea.unidadStock);
     if (!reparto.ok) continue;
+    pesosFisicos.set(linea.orden, { cantidad: reparto.totalFisico, unidad: linea.unidadStock });
     const porId = new Map(compatibles.map((p) => [p.id, p]));
     poner(
       linea,
@@ -147,7 +151,7 @@ export async function getFichaYPesadaDeTomaEnTx(
       ),
     );
   }
-  return { ficha, pesada };
+  return { ficha: await getFichaParaImprimirEnTx(tx, tenantId, fichaId, pesosFisicos), pesada };
 }
 
 export async function imprimirFichaDeTomaPdf(fichaId: string): Promise<FichaTecnicaPdfResult> {
