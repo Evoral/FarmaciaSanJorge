@@ -49,6 +49,7 @@ vi.mock("@/modules/recetas/infrastructure/importacion-repository", () => ({
   listDrogasVigentesParaMatch: (...a: unknown[]) => repo.listDrogasVigentesParaMatch(...a),
   listUnidadesVigentesParaMatch: (...a: unknown[]) => repo.listUnidadesVigentesParaMatch(...a),
 }));
+vi.mock("@/modules/recetas/infrastructure/referencias-repository", () => ({ jornadaActualTenant: async () => "2026-02-20" }));
 
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
@@ -197,6 +198,13 @@ describe("recetas.importar.leerQr -- preview and duplicate (P48-P50)", () => {
     const error = await leer(HASH).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(DomainError);
     expect((error as DomainError).message).toBe(mensajeRecetaYaImportada("77"));
+  });
+
+  it("a receta created and valid from the same day, more than a month before the jornada, is rejected when read", async () => {
+    fetchMock.mockImplementation(async () => respuestaJson({ ...RECETA_JSON, fechaConfeccion: "15/01/2026", fechaEmision: "15/01/2026" }));
+    const error = await leer(HASH).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(DomainError);
+    expect((error as DomainError).message).toBe("La receta está vencida: tiene más de un mes desde su prescripción.");
   });
 });
 

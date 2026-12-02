@@ -118,6 +118,15 @@ La confirmación SHALL usar el mismo flujo que el PDF: el mismo comando `recetas
 - **WHEN** se confirma una receta con fecha de validez del mes anterior y de hace menos de un mes
 - **THEN** se acepta aunque la prescripción sea más antigua
 
+### Requirement: Receta vencida rechazada al leer
+
+La lectura del PDF, el link o el QR SHALL rechazar una receta vencida antes de mostrar la vista previa, con la misma vigencia que la confirmación y la jornada del tenant (`motivoRecetaImportadaNoVigente` en `construirVistaPrevia`). Si "válida desde" es igual a la prescripción, el mensaje habla de la prescripción.
+
+#### Scenario: Receta vencida al leer
+
+- **WHEN** se carga el PDF o se pega el link de una receta creada y válida desde el mismo día, de hace más de un mes
+- **THEN** la lectura falla con "La receta está vencida: tiene más de un mes desde su prescripción." y no se muestra la vista previa
+
 ### Requirement: Texto escaneado solo por POST
 
 El texto escaneado SHALL viajar solo por POST (Server Action), nunca en una URL de esta aplicación.
@@ -982,6 +991,6 @@ Configuración del lector:
 - **P67** — Verificación de despliegue (manual, ver "Operación y riesgos").
 - **P68–P70** — Rótulo "Digital (PDF o QR)"; la auditoría registra `fuente` PDF o QR.
 - **P71–P72** — Regresión: el flujo y las pruebas del PDF no cambian.
-- **P73** — La confirmación aplica la vigencia de un mes igual para PDF y QR (`tests/unit/recetas-importacion-flujos.test.ts`, con la jornada simulada) y el principio activo sale de la clase de la droga, no del payload.
+- **P73** — La confirmación aplica la vigencia de un mes igual para PDF y QR (`tests/unit/recetas-importacion-flujos.test.ts`, con la jornada simulada) y el principio activo sale de la clase de la droga, no del payload. La lectura rechaza una receta vencida (`tests/unit/recetas-importacion-qr-flujos.test.ts`).
 
 Los fixtures se arman a mano con datos **ficticios** (hash inventado, nombres y documentos inventados); no se versiona ninguna respuesta real de RCTA.

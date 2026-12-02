@@ -187,6 +187,23 @@ export function esFechaValidaDesdeVigente(fechaValidaDesde: string, jornadaActua
   return fechaValidaDesde >= fechaPrescripcionMinima(jornadaActual) && fechaValidaDesde <= ultimoDiaDelMes(jornadaActual);
 }
 
+/** Same vigencia as the confirmation, checked when the PDF or link is read so an expired receta never reaches the form. */
+export function motivoRecetaImportadaNoVigente(
+  fechaPrescripcion: string,
+  fechaValidaDesde: string | null,
+  jornadaActual: string,
+): string | null {
+  if (fechaValidaDesde === null || fechaValidaDesde === fechaPrescripcion) {
+    return esFechaPrescripcionVigente(fechaPrescripcion, jornadaActual)
+      ? null
+      : "La receta está vencida: tiene más de un mes desde su prescripción.";
+  }
+  if (fechaValidaDesde > ultimoDiaDelMes(jornadaActual)) return "La fecha de validez de la receta es de un mes próximo.";
+  return esFechaValidaDesdeVigente(fechaValidaDesde, jornadaActual)
+    ? null
+    : "La receta está vencida: tiene más de un mes desde su fecha de validez.";
+}
+
 export function ultimoDiaDelMes(jornadaActual: string): string {
   const [year, month] = jornadaActual.split("-").map(Number);
   return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);

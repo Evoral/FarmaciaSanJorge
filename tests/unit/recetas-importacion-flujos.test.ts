@@ -173,7 +173,7 @@ function recetaExtraida() {
     { str: "0200012345678", x: 34, y: 29, width: 80, height: 15 },
     ...renglon("Martín Ríos", 197, 48),
     ...renglon("MÉDICO - MEDICINA GENERAL", 161, 58),
-    ...renglon("Creada: 19/08/2026", 348, 58),
+    ...renglon("Creada: 10/09/2026", 348, 58),
     ...renglon("Matrícula Prov.:5120", 184, 68),
     ...renglon("Paciente: Ana Suárez", 27, 82),
     ...renglon(`DNI: 28999111 | CUIL: ${CUIL}`, 27, 94),

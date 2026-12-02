@@ -128,6 +128,15 @@ La confirmación (`recetas.importar`) SHALL validar además que "válida desde" 
 - **WHEN** se confirma una importación con "válida desde" anterior a la fecha de prescripción
 - **THEN** se rechaza
 
+### Requirement: Receta vencida rechazada al leer
+
+La lectura del PDF SHALL rechazar una receta vencida antes de mostrar la vista previa, con la misma vigencia de un mes que la confirmación (`openspec/specs/importacion-receta-qr/spec.md`, "Flujo — confirmación igual que el PDF").
+
+#### Scenario: PDF vencido
+
+- **WHEN** se carga un PDF con `Creada:` y `Válida desde:` del mismo día, de hace más de un mes
+- **THEN** la lectura falla con "La receta está vencida: tiene más de un mes desde su prescripción."
+
 ### Requirement: Pieza 1 — Extracción
 
 La extracción (`import "server-only"` + `unpdf`) SHALL devolver solo `TextItemLite[][]` (`str, x, y, width, height`) y los links del documento (anotaciones `Link` con URI). Nada más.

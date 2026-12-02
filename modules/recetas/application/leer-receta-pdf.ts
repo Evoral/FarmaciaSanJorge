@@ -17,6 +17,8 @@ import { hashDeLinksPdf, MENSAJES_LECTURA_PDF } from "../domain/receta-qr";
 import { conNombrePacienteDelPdf } from "../domain/receta-rcta-json";
 import { leerRecetaRcta } from "./lectura-rcta";
 import type { AdvertenciaParser, BorradorReceta } from "../domain/borrador-receta";
+import { motivoRecetaImportadaNoVigente } from "../domain/receta";
+import { jornadaActualTenant } from "../infrastructure/referencias-repository";
 import {
   CAMPOS_MEDICO_IMPORTABLES,
   CAMPOS_PACIENTE_IMPORTABLES,
@@ -72,6 +74,12 @@ export async function construirVistaPrevia(
 ): Promise<VistaPreviaImportacion> {
   const numeroExistente = await buscarRecetaImportada(tx, tenantId, borrador.emisor, borrador.nroRecetaEmisor);
   if (numeroExistente !== null) throw new DomainError(mensajeRecetaYaImportada(numeroExistente));
+
+  if (borrador.fechaPrescripcion !== null) {
+    const jornadaActual = await jornadaActualTenant(tx, tenantId);
+    const motivo = motivoRecetaImportadaNoVigente(borrador.fechaPrescripcion, borrador.fechaValidaDesde, jornadaActual);
+    if (motivo !== null) throw new DomainError(motivo);
+  }
 
   const advertencias: AdvertenciaImportacion[] = [...advertenciasParser];
 
