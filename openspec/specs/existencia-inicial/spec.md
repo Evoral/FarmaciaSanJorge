@@ -856,7 +856,7 @@ type besides `INGRESO_COMPRA`). New invariants: INV-S24 (window), INV-S25
 | R11 | No change: post-close differences follow `AJUSTE DIFERENCIA_ARQUEO` or DP-21b. |
 | R12 | `modules/drogas` alta/edit use cases + the shared droga form; contralor repository inserts `APERTURA`. |
 | R13 | Table `fsj.relevamiento_fila` (migration 0124); `modules/stock/application/guardar-fila-relevamiento.ts`, `modules/stock/application/quitar-fila-relevamiento.ts`, `modules/stock/application/get-planilla-relevamiento.ts`, `modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial.tsx`. |
-| R14 | Domain `modules/stock/domain/planilla-existencia-inicial.ts` (`estadoFila`, `agruparFilas`, `conflictosGrupo`); `modules/stock/application/get-planilla-relevamiento.ts`, `modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial.tsx`. |
+| R14 | Domain `modules/stock/domain/existencia-inicial.ts` (`estadoFila`, `conflictosGrupo`, `agruparFilasParaStock`); `modules/stock/application/get-planilla-relevamiento.ts`, `modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial.tsx`. |
 | R15 | `modules/stock/application/pasar-grupo-a-stock.ts`, `modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial.tsx`, migration 0124. |
 | R16 | `modules/stock/application/get-planilla-relevamiento.ts`, `modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial.tsx`. |
 | R17 | `modules/stock/application/corregir-cantidad-inicial.ts`, `modules/stock/application/get-correcciones-relevamiento.ts`, `modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial.tsx`, migration 0124 (`trg_partida_cantidad_inicial`, `fsj.movimiento_stock_validar_cofirma_dt`). |
