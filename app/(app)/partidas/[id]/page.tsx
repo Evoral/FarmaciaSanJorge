@@ -3,47 +3,28 @@
  * openspec/changes/lotes-elaborados): vencida DROGA partidas with saldo are blocked until the DT vigente acts;
  * Historial link is shown only when the target page would open.
  */
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CircleAlert, FlaskConical, History, Pipette, ScrollText, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";
 import { can } from "@/shared/auth/authorize";
 import { getPartida } from "@/modules/stock/application/get-partida";
 import { puedeVerHistorialDroga } from "@/modules/drogas/application/get-historial-droga";
-import { hrefHistorialDroga } from "@/modules/drogas/domain/historial";
 import { kardexMovimientos } from "@/modules/stock/application/kardex-movimientos";
 import { NotFoundError } from "@/shared/errors";
 import { CorregirCostoForm } from "@/modules/stock/ui/corregir-costo-form";
 import { CorregirPotenciaForm } from "@/modules/stock/ui/corregir-potencia-form";
 import { getCatalogoUnidades } from "@/modules/unidades/application/catalogo-unidades";
-import { formatCantidad, formatCantidadesFila, formatNumero } from "@/shared/format/cantidad";
+import { formatCantidadesFila, formatNumero } from "@/shared/format/cantidad";
 import { valorPotencia } from "@/shared/format/potencia";
-import { Cantidad } from "@/shared/ui/cantidad";
-import { formatCantidadYSaldo } from "@/modules/stock/ui/cantidad-movimiento";
-import { TIPO_MOVIMIENTO_LABELS, etiquetaDe } from "@/shared/labels/enum-labels";
 import { PageHeader } from "@/shared/ui/page-header";
-import { EmptyState } from "@/shared/ui/empty-state";
-import { StatusBadge, ToneBadge } from "@/shared/ui/status-badge";
-import { Pagination } from "@/shared/ui/pagination";
 import { Toaster } from "@/shared/ui/toast";
 import { dec } from "@/shared/decimal";
-import { formatFechaHora, formatVencimientoLote } from "@/shared/format/fecha";
-import { textoPorVencer } from "@/modules/stock/domain/vencimiento-partida";
-import { MarcarVencidaDialog, ReanalisisDialog } from "@/modules/stock/ui/acciones-dt-partida";
-import { ElaborarLoteDialog } from "@/modules/stock/ui/elaborar-lote-dialog";
-import { hrefEtiquetaLotePdf } from "@/modules/stock/domain/etiqueta-lote";
-import { ImprimirEtiquetaDialog } from "@/modules/preparaciones/ui/imprimir-etiqueta-dialog";
 import { getHojaParaImprimir } from "@/modules/etiqueta-tamanos/application/get-hoja-para-imprimir";
 import { listTamanosParaImprimir } from "@/modules/etiqueta-tamanos/application/list-tamanos-para-imprimir";
 import { HOJA_PREDETERMINADA } from "@/modules/etiqueta-tamanos/domain/etiqueta-hoja";
-
-function Vacio({ label }: { label: string }) {
-  return (
-    <span className="text-zinc-400">
-      -<span className="sr-only">{label}</span>
-    </span>
-  );
-}
+import { AccionesPartida, AvisoVencimiento } from "@/modules/stock/ui/partida-detalle/encabezado-partida";
+import { ElaboracionPartida, LotesElaborados } from "@/modules/stock/ui/partida-detalle/origen-partida";
+import { KardexPartida, ReanalisisPartida } from "@/modules/stock/ui/partida-detalle/movimientos-partida";
+import { SaldoPartida } from "@/modules/stock/ui/partida-detalle/saldo-partida";
 
 const KARDEX_PAGE_SIZE = 20;
 
@@ -135,383 +116,69 @@ export default async function PartidaDetallePage({ params, searchParams }: Parti
         }
         actions={
           puedeVerHistorial || puedeAjustar || puedeDiluir || puedeImprimirEtiqueta ? (
-            <>
-              {puedeImprimirEtiqueta ? (
-                <ImprimirEtiquetaDialog
-                  pdfUrl={hrefEtiquetaLotePdf(partida.id)}
-                  tamanos={tamanos}
-                  hoja={hoja}
-                  small={false}
-                />
-              ) : null}
-              {puedeDiluir ? (
-                <ElaborarLoteDialog
-                  label="Diluir"
-                  icon={<Pipette className="size-4" aria-hidden />}
-                  className="btn btn-secondary"
-                  title="Elaborar una dilución con este lote"
-                  drogaId={partida.drogaId}
-                  partidaId={partida.id}
-                />
-              ) : null}
-              {puedeVerHistorial ? (
-                <Link
-                  href={hrefHistorialDroga(`/catalogos/drogas/${partida.drogaId}/historial`, [partida.id])}
-                  className="btn btn-secondary"
-                  title="Recetas en las que se usó este lote"
-                >
-                  <ScrollText className="size-4" aria-hidden />
-                  Historial
-                </Link>
-              ) : null}
-              {puedeAjustar ? (
-                <Link href={`/stock/ajustes/nuevo?partidaId=${partida.id}`} className="btn btn-secondary">
-                  <SlidersHorizontal className="size-4" aria-hidden />
-                  Registrar ajuste
-                </Link>
-              ) : null}
-            </>
+            <AccionesPartida
+              puedeImprimirEtiqueta={puedeImprimirEtiqueta}
+              partida={partida}
+              tamanos={tamanos}
+              hoja={hoja}
+              puedeDiluir={puedeDiluir}
+              puedeVerHistorial={puedeVerHistorial}
+              puedeAjustar={puedeAjustar}
+            />
           ) : null
         }
       />
 
-      {tieneSaldo && vencida ? (
-        <div role="alert" className="alert alert-danger mb-4">
-          <CircleAlert aria-hidden />
-          <div className="flex flex-1 flex-wrap items-center justify-between gap-3">
-            {esDroga ? (
-              <p>
-                <strong>Partida vencida: requiere acción del DT.</strong> Está bloqueada: no se puede reservar ni descontar hasta que el Director Técnico registre un
-                reanálisis o la marque como vencida.{dtPuedeActuar ? null : " Avisale al Director Técnico."}
-              </p>
-            ) : (
-              <p>
-                <strong>Partida vencida.</strong> No se puede usar en preparaciones; registrá un ajuste por vencimiento para descontar su saldo.
-              </p>
-            )}
-            {dtPuedeActuar ? (
-              <div className="flex flex-wrap gap-2">
-                <ReanalisisDialog partidaId={partida.id} partidaNombre={partidaNombre} jornadaActual={partida.jornadaActual} destacado />
-                <MarcarVencidaDialog partidaId={partida.id} partidaNombre={partidaNombre} saldoTexto={disponible!.texto} />
-              </div>
-            ) : null}
-          </div>
-        </div>
-      ) : tieneSaldo && porVencer && vigenteIso ? (
-        <div className="alert alert-warn mb-4">
-          <TriangleAlert aria-hidden />
-          <div className="flex flex-1 flex-wrap items-center justify-between gap-3">
-            <p>
-              <strong>{textoPorVencer(vigenteIso, partida.jornadaActual)}</strong> ({formatVencimientoLote(partida.fechaVencimientoVigente!)}).
-              {esDroga ? " Al vencer queda bloqueada hasta que el Director Técnico registre un reanálisis o la marque como vencida." : null}
-            </p>
-            {dtPuedeActuar ? <ReanalisisDialog partidaId={partida.id} partidaNombre={partidaNombre} jornadaActual={partida.jornadaActual} destacado /> : null}
-          </div>
-        </div>
-      ) : null}
+      <AvisoVencimiento
+        tieneSaldo={tieneSaldo}
+        vencida={vencida}
+        esDroga={esDroga}
+        dtPuedeActuar={dtPuedeActuar}
+        partida={partida}
+        partidaNombre={partidaNombre}
+        disponible={disponible}
+        porVencer={porVencer}
+        vigenteIso={vigenteIso}
+      />
 
       <div className="split-layout">
         <div className="flex min-w-0 flex-col gap-4">
-          {elaboracion ? (
-            <section aria-labelledby="elaboracion-heading" className="panel min-w-0">
-              <div className="panel-header">
-                <h2 id="elaboracion-heading">{elaboracion.tipo === "DILUCION" ? "Dilución" : "Elaboración"}</h2>
-                <p>
-                  Elaborado por {elaboracion.elaboradoPorNombre} {elaboracion.elaboradoPorApellido} el {formatFechaHora(elaboracion.registradoEn, kardex.zonaHoraria)}
-                  {elaboracion.conFormula ? ", desde la fórmula de la droga" : ""}.{elaboracion.observacion ? ` ${elaboracion.observacion}` : ""}
-                </p>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th scope="col" className="px-5 py-2">
-                        Lote consumido
-                      </th>
-                      <th scope="col" className="px-3 py-2">
-                        Droga
-                      </th>
-                      <th scope="col" className="hidden px-3 py-2 sm:table-cell">
-                        Pureza
-                      </th>
-                      <th scope="col" className="px-5 py-2 text-right">
-                        Cantidad
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {elaboracion.consumos.map((c) => (
-                      <tr key={c.partidaId}>
-                        <td className="px-5 py-2.5">
-                          <Link href={`/partidas/${c.partidaId}`} className="font-mono font-semibold underline-offset-2 hover:underline">
-                            {c.lote}
-                          </Link>
-                        </td>
-                        <td className="px-3 py-2.5">{c.drogaNombre}</td>
-                        <td className="hidden px-3 py-2.5 font-mono tabular-nums sm:table-cell">
-                          {c.actividadDeclarada !== null
-                            ? `${formatNumero(c.actividadDeclarada, 6)} U.I./g`
-                            : c.potenciaDeclarada !== null
-                              ? valorPotencia(c.potenciaDeclarada)
-                              : "100 %"}
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-2.5 text-right font-mono tabular-nums">
-                          <Cantidad valor={formatCantidad(c.cantidad, { id: c.unidadId, simbolo: c.unidadSimbolo }, catalogo)} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          ) : null}
+          {elaboracion ? <ElaboracionPartida elaboracion={elaboracion} kardex={kardex} catalogo={catalogo} /> : null}
 
-          {partida.lotesElaborados.length > 0 ? (
-            <section aria-labelledby="elaborados-heading" className="panel min-w-0">
-              <div className="panel-header">
-                <h2 id="elaborados-heading">Lotes elaborados con esta partida</h2>
-              </div>
-              <ul className="divide-y divide-zinc-100">
-                {partida.lotesElaborados.map((l) => (
-                  <li key={l.partidaId} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-[0.8125rem]">
-                    <span>
-                      <Link href={`/partidas/${l.partidaId}`} className="font-mono font-semibold underline-offset-2 hover:underline">
-                        {l.lote}
-                      </Link>{" "}
-                      <span className="text-zinc-600">
-                        · {l.drogaNombre} · {l.tipo === "DILUCION" ? "dilución" : "elaborado"}
-                      </span>
-                    </span>
-                    <span className="font-mono tabular-nums text-zinc-700">
-                      <Cantidad valor={formatCantidad(l.cantidadConsumida, unidad, catalogo)} /> usados
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+          {partida.lotesElaborados.length > 0 ? <LotesElaborados partida={partida} unidad={unidad} catalogo={catalogo} /> : null}
 
-          <section aria-labelledby="kardex-heading" className="panel min-w-0">
-            <div className="panel-header">
-              <h2 id="kardex-heading">Kardex de movimientos</h2>
-              <p>Cada ingreso, consumo y ajuste de esta partida.</p>
-            </div>
-            {kardex.items.length === 0 ? (
-              <EmptyState icon={<History className="size-5" />} title="Sin movimientos registrados" />
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th scope="col" className="hidden px-5 py-2 sm:table-cell">
-                        Fecha
-                      </th>
-                      <th scope="col" className="px-3 py-2">
-                        Tipo
-                      </th>
-                      <th scope="col" className="px-3 py-2 text-right">
-                        Cantidad
-                      </th>
-                      <th scope="col" className="hidden px-3 py-2 text-right sm:table-cell">
-                        Saldo
-                      </th>
-                      <th scope="col" className="hidden px-3 py-2 md:table-cell">
-                        Motivo
-                      </th>
-                      <th scope="col" className="hidden px-5 py-2 lg:table-cell">
-                        Registrado / autorizado
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {kardex.items.map((mov) => {
-                      const { cantidad, saldo } = formatCantidadYSaldo(mov, catalogo);
-                      return (
-                      <tr key={mov.id}>
-                        <td className="hidden whitespace-nowrap px-5 py-2.5 tabular-nums sm:table-cell">{formatFechaHora(mov.registradoEn, kardex.zonaHoraria)}</td>
-                        <td className="px-3 py-2.5">
-                          <ToneBadge tone="neutral">{etiquetaDe(TIPO_MOVIMIENTO_LABELS, mov.tipo)}</ToneBadge>
-                          {mov.motivoAjuste ?? mov.observacion ? (
-                            <span className="mt-1 block max-w-[16rem] break-words text-xs text-zinc-600 md:hidden">{mov.motivoAjuste ?? mov.observacion}</span>
-                          ) : null}
-                          <span className="mt-0.5 block text-xs text-zinc-400 tabular-nums sm:hidden">{formatFechaHora(mov.registradoEn, kardex.zonaHoraria)}</span>
-                          <span className="mt-0.5 block text-xs text-zinc-500 lg:hidden">
-                            {mov.registradoPorNombre} {mov.registradoPorApellido}
-                            {mov.autorizadoPorNombre ? ` · Aut. ${mov.autorizadoPorNombre} ${mov.autorizadoPorApellido}` : ""}
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono font-medium text-zinc-900 tabular-nums">
-                          <Cantidad valor={cantidad} />
-                          <span className="block text-xs font-normal text-zinc-500 sm:hidden">
-                            Saldo <Cantidad valor={saldo} />
-                          </span>
-                        </td>
-                        <td className="hidden whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-zinc-600 sm:table-cell">
-                          <Cantidad valor={saldo} />
-                        </td>
-                        <td className="hidden max-w-[28ch] break-words px-3 py-2.5 text-zinc-700 md:table-cell">
-                          {mov.motivoAjuste ?? mov.observacion ?? <Vacio label="Sin motivo" />}
-                        </td>
-                        <td className="hidden px-5 py-2.5 text-xs lg:table-cell">
-                          <span className="block text-zinc-900">
-                            {mov.registradoPorNombre} {mov.registradoPorApellido}
-                          </span>
-                          {mov.autorizadoPorNombre ? (
-                            <span className="block text-zinc-500">
-                              Autorizó {mov.autorizadoPorNombre} {mov.autorizadoPorApellido}
-                            </span>
-                          ) : null}
-                        </td>
-                      </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <Pagination page={page} pageSize={KARDEX_PAGE_SIZE} total={kardex.total} hrefFor={kardexPageHref} label="Paginación del kardex" />
-          </section>
+          <KardexPartida
+            kardex={kardex}
+            catalogo={catalogo}
+            page={page}
+            KARDEX_PAGE_SIZE={KARDEX_PAGE_SIZE}
+            kardexPageHref={kardexPageHref}
+          />
 
           {esDroga ? (
-            <section aria-labelledby="reanalisis-heading" className="panel min-w-0">
-              <div className="panel-header flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 id="reanalisis-heading">Reanálisis</h2>
-                  <p>Cada reanálisis fija un nuevo vencimiento vigente; el vencimiento original no cambia.</p>
-                </div>
-                {dtPuedeActuar && !vencida && !porVencer ? (
-                  <ReanalisisDialog partidaId={partida.id} partidaNombre={partidaNombre} jornadaActual={partida.jornadaActual} destacado={false} />
-                ) : null}
-              </div>
-              {partida.reanalisis.length === 0 ? (
-                <EmptyState icon={<FlaskConical className="size-5" />} title="Sin reanálisis registrados" />
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th scope="col" className="hidden px-5 py-2 md:table-cell">
-                          Registrado
-                        </th>
-                        <th scope="col" className="hidden px-3 py-2 sm:table-cell">
-                          Vencimiento anterior
-                        </th>
-                        <th scope="col" className="px-3 py-2">
-                          Nuevo vencimiento
-                        </th>
-                        <th scope="col" className="px-3 py-2">
-                          Respaldo / motivo
-                        </th>
-                        <th scope="col" className="hidden px-5 py-2 lg:table-cell">
-                          Director Técnico
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {partida.reanalisis.map((r) => (
-                        <tr key={r.id}>
-                          <td className="hidden whitespace-nowrap px-5 py-2.5 tabular-nums md:table-cell">{formatFechaHora(r.registradoEn, kardex.zonaHoraria)}</td>
-                          <td className="hidden whitespace-nowrap px-3 py-2.5 tabular-nums text-zinc-600 sm:table-cell">{formatVencimientoLote(r.fechaVencimientoAnterior)}</td>
-                          <td className="px-3 py-2.5">
-                            <span className="block whitespace-nowrap font-medium tabular-nums text-zinc-900">{formatVencimientoLote(r.fechaReanalisis)}</span>
-                            <span className="block whitespace-nowrap text-xs tabular-nums text-zinc-500 sm:hidden">antes {formatVencimientoLote(r.fechaVencimientoAnterior)}</span>
-                            <span className="block whitespace-nowrap text-xs tabular-nums text-zinc-500 md:hidden">{formatFechaHora(r.registradoEn, kardex.zonaHoraria)}</span>
-                          </td>
-                          <td className="max-w-[32ch] break-words px-3 py-2.5 text-zinc-700">
-                            {r.respaldo ? <span className="block">{r.respaldo}</span> : null}
-                            {r.motivo ? <span className="block text-xs text-zinc-500">{r.motivo}</span> : null}
-                            {r.respaldo || r.motivo ? null : <Vacio label="Sin respaldo ni motivo" />}
-                            <span className="mt-0.5 block text-xs text-zinc-500 lg:hidden">
-                              DT: {r.registradoPorNombre} {r.registradoPorApellido}
-                            </span>
-                          </td>
-                          <td className="hidden px-5 py-2.5 text-xs text-zinc-900 lg:table-cell">
-                            {r.registradoPorNombre} {r.registradoPorApellido}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
+            <ReanalisisPartida
+              dtPuedeActuar={dtPuedeActuar}
+              vencida={vencida}
+              porVencer={porVencer}
+              partida={partida}
+              partidaNombre={partidaNombre}
+              kardex={kardex}
+            />
           ) : null}
         </div>
 
         <aside className="split-aside flex flex-col gap-4" aria-label="Datos de la partida">
-          <section className="panel" aria-labelledby="saldo-heading">
-            <div className="p-5">
-              <h2 id="saldo-heading" className="text-xs text-zinc-500">
-                Saldo disponible
-              </h2>
-              <p className="mt-1 font-mono text-3xl font-semibold tracking-tight text-zinc-900 tabular-nums">
-                <Cantidad valor={disponible!} />
-              </p>
-              <p className="mt-1 text-xs text-zinc-500">
-                de <Cantidad valor={inicial!} /> ingresados
-              </p>
-              {partida.cantidadReservada !== "0" ? (
-                <p className="mt-2 text-xs text-zinc-600">
-                  Reservado en preparación: <Cantidad valor={reservada!} />
-                  {partida.recetasConReserva.length > 0 ? ` (receta ${partida.recetasConReserva.map((n) => `Nº ${n}`).join(", ")})` : null}
-                </p>
-              ) : null}
-              {/* The figures above are rounded to a readable unit: the exact balance, in the droga's unidad base. */}
-              <dl className="summary-dl mt-3 rounded-md border border-zinc-200 bg-zinc-50 p-3 text-xs">
-                <dt>Saldo exacto</dt>
-                <dd className="font-mono tabular-nums">
-                  {formatNumero(partida.cantidadDisponible, 4)} {partida.unidadBaseSimbolo}
-                </dd>
-                {partida.potenciaDeclarada !== null && !dec(partida.potenciaDeclarada).equals(100) ? (
-                  <>
-                    <dt>Principio activo</dt>
-                    <dd className="font-mono tabular-nums">
-                      {formatNumero(dec(partida.cantidadDisponible).times(partida.potenciaDeclarada).dividedBy(100), 4)} {partida.unidadBaseSimbolo}
-                    </dd>
-                  </>
-                ) : null}
-                {partida.cantidadReservada !== "0" ? (
-                  <>
-                    <dt>Reservado</dt>
-                    <dd className="font-mono tabular-nums">
-                      {formatNumero(partida.cantidadReservada, 4)} {partida.unidadBaseSimbolo}
-                    </dd>
-                  </>
-                ) : null}
-              </dl>
-            </div>
-            <div className="border-t border-zinc-100 p-5">
-              <dl className="summary-dl">
-                <dt>Costo unitario</dt>
-                <dd className="font-mono tabular-nums">{partida.costoUnitario}</dd>
-                <dt>{partida.actividadDeclarada !== null ? "Actividad" : "Pureza"}</dt>
-                <dd className="font-mono tabular-nums">
-                  {partida.actividadDeclarada !== null
-                    ? `${formatNumero(partida.actividadDeclarada, 6)} U.I./g`
-                    : partida.potenciaDeclarada !== null
-                      ? `${formatNumero(partida.potenciaDeclarada, 6)} %`
-                      : "No declarada (100 %)"}
-                </dd>
-                <dt>{reanalizada ? "Vencimiento vigente" : "Vencimiento"}</dt>
-                <dd className="flex flex-wrap items-center justify-end gap-1.5 tabular-nums">
-                  {partida.fechaVencimientoVigente ? formatVencimientoLote(partida.fechaVencimientoVigente) : "No vence"}
-                  {tieneSaldo && vencida ? <StatusBadge estado="VENCIDA" /> : null}
-                  {tieneSaldo && porVencer ? <StatusBadge estado="POR_VENCER" /> : null}
-                  {reanalizada ? <ToneBadge tone="neutral">Reanalizada</ToneBadge> : null}
-                </dd>
-                {reanalizada && partida.fechaVencimiento ? (
-                  <>
-                    <dt>Vencimiento original</dt>
-                    <dd className="tabular-nums text-zinc-600">{formatVencimientoLote(partida.fechaVencimiento)}</dd>
-                  </>
-                ) : null}
-                <dt>Ingreso</dt>
-                <dd className="tabular-nums">{formatFechaHora(partida.fechaIngreso, kardex.zonaHoraria)}</dd>
-                <dt>Estado</dt>
-                <dd>{partida.fechaApertura ? `Abierta (${formatFechaHora(partida.fechaApertura, kardex.zonaHoraria)})` : "Cerrada"}</dd>
-              </dl>
-            </div>
-          </section>
+          <SaldoPartida
+            disponible={disponible}
+            inicial={inicial}
+            partida={partida}
+            reservada={reservada}
+            reanalizada={reanalizada}
+            tieneSaldo={tieneSaldo}
+            vencida={vencida}
+            porVencer={porVencer}
+            kardex={kardex}
+          />
 
           {puedeCorregirCosto ? (
             <section className="panel" aria-labelledby="corregir-costo-heading">
