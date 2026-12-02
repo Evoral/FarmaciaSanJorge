@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it, expect, vi } from "vitest";
-import { ElaborarLoteForm } from "@/modules/stock/ui/elaborar-lote-form";
+import { ElaborarLoteForm } from "@/modules/stock/ui/elaborar-lote-form/elaborar-lote-form";
 import type { DatosParaElaborar } from "@/modules/stock/application/datos-para-elaborar";
 
 vi.mock("@/modules/stock/ui/actions", () => ({

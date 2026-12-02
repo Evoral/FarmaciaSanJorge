@@ -9,7 +9,7 @@ import type { HojaEtiqueta } from "@/modules/etiqueta-tamanos/domain/etiqueta-ho
 import type { EtiquetaTamano } from "@/modules/etiqueta-tamanos/domain/etiqueta-tamano";
 import { ImprimirEtiquetaDialog } from "@/modules/preparaciones/ui/imprimir-etiqueta-dialog";
 import { hrefEtiquetaLotePdf } from "../domain/etiqueta-lote";
-import { ElaborarLoteForm, type ElaborarLoteFormProps } from "./elaborar-lote-form";
+import { ElaborarLoteForm, type ElaborarLoteFormProps } from "./elaborar-lote-form/elaborar-lote-form";
 import { datosParaElaborarAction, opcionesEtiquetaLoteAction } from "./actions";
 
 type Contenido =
