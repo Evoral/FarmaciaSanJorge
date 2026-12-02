@@ -358,3 +358,72 @@ export function esPartidaNoUsada(contexto: PartidaUsoContexto): boolean {
   return true;
 }
 
+export interface FilaParaAgruparStock {
+  drogaId: string | null;
+  lote: string | null;
+  proveedorId: string | null;
+  fechaVencimiento: string | null;
+  drogaNombre: string | null;
+  proveedorRazonSocial: string | null;
+  unidadBaseSimbolo: string | null;
+  unidadSimbolo: string | null;
+  costoUnitario: string | null;
+  cantidadBase: string | null;
+  cantidad: string | null;
+}
+
+export interface GrupoPreviewStock<T extends FilaParaAgruparStock> {
+  clave: string;
+  drogaNombre: string;
+  lote: string;
+  proveedorRazonSocial: string | null;
+  fechaVencimiento: string | null;
+  unidadBaseSimbolo: string;
+  cantidadTotalBase: string;
+  sinCosto: boolean;
+  esVencida: boolean;
+  filas: T[];
+}
+
+export function agruparFilasParaStock<T extends FilaParaAgruparStock>(
+  filas: readonly T[],
+  jornadaActual: string,
+): GrupoPreviewStock<T>[] {
+  const map = new Map<string, GrupoPreviewStock<T>>();
+
+  for (const f of filas) {
+    if (!f.drogaId || !f.lote) continue;
+    const clave = claveGrupo(f.drogaId, f.lote, f.proveedorId);
+    let g = map.get(clave);
+    if (!g) {
+      const esVencida = Boolean(
+        f.fechaVencimiento && f.fechaVencimiento.trim() < jornadaActual,
+      );
+      g = {
+        clave,
+        drogaNombre: f.drogaNombre ?? "Droga",
+        lote: f.lote.trim(),
+        proveedorRazonSocial: f.proveedorRazonSocial,
+        fechaVencimiento: f.fechaVencimiento,
+        unidadBaseSimbolo: f.unidadBaseSimbolo ?? f.unidadSimbolo ?? "",
+        cantidadTotalBase: "0",
+        sinCosto: !f.costoUnitario || f.costoUnitario.trim() === "",
+        esVencida,
+        filas: [],
+      };
+      map.set(clave, g);
+    }
+    g.filas.push(f);
+    try {
+      const cantToAdd = f.cantidadBase ?? f.cantidad;
+      if (cantToAdd) {
+        g.cantidadTotalBase = dec(g.cantidadTotalBase).plus(dec(cantToAdd)).toString();
+      }
+    } catch {}
+    if (f.costoUnitario && f.costoUnitario.trim() !== "") {
+      g.sinCosto = false;
+    }
+  }
+  return Array.from(map.values());
+}
+

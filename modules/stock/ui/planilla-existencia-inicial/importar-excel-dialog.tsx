@@ -1,6 +1,13 @@
 "use client";
 
-import { useRef, useActionState, useEffect } from "react";
+import {
+  useRef,
+  useActionState,
+  useEffect,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -8,6 +15,7 @@ import {
   Loader2,
   FileSpreadsheet,
   Download,
+  X,
 } from "lucide-react";
 import { useFormSubmit } from "@/shared/ui/use-form-submit";
 import { importarPlanillaExcelAction } from "../actions";
@@ -16,6 +24,57 @@ import type {
   ImportarPlanillaExcelResultado,
   CeldaNoReconocida,
 } from "../../application/importar-planilla-excel";
+import { DIALOG_CLASS } from "./planilla.utils";
+
+export interface ImportarExcelDialogProps {
+  importDialogRef: RefObject<HTMLDialogElement | null>;
+  aperturaImport: number;
+  setAperturaImport: Dispatch<SetStateAction<number>>;
+  setUltimoResultadoImport: Dispatch<SetStateAction<ImportarPlanillaExcelResultado | null>>;
+}
+
+export function ImportarExcelDialog({
+  importDialogRef,
+  aperturaImport,
+  setAperturaImport,
+  setUltimoResultadoImport,
+}: ImportarExcelDialogProps) {
+  return (
+    <dialog
+      ref={importDialogRef}
+      className={DIALOG_CLASS}
+      onClose={() => setAperturaImport((n) => n + 1)}
+    >
+      <div key={aperturaImport} className="flex flex-col gap-4 p-5">
+        <div className="flex items-start justify-between gap-3 border-b border-zinc-200 pb-3 dark:border-zinc-800">
+          <div>
+            <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+              Importar planilla desde Excel
+            </h3>
+            <p className="text-xs text-zinc-500">
+              Cargá un archivo .xlsx con el relevamiento físico. Se agregará como filas a la planilla.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => importDialogRef.current?.close()}
+            aria-label="Cerrar diálogo"
+            className="btn btn-ghost btn-sm"
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+
+        <ImportarExcelDialogForm
+          onImportado={(resultado) => {
+            setUltimoResultadoImport(resultado);
+          }}
+          onCerrar={() => importDialogRef.current?.close()}
+        />
+      </div>
+    </dialog>
+  );
+}
 
 export interface ImportarExcelDialogFormProps {
   onImportado: (resultado: ImportarPlanillaExcelResultado) => void;
