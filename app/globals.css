@@ -720,6 +720,7 @@
     position: relative;
     display: inline-flex;
     width: 10.5rem;
+    max-width: 100%;
   }
   .date-input > .input {
     width: 100%;
