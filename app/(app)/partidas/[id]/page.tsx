@@ -167,7 +167,7 @@ export default async function PartidaDetallePage({ params, searchParams }: Parti
           ) : null}
         </div>
 
-        <aside className="split-aside flex flex-col gap-4" aria-label="Datos de la partida">
+        <aside className="split-aside flex flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label="Datos de la partida">
           <SaldoPartida
             disponible={disponible}
             inicial={inicial}
@@ -179,35 +179,41 @@ export default async function PartidaDetallePage({ params, searchParams }: Parti
             porVencer={porVencer}
             kardex={kardex}
           />
-
-          {puedeCorregirCosto ? (
-            <section className="panel" aria-labelledby="corregir-costo-heading">
-              <div className="panel-header">
-                <h2 id="corregir-costo-heading">Corregir costo</h2>
-              </div>
-              <div className="panel-body">
-                <CorregirCostoForm partidaId={partida.id} costoUnitarioActual={partida.costoUnitario} unidadBaseId={partida.unidadBaseId} unidades={unidadesCosto} />
-              </div>
-            </section>
-          ) : null}
-
-          {puedeCorregirPotencia ? (
-            <section className="panel" aria-labelledby="corregir-potencia-heading">
-              <div className="panel-header">
-                <h2 id="corregir-potencia-heading">
-                  {partida.actividadDeclarada !== null ? "Corregir actividad (U.I./g)" : "Corregir pureza"}
-                </h2>
-              </div>
-              <div className="panel-body">
-                <CorregirPotenciaForm
-                  partidaId={partida.id}
-                  potenciaActual={partida.potenciaDeclarada}
-                  actividadActual={partida.actividadDeclarada}
-                />
-              </div>
-            </section>
-          ) : null}
         </aside>
+
+        {puedeCorregirCosto || puedeCorregirPotencia ? (
+          <div className="@container min-w-0 lg:col-start-1">
+            <div className="grid items-start gap-4 @3xl:grid-cols-2">
+              {puedeCorregirCosto ? (
+                <section className="panel" aria-labelledby="corregir-costo-heading">
+                  <div className="panel-header">
+                    <h2 id="corregir-costo-heading">Corregir costo</h2>
+                  </div>
+                  <div className="panel-body">
+                    <CorregirCostoForm partidaId={partida.id} costoUnitarioActual={partida.costoUnitario} unidadBaseId={partida.unidadBaseId} unidades={unidadesCosto} />
+                  </div>
+                </section>
+              ) : null}
+
+              {puedeCorregirPotencia ? (
+                <section className="panel" aria-labelledby="corregir-potencia-heading">
+                  <div className="panel-header">
+                    <h2 id="corregir-potencia-heading">
+                      {partida.actividadDeclarada !== null ? "Corregir actividad (U.I./g)" : "Corregir pureza"}
+                    </h2>
+                  </div>
+                  <div className="panel-body">
+                    <CorregirPotenciaForm
+                      partidaId={partida.id}
+                      potenciaActual={partida.potenciaDeclarada}
+                      actividadActual={partida.actividadDeclarada}
+                    />
+                  </div>
+                </section>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
       </div>
       <Toaster />
     </div>
