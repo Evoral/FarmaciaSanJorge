@@ -718,7 +718,7 @@ Anulados en la hoja (2026-10-17). Como en el libro legalizado (columna "NC"), la
 
 ### Requirement: Anulados — la firma adjunta solo los vigentes
 
-La firma SHALL seguir adjuntando al cierre solo los VIGENTES (`cierre_diario_id`, hash del lote y `cantidad_asientos` no cambian): la hoja y `/cierres/[id]` leen los asientos por `fecha_asiento`, no por `cierre_diario_id` (`cierre-repository.ts#getCierreDetalle`). Como solo se anula antes de firmar (INV-L02), un anulado de la hoja siempre lo es de esa jornada.
+La firma SHALL seguir adjuntando al cierre solo los VIGENTES (`cierre_diario_id`, hash del lote y `cantidad_asientos` no cambian): la hoja y `/cierres/[id]` leen los asientos por `fecha_asiento`, no por `cierre_diario_id` (`cierres-queries.ts#getCierreDetalle`). Como solo se anula antes de firmar (INV-L02), un anulado de la hoja siempre lo es de esa jornada.
 
 #### Scenario: Firma con un anulado
 
@@ -738,7 +738,7 @@ Un asiento "sin efecto por rectificativo" no SHALL marcarse en la hoja: sigue vi
 
 ### Requirement: Lote en la hoja
 
-Lote en la hoja (2026-10-17). La columna Lote de la hoja del cierre SHALL mostrar, por asiento, una línea por droga **psicotrópica o estupefaciente** usada con sus lotes (2026-10-30: el resto de las drogas no lleva lote): "Droga: lote, lote", por nombre de droga. Sale de asiento → sus preparaciones (`preparacion_id` legacy o `asiento_preparacion`, D8; un RECTIFICATIVO, por su asiento original) → `movimiento_stock` EGRESO_PREPARACION → `partida.lote` (`cierre-repository.ts#lotesPorAsiento`).
+Lote en la hoja (2026-10-17). La columna Lote de la hoja del cierre SHALL mostrar, por asiento, una línea por droga **psicotrópica o estupefaciente** usada con sus lotes (2026-10-30: el resto de las drogas no lleva lote): "Droga: lote, lote", por nombre de droga. Sale de asiento → sus preparaciones (`preparacion_id` legacy o `asiento_preparacion`, D8; un RECTIFICATIVO, por su asiento original) → `movimiento_stock` EGRESO_PREPARACION → `partida.lote` (`cierres-queries.ts#lotesPorAsiento`).
 
 #### Scenario: Droga de dos partidas
 
@@ -1248,7 +1248,7 @@ Migración de datos: todo valor preexistente que no coincidía exactamente con u
 
 ### Requirement: DP-18d — Jornada sin asientos
 
-DP-18d (resuelta, 2026-09-24, FASE 10 punto 10.1). Una jornada sin ningún asiento (ni recetario ni contralor) no SHALL exigir firma: no aparece en el listado de "pendientes de firma" ni en la alerta del layout (FASE 10 punto 10.3) -- `modules/cierres/infrastructure/cierre-repository.ts#listJornadasPendientes` solo selecciona fechas con al menos un asiento VIGENTE sin vincular.
+DP-18d (resuelta, 2026-09-24, FASE 10 punto 10.1). Una jornada sin ningún asiento (ni recetario ni contralor) no SHALL exigir firma: no aparece en el listado de "pendientes de firma" ni en la alerta del layout (FASE 10 punto 10.3) -- `modules/cierres/infrastructure/jornadas-queries.ts#listJornadasPendientes` solo selecciona fechas con al menos un asiento VIGENTE sin vincular.
 
 #### Scenario: Jornada vacía
 
