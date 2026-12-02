@@ -176,7 +176,7 @@ export function PartidasPasadas({
             Todas las drogas activas tienen existencia inicial o están en la planilla.
           </p>
         ) : (
-          <div className="flex flex-wrap gap-1.5 pt-1">
+          <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto pt-1" tabIndex={0} aria-label="Drogas que faltan cargar">
             {faltanCargar.map((d) => (
               <span
                 key={d.id}
