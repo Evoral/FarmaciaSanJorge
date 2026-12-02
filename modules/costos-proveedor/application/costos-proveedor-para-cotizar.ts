@@ -6,7 +6,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { formulasDeDrogasEnTx } from "@/modules/drogas/application/formula-de-droga";
 import { elegirCostoProveedor } from "../domain/costo-proveedor";
 import { costoDesdeFormula } from "../domain/costo-desde-formula";
-import { getCostosProveedorVigentesDeDrogas } from "../infrastructure/costo-proveedor-repository";
+import { getCostosProveedorVigentesDeDrogas } from "../infrastructure/costos-queries";
 
 export interface CostoProveedorParaCotizar {
   costoProveedorId: string;

@@ -2,8 +2,8 @@
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { can } from "@/shared/auth/authorize";
-import { listSinCosto } from "../infrastructure/costo-proveedor-repository";
-import type { ItemSinCosto } from "../infrastructure/costo-proveedor-repository";
+import { listSinCosto } from "../infrastructure/costos-queries";
+import type { ItemSinCosto } from "../infrastructure/costos-queries";
 
 export const PAGE_SIZE_SIN_COSTO = 20;
 

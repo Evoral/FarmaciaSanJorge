@@ -19,13 +19,15 @@ import { hashSha256, leerLibroXlsx } from "@/shared/xlsx/leer-xlsx.server";
 import { leerLibroXls } from "../infrastructure/leer-xls.server";
 import {
   buscarListaPorHash,
-  getContextoTemporal,
   getCostosVigentesDeProveedor,
-  getProveedorParaCosto,
   listAliasesVigentesParaLista,
   listDrogasVigentesParaLista,
   listUnidadesParaLista,
-} from "../infrastructure/costo-proveedor-repository";
+} from "../infrastructure/lista-repository";
+import {
+  getContextoTemporal,
+  getProveedorParaCosto,
+} from "../infrastructure/referencias-repository";
 
 export type { VistaPreviaLista };
 

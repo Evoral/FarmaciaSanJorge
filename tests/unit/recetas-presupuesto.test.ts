@@ -86,7 +86,7 @@ type CostoProveedorCandidato = {
 };
 
 const costosProveedor = new Map<string, CostoProveedorCandidato>();
-vi.mock("@/modules/costos-proveedor/infrastructure/costo-proveedor-repository", () => ({
+vi.mock("@/modules/costos-proveedor/infrastructure/costos-queries", () => ({
   getCostosProveedorVigentesDeDrogas: vi.fn(async (_tx: unknown, _tenant: unknown, drogaIds: readonly string[]) =>
     drogaIds.flatMap((id) => {
       const c = costosProveedor.get(id);

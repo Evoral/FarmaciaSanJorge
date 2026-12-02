@@ -132,11 +132,6 @@ vi.mock("@/shared/auth/session", () => ({
 }));
 
 vi.mock("@/modules/costos-proveedor/infrastructure/costo-proveedor-repository", () => ({
-  getAlicuotaIvaPorDefecto: vi.fn(async () => "21"),
-  jornadaActualTenant: jornadaActualTenantMock,
-  getProveedorParaCosto: getProveedorParaCostoMock,
-  getDrogasParaCosto: getDrogasParaCostoMock,
-  getUnidadesParaCosto: getUnidadesParaCostoMock,
   lockVigentes: lockVigentesMock,
   lockCostoPorId: lockCostoPorIdMock,
   cerrarVigente: cerrarVigenteMock,
@@ -147,6 +142,14 @@ vi.mock("@/modules/costos-proveedor/infrastructure/costo-proveedor-repository", 
     for (const input of inputs) await insertCostoProveedorMock(tx, input);
   },
   ahoraServidor: ahoraServidorMock,
+}));
+
+vi.mock("@/modules/costos-proveedor/infrastructure/referencias-repository", () => ({
+  getAlicuotaIvaPorDefecto: vi.fn(async () => "21"),
+  jornadaActualTenant: jornadaActualTenantMock,
+  getProveedorParaCosto: getProveedorParaCostoMock,
+  getDrogasParaCosto: getDrogasParaCostoMock,
+  getUnidadesParaCosto: getUnidadesParaCostoMock,
 }));
 
 const { registrarCostosProveedorCommand } = await import("@/modules/costos-proveedor/application/registrar-costos-proveedor");

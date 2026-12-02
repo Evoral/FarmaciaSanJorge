@@ -18,15 +18,18 @@ import type { PlanVersionado } from "../domain/costo-proveedor";
 import {
   ahoraServidor,
   cerrarVigentes,
+  insertCostosProveedor,
+  lockVigentes,
+} from "../infrastructure/costo-proveedor-repository";
+import type { CostoProveedorVigenteBloqueado, NuevoCostoProveedorInput } from "../infrastructure/costo-proveedor-repository";
+import {
   getAlicuotaIvaPorDefecto,
   getDrogasParaCosto,
   getProveedorParaCosto,
   getUnidadesParaCosto,
-  insertCostosProveedor,
   jornadaActualTenant,
-  lockVigentes,
-} from "../infrastructure/costo-proveedor-repository";
-import type { CostoProveedorVigenteBloqueado, DrogaParaCosto, NuevoCostoProveedorInput, UnidadCosto } from "../infrastructure/costo-proveedor-repository";
+} from "../infrastructure/referencias-repository";
+import type { DrogaParaCosto, UnidadCosto } from "../infrastructure/referencias-repository";
 
 export const MAX_FILAS_COSTOS = 5000;
 

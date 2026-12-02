@@ -153,12 +153,6 @@ vi.mock("@/shared/auth/session", () => ({
 }));
 
 vi.mock("@/modules/costos-proveedor/infrastructure/costo-proveedor-repository", () => ({
-  getAlicuotaIvaPorDefecto: vi.fn(async () => "21"),
-  getContextoTemporal: getContextoTemporalMock,
-  jornadaActualTenant: jornadaActualTenantMock,
-  getProveedorParaCosto: getProveedorParaCostoMock,
-  getDrogasParaCosto: getDrogasParaCostoMock,
-  getUnidadesParaCosto: getUnidadesParaCostoMock,
   lockVigentes: lockVigentesMock,
   cerrarVigente: cerrarVigenteMock,
   cerrarVigentes: async (tx: unknown, tenantId: string, ids: readonly string[], instante: Date) => {
@@ -168,10 +162,22 @@ vi.mock("@/modules/costos-proveedor/infrastructure/costo-proveedor-repository", 
     for (const input of inputs) await insertCostoProveedorMock(tx, input);
   },
   ahoraServidor: ahoraServidorMock,
+}));
+
+vi.mock("@/modules/costos-proveedor/infrastructure/lista-repository", () => ({
   buscarListaPorHash: buscarListaPorHashMock,
   insertListaPrecioProveedor: insertListaPrecioProveedorMock,
   getDrogaAlias: getDrogaAliasMock,
   insertDrogaAlias: insertDrogaAliasMock,
+}));
+
+vi.mock("@/modules/costos-proveedor/infrastructure/referencias-repository", () => ({
+  getAlicuotaIvaPorDefecto: vi.fn(async () => "21"),
+  getContextoTemporal: getContextoTemporalMock,
+  jornadaActualTenant: jornadaActualTenantMock,
+  getProveedorParaCosto: getProveedorParaCostoMock,
+  getDrogasParaCosto: getDrogasParaCostoMock,
+  getUnidadesParaCosto: getUnidadesParaCostoMock,
 }));
 
 const { importarListaPreciosCommand } = await import("@/modules/costos-proveedor/application/importar-lista-precios");

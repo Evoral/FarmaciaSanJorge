@@ -14,12 +14,14 @@ import { limpiarSinonimo, SINONIMO_MAX_LARGO } from "@/modules/drogas/domain/sin
 import { mensajeFechaListaInvalida, mensajeListaYaImportada } from "../domain/importacion-lista";
 import {
   buscarListaPorHash,
-  getContextoTemporal,
   getDrogaAlias,
-  getDrogasParaCosto,
   insertDrogaAlias,
   insertListaPrecioProveedor,
-} from "../infrastructure/costo-proveedor-repository";
+} from "../infrastructure/lista-repository";
+import {
+  getContextoTemporal,
+  getDrogasParaCosto,
+} from "../infrastructure/referencias-repository";
 import { MAX_FILAS_COSTOS, registrarFilasEnTx } from "./registrar-costos-proveedor";
 
 const CONTEXTO_AUDITORIA = { origen: "importacion_lista_precios" } as const;

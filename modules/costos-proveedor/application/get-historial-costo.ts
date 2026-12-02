@@ -13,9 +13,9 @@ import {
   getDrogasParaCosto,
   getProveedorParaCosto,
   getUnidadesParaCosto,
-  listHistorialCosto,
-} from "../infrastructure/costo-proveedor-repository";
-import type { HistorialCostoItem } from "../infrastructure/costo-proveedor-repository";
+} from "../infrastructure/referencias-repository";
+import { listHistorialCosto } from "../infrastructure/costos-queries";
+import type { HistorialCostoItem } from "../infrastructure/costos-queries";
 
 const getHistorialCostoInput = z.object({
   drogaId: uuid,

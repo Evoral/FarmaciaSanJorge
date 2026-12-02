@@ -9,9 +9,9 @@ import {
   getContextoTemporal,
   getDrogasParaCosto,
   getProveedorParaCosto,
-  listCostosVigentes,
-} from "../infrastructure/costo-proveedor-repository";
-import type { CostoProveedorListItem } from "../infrastructure/costo-proveedor-repository";
+} from "../infrastructure/referencias-repository";
+import { listCostosVigentes } from "../infrastructure/costos-queries";
+import type { CostoProveedorListItem } from "../infrastructure/costos-queries";
 
 export const PAGE_SIZE_COSTOS_VIGENTES = 20;
 

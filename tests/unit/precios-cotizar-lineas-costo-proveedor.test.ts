@@ -21,7 +21,7 @@ type Candidato = {
 
 const candidatos: Candidato[] = [];
 const getCostosProveedorVigentesDeDrogas = vi.fn(async (_tx: unknown, _tenant: unknown, drogaIds: readonly string[]) => candidatos.filter((c) => drogaIds.includes(c.drogaId)));
-vi.mock("@/modules/costos-proveedor/infrastructure/costo-proveedor-repository", () => ({
+vi.mock("@/modules/costos-proveedor/infrastructure/costos-queries", () => ({
   getCostosProveedorVigentesDeDrogas: (...a: [unknown, unknown, readonly string[]]) => getCostosProveedorVigentesDeDrogas(...a),
 }));
 

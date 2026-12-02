@@ -77,14 +77,17 @@ vi.mock("@/shared/auth/session", () => ({
   requireRecentReauth: vi.fn(),
 }));
 
-vi.mock("@/modules/costos-proveedor/infrastructure/costo-proveedor-repository", () => ({
-  getContextoTemporal: getContextoTemporalMock,
-  getProveedorParaCosto: getProveedorParaCostoMock,
+vi.mock("@/modules/costos-proveedor/infrastructure/lista-repository", () => ({
   buscarListaPorHash: buscarListaPorHashMock,
   listAliasesVigentesParaLista: listAliasesVigentesParaListaMock,
   listDrogasVigentesParaLista: listDrogasVigentesParaListaMock,
   listUnidadesParaLista: listUnidadesParaListaMock,
   getCostosVigentesDeProveedor: getCostosVigentesDeProveedorMock,
+}));
+
+vi.mock("@/modules/costos-proveedor/infrastructure/referencias-repository", () => ({
+  getContextoTemporal: getContextoTemporalMock,
+  getProveedorParaCosto: getProveedorParaCostoMock,
 }));
 
 const { leerListaPreciosQuery } = await import("@/modules/costos-proveedor/application/leer-lista-precios");

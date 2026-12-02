@@ -9,7 +9,7 @@ const { getCostosProveedorVigentesDeDrogasMock, getFormulasDeDrogasMock } = vi.h
   getFormulasDeDrogasMock: vi.fn(),
 }));
 
-vi.mock("@/modules/costos-proveedor/infrastructure/costo-proveedor-repository", () => ({
+vi.mock("@/modules/costos-proveedor/infrastructure/costos-queries", () => ({
   getCostosProveedorVigentesDeDrogas: getCostosProveedorVigentesDeDrogasMock,
 }));
 

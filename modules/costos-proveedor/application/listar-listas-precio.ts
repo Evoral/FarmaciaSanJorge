@@ -2,8 +2,9 @@
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { fechaIso, uuid } from "@/shared/validation";
-import { getContextoTemporal, getProveedorParaCosto, listListasPrecio } from "../infrastructure/costo-proveedor-repository";
-import type { ListaPrecioListItem } from "../infrastructure/costo-proveedor-repository";
+import { getContextoTemporal, getProveedorParaCosto } from "../infrastructure/referencias-repository";
+import { listListasPrecio } from "../infrastructure/listas-queries";
+import type { ListaPrecioListItem } from "../infrastructure/listas-queries";
 
 export const PAGE_SIZE_LISTAS_PRECIO = 20;
 

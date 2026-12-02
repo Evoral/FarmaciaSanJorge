@@ -23,14 +23,20 @@ const listCostosVigentesMock = vi.fn(async (..._args: unknown[]) => ({ items: []
 const listListasPrecioMock = vi.fn(async (..._args: unknown[]) => ({ items: [], total: 0 }));
 const listSinCostoMock = vi.fn(async (..._args: unknown[]) => ({ items: [], total: 0, page: 1, pageSize: 20 }));
 
-vi.mock("@/modules/costos-proveedor/infrastructure/costo-proveedor-repository", () => ({
+vi.mock("@/modules/costos-proveedor/infrastructure/referencias-repository", () => ({
   getContextoTemporal: vi.fn(async () => ({ jornadaActual: "2026-11-18", zonaHoraria: "America/Argentina/Buenos_Aires" })),
   getAlicuotaIvaPorDefecto: vi.fn(async () => "21"),
   getDrogasParaCosto: vi.fn(async () => new Map()),
   getProveedorParaCosto: vi.fn(async () => null),
+}));
+
+vi.mock("@/modules/costos-proveedor/infrastructure/costos-queries", () => ({
   listCostosVigentes: (...args: unknown[]) => listCostosVigentesMock(...args),
-  listListasPrecio: (...args: unknown[]) => listListasPrecioMock(...args),
   listSinCosto: (...args: unknown[]) => listSinCostoMock(...args),
+}));
+
+vi.mock("@/modules/costos-proveedor/infrastructure/listas-queries", () => ({
+  listListasPrecio: (...args: unknown[]) => listListasPrecioMock(...args),
 }));
 
 const { listarCostosVigentesQuery } = await import("@/modules/costos-proveedor/application/listar-costos-vigentes");

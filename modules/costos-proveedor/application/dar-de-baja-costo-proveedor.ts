@@ -9,11 +9,13 @@ import { nonEmptyString, uuid } from "@/shared/validation";
 import {
   ahoraServidor,
   cerrarVigente,
+  lockCostoPorId,
+} from "../infrastructure/costo-proveedor-repository";
+import {
   getDrogasParaCosto,
   getProveedorParaCosto,
   getUnidadesParaCosto,
-  lockCostoPorId,
-} from "../infrastructure/costo-proveedor-repository";
+} from "../infrastructure/referencias-repository";
 
 const darDeBajaCostoProveedorInput = z.object({
   costoProveedorId: uuid,
