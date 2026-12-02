@@ -101,7 +101,7 @@ Files under `app/` move with the module whose screens they render.
 | 4 | costos-proveedor | `infrastructure/costo-proveedor-repository.ts` (778), `ui/importar-lista-form.tsx` (598) | done |
 | 5 | cierres | `infrastructure/cierre-repository.ts` (656) | done |
 | 6 | elaboracion | `infrastructure/ficha-repository.ts` (583) | done |
-| 7 | ayuda | `domain/guia-entradas.ts` (587): help content, split only if it is not plain data | pending |
+| 7 | ayuda | `domain/guia-entradas.ts` (587): help content, kept whole: one plain data array, exempt from `max-lines` in `eslint.config.mjs` | done |
 | 8 | shared/ui | `date-input.tsx` (616) | pending |
 
 Test files, seeds and `generated/` are out of scope.

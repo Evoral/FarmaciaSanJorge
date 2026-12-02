@@ -59,6 +59,11 @@ const eslintConfig = defineConfig([
       "max-lines": ["warn", { max: 500, skipBlankLines: true, skipComments: true }],
     },
   },
+  // Plain help content (one data array, no logic): splitting it would only scatter the guide.
+  {
+    files: ["modules/ayuda/domain/guia-entradas.ts"],
+    rules: { "max-lines": "off" },
+  },
   // The use-case pipeline (requireSession -> authorize -> zod -> tx -> audit)
   // is only a guarantee if nothing else opens a tenant transaction. Business
   // code must go through shared/usecase.ts; modules/auth is exempt because
