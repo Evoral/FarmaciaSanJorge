@@ -3,9 +3,9 @@
 /** openspec/specs/sinonimos-droga/spec.md ("Nombre elegido al cargar"): synonym is display-only, partida is keyed by droga_id. */
 import { useMemo, useState } from "react";
 import { Plus, Trash2, TriangleAlert } from "lucide-react";
-import { importarFacturaCompraAction } from "./actions";
-import { formatearComprobante } from "../domain/importacion-factura-compra";
-import type { VistaPreviaFactura } from "../domain/importacion-factura-compra";
+import { importarFacturaCompraAction } from "../actions";
+import { formatearComprobante } from "../../domain/importacion-factura-compra";
+import type { VistaPreviaFactura } from "../../domain/importacion-factura-compra";
 import { SimpleForm } from "@/shared/ui/simple-form";
 import { NumeroInput } from "@/shared/ui/numero-input";
 import { relacionConcentracionIngresada } from "@/shared/format/potencia";
@@ -21,9 +21,8 @@ import type { UnidadOpcion } from "@/modules/drogas/ui/droga-form";
 import type { DrogaCreada } from "@/modules/drogas/ui/action-state";
 import { numeroONull, numeroParaInput } from "@/shared/decimal/numero-ingresado";
 import { formatNumero } from "@/shared/format/cantidad";
-import { MENSAJE_CONCENTRACION_NO_ADMITIDA, parsearActividadOValor } from "../domain/partida";
-
-const LETRAS = ["A", "B", "C", "M"] as const;
+import { MENSAJE_CONCENTRACION_NO_ADMITIDA, parsearActividadOValor } from "../../domain/partida";
+import { LETRAS, type LineaEditable, loteManual, formatearMonto } from "./importar-factura.utils";
 
 export interface OpcionSimple {
   id: string;
@@ -46,55 +45,6 @@ export const VISTA_PREVIA_MANUAL: VistaPreviaFactura = {
   advertencias: [],
 };
 
-interface LineaEditable {
-  codigo: string;
-  descripcion: string;
-  drogaTexto: string;
-  unidadTexto: string;
-  despacho: string | null;
-  paisOrigen: string | null;
-  matcheada: boolean;
-  droga: ComboboxOption | null;
-  unidadCompraId: string;
-  cantidad: string;
-  precioUnitario: string;
-  lote: string;
-  fechaVencimiento: string;
-  tipoIngreso: "" | "GRAMOS" | "UI";
-  potenciaDeclarada: string;
-  actividadDeclarada: string;
-  numeroValeAdquisicion: string;
-  recordar: boolean;
-  omitir: boolean;
-}
-
-let siguienteLoteManual = 0;
-
-function loteManual(): LineaEditable {
-  siguienteLoteManual += 1;
-  return {
-    codigo: `manual-${siguienteLoteManual}`,
-    descripcion: "",
-    drogaTexto: "",
-    unidadTexto: "",
-    despacho: null,
-    paisOrigen: null,
-    matcheada: true,
-    droga: null,
-    unidadCompraId: "",
-    cantidad: "",
-    precioUnitario: "",
-    lote: "",
-    fechaVencimiento: "",
-    tipoIngreso: "",
-    potenciaDeclarada: "",
-    actividadDeclarada: "",
-    numeroValeAdquisicion: "",
-    recordar: false,
-    omitir: false,
-  };
-}
-
 /** The lote whose "Crear «…»" opened the alta dialog, and the name it starts with. */
 interface AltaProducto {
   indice: number;
@@ -113,10 +63,6 @@ export interface ImportarFacturaFormProps {
   contralorActivo: boolean;
   manual?: boolean;
   onImportada: () => void;
-}
-
-function formatearMonto(valor: number): string {
-  return valor.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 export function ImportarFacturaForm({

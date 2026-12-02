@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ImportarFacturaPdf } from "./importar-factura-pdf";
-import { ImportarFacturaForm, VISTA_PREVIA_MANUAL, type ImportarFacturaFormProps } from "./importar-factura-form";
+import { ImportarFacturaForm, VISTA_PREVIA_MANUAL, type ImportarFacturaFormProps } from "./importar-factura-form/importar-factura-form";
 import type { VistaPreviaFactura } from "../domain/importacion-factura-compra";
 
 export function IngresarPartida(props: Pick<ImportarFacturaFormProps, "drogas" | "proveedores" | "unidades" | "puedeCrearProducto" | "unidadesAltaDroga" | "contralorActivo">) {
