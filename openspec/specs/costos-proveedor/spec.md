@@ -837,7 +837,7 @@ Kept here because the new rules are defined against it.
 | R16 | Domain parser `parsers/lista-xlsx-crystal.ts`. |
 | R17 | `leerListaPrecios`. |
 | R18 | Domain `construirVistaPrevia`; UI. |
-| R19 | UI `importar-lista-form.tsx`. |
+| R19 | UI `importar-lista-form/importar-lista-form.tsx`. |
 | R20 | `registrarCostosProveedor`. |
 | R21 | DB unique `(tenant_id, proveedor_id, hash_sha256)`; checked at read time to warn early. |
 | R22 | By construction: the import only touches the rows it applies. |
@@ -898,6 +898,8 @@ Audit entities `costo_proveedor` and `lista_precio_proveedor` (labels in
   `precioDesactualizado`), `importacion-lista.ts` (preview types and states),
   `archivo-lista.ts` (file validation + format detection), `parsers/lista-xlsx-crystal.ts`.
 - `modules/costos-proveedor/infrastructure/`: `costo-proveedor-repository.ts`,
+  `lista-repository.ts`, `referencias-repository.ts`, `costos-queries.ts`,
+  `listas-queries.ts`, `fechas-sql.ts`,
   `leer-xlsx.server.ts`, `leer-xls.server.ts` (BIFF8), `libro-hojas.ts` (the
   `LibroHojas` shape both readers return).
 - `modules/costos-proveedor/application/`: `listar-costos-vigentes.ts`,

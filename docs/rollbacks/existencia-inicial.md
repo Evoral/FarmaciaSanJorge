@@ -57,7 +57,7 @@ remain valid (INV-L15 is unchanged).
 - `modules/parametros/domain/parametros-registry.ts` and `scripts/create-tenant.ts`: `dias_relevamiento_inicial`.
 - R12: `modules/drogas/application/crear-droga.ts`, `editar-droga.ts`, `modules/drogas/ui/droga-form.tsx`,
   `actions.ts`, `nueva-droga-dialog.tsx`, `modules/costos-proveedor/ui/importar-lista.tsx`,
-  `importar-lista-form.tsx`, `app/(app)/costos-proveedor/importar/page.tsx`, `app/(app)/catalogos/drogas/page.tsx`,
+  `importar-lista-form/importar-lista-form.tsx`, `app/(app)/costos-proveedor/importar/page.tsx`, `app/(app)/catalogos/drogas/page.tsx`,
   `app/(app)/catalogos/drogas/[id]/page.tsx`, `modules/libro/infrastructure/contralor-repository.ts`
   (`insertAperturaContralor`, `tieneAperturaContralor`).
 - `openspec/specs/libro-recetario-y-contralor/spec.md`: the RESUELTO note back to PENDIENTE.

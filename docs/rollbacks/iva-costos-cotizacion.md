@@ -35,8 +35,9 @@ columns, and the current code reads them. Do it in one maintenance window, with 
 - `modules/costos-proveedor/domain/costo-proveedor.ts`: `ALICUOTA_IVA_POR_DEFECTO`, `alicuotaIvaSchema`,
   `parsearAlicuotaIva`, `aplicarIva`, `calcularConIva`, `alicuotaIva` in `filaCostoSchema` and `planVersionar`.
 - `modules/costos-proveedor/domain/presentacion.ts`: `etiquetaPrecio` doc comment.
-- `modules/costos-proveedor/infrastructure/costo-proveedor-repository.ts`: `getAlicuotaIvaPorDefecto` and the IVA
-  fields of every read and of the insert.
+- `modules/costos-proveedor/infrastructure/`: `referencias-repository.ts` (`getAlicuotaIvaPorDefecto`),
+  `costo-proveedor-repository.ts`, `lista-repository.ts`, and `costos-queries.ts` (the IVA
+  fields of every read and of the insert).
 - `modules/costos-proveedor/application/registrar-costos-proveedor.ts`: the alícuota resolution, insert and audit.
 - `modules/costos-proveedor/application/costos-proveedor-para-cotizar.ts`: `alicuotaIvaParaCotizar`, IVA fields.
 - `modules/costos-proveedor/application/listar-costos-vigentes.ts`: `alicuotaIvaPorDefecto`.
