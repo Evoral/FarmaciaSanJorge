@@ -336,6 +336,14 @@ describe.skipIf(dbTestSkipReason() !== null)("0140_consumo_linea_otra_magnitud (
         const medicoId = await insertMedico(tx, base.tenantId);
         const recetaId = await insertReceta(tx, { tenantId: base.tenantId, pacienteId, medicoId, registradaPorId: base.sistema });
         const itemRecetaId = await insertItemReceta(tx, { tenantId: base.tenantId, recetaId });
+        await insertComponente(tx, {
+          tenantId: base.tenantId,
+          itemRecetaId,
+          drogaId,
+          unidadMedidaId: unidadUi,
+          modoExpresion: "TOTAL",
+          cantidad: 500000,
+        });
         const fichaTecnicaId = await insertFicha(tx, { tenantId: base.tenantId, itemRecetaId, generadaPorId: base.sistema });
         const lineaPesajeId = await insertLinea(tx, {
           tenantId: base.tenantId,
