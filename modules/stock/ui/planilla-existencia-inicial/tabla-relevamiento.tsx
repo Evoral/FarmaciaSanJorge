@@ -166,7 +166,7 @@ export function TablaRelevamiento({
           <div className="min-w-0 truncate">Cantidad</div>
           <div className="min-w-0 truncate">Unidad</div>
           <div className="min-w-0 truncate">Pureza (%)</div>
-          <div className="min-w-0 truncate" title="Precio de una unidad de la fila (ej. $ por kg)">Costo por unidad</div>
+          <div className="min-w-0 truncate" title="Precio de una unidad de la fila (ej. $ por kg)">Costo unit.</div>
           <div className="min-w-0 truncate">Proveedor</div>
           <div className="min-w-0 truncate">Estado</div>
           <div></div>
