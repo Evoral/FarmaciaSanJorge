@@ -7,20 +7,14 @@
  */
 import { useMemo, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, CircleAlert, Plus, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleAlert, TriangleAlert } from "lucide-react";
 import type { DrogaCreada } from "@/modules/drogas/ui/action-state";
 import type { UnidadOpcion } from "@/modules/drogas/ui/droga-form";
 import { NuevaDrogaDialog } from "@/modules/drogas/ui/nueva-droga-dialog";
 import { normalizarTexto } from "@/modules/drogas/domain/normalizar";
-import { Combobox, filtrarOpciones, type ComboboxOption } from "@/shared/ui/combobox";
-import { NumeroInput } from "@/shared/ui/numero-input";
-import { RecordarSinonimoSwitch } from "@/shared/ui/recordar-sinonimo-switch";
+import { filtrarOpciones, type ComboboxOption } from "@/shared/ui/combobox";
 import { SimpleForm } from "@/shared/ui/simple-form";
-import { ToneBadge } from "@/shared/ui/status-badge";
 import { toast } from "@/shared/ui/toast";
-import { formatFechaIso } from "@/shared/format/fecha";
-import { formatearCostoUnitario } from "@/shared/format/monto";
-import { fieldLabel } from "@/shared/labels/field-labels";
 import { MAX_CONFIRMACION_BYTES } from "../../domain/archivo-lista";
 import {
   ESTADOS_FILA_LISTA,
@@ -33,12 +27,11 @@ import {
   type UnidadParaLista,
   type VistaPreviaLista,
 } from "../../domain/importacion-lista";
-import { etiquetaPrecio } from "../../domain/presentacion";
 import type { CostoProveedorActionState } from "../action-state";
 import { importarListaPreciosAction } from "../actions";
 import type { DrogaOpcionCosto, UnidadOpcionCosto } from "../costo-form";
 import { numeroParaInput } from "@/shared/decimal/numero-ingresado";
-import { etiquetaVariacion, TONO_ESTADO } from "./fila-lista";
+import { FilaLista } from "./fila-lista";
 import { AYUDA_ESTADO, numberFormat, type ErroresPorFila, type FilaEditable } from "./importar-lista.utils";
 
 const PAGE_SIZE = 50;
@@ -345,143 +338,26 @@ export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, 
                   </tr>
                 </thead>
                 <tbody>
-                  {deLaPagina.map((i) => {
-                    const original = vista.filas[i]!;
-                    const fila = filas[i]!;
-                    const evaluacion = evaluaciones[i]!;
-                    const marcas = erroresServidor.get(i);
-                    const esPresentacion = original.presentacion !== null;
-                    const drogaElegida = fila.droga ? drogas.find((d) => d.id === fila.droga!.value) : undefined;
-                    const unidadesDeLaDroga = drogaElegida ? unidades.filter((u) => u.vigente && u.tipoMagnitud === drogaElegida.tipoMagnitud) : [];
-                    const simboloUnidad = unidades.find((u) => u.id === fila.unidadPrecioId)?.simbolo;
-                    const vigente = fila.droga ? (contexto.vigentePorDroga.get(fila.droga.value) ?? null) : null;
-                    const atenuada = evaluacion.estado === "OMITIDA" || evaluacion.estado === "OMITIDA_PRESENTACION" || evaluacion.estado === "OMITIDA_UNIDAD";
-                    // Keep list's own unit selectable even across magnitudes so the row stays OMITIDA_UNIDAD.
-                    const unidadLista = original.unidadListaId && !unidadesDeLaDroga.some((u) => u.id === original.unidadListaId) ? unidades.find((u) => u.id === original.unidadListaId) : undefined;
-                    return (
-                      <tr key={original.numeroFila} className={marcas ? "bg-red-50 dark:bg-red-950" : atenuada ? "text-zinc-500" : undefined}>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-zinc-500">{original.numeroFila}</td>
-                        <td className="px-3 py-2.5">
-                          <ToneBadge tone={TONO_ESTADO[evaluacion.estado]} title={AYUDA_ESTADO[evaluacion.estado]}>
-                            {ESTADO_FILA_LISTA_LABELS[evaluacion.estado]}
-                          </ToneBadge>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <span className={atenuada ? "line-through" : "font-medium text-zinc-900"}>{original.descripcion}</span>
-                          {esPresentacion ? <span className="block text-xs text-zinc-500">Presentación: {original.presentacion}</span> : null}
-                          {evaluacion.mensaje && !esPresentacion ? <span className="block text-xs text-zinc-600">{evaluacion.mensaje}</span> : null}
-                          {marcas ? (
-                            <span role="alert" className="block text-xs font-medium text-red-700 dark:text-red-300">
-                              Revisá: {[...marcas].map((campo) => fieldLabel(campo)).join(", ")}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          {esPresentacion ? (
-                            <span className="text-zinc-400">—</span>
-                          ) : (
-                            <>
-                              <Combobox
-                                id={`fila-${original.numeroFila}-droga`}
-                                label={`Droga de la fila ${original.numeroFila}`}
-                                hideLabel
-                                size="sm"
-                                placeholder="Buscar insumo"
-                                search={buscarDrogas}
-                                value={fila.droga}
-                                onChange={(droga) => elegirDroga(i, droga)}
-                                disabled={fila.omitida}
-                              />
-                              {unidadesAltaDroga && evaluacion.estado === "SIN_ASOCIAR" ? (
-                                <button type="button" className="btn btn-secondary btn-sm mt-1.5" aria-haspopup="dialog" onClick={() => setAltaFila(i)}>
-                                  <Plus className="size-3.5" aria-hidden />
-                                  Nuevo insumo
-                                </button>
-                              ) : null}
-                              {recordable(i) ? (
-                                <RecordarSinonimoSwitch
-                                  className="mt-1.5"
-                                  texto={original.descripcion}
-                                  drogaNombre={fila.droga?.label}
-                                  checked={fila.recordar}
-                                  onChange={(recordar) => editar(i, { recordar })}
-                                />
-                              ) : null}
-                            </>
-                          )}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          {esPresentacion ? null : (
-                            <select
-                              aria-label={`Unidad del precio de la fila ${original.numeroFila}`}
-                              className="input input-sm"
-                              aria-invalid={marcas?.has("unidadPrecioId") ? true : undefined}
-                              disabled={!drogaElegida || fila.omitida}
-                              value={fila.unidadPrecioId}
-                              onChange={(e) => editar(i, { unidadPrecioId: e.target.value })}
-                            >
-                              <option value="">{drogaElegida ? "Elegí" : "—"}</option>
-                              {unidadesDeLaDroga.map((u) => (
-                                <option key={u.id} value={u.id}>
-                                  {u.simbolo}
-                                </option>
-                              ))}
-                              {unidadLista ? <option value={unidadLista.id}>{unidadLista.simbolo} (de la lista)</option> : null}
-                            </select>
-                          )}
-                          {!esPresentacion && original.um !== null ? (
-                            <span className="block text-xs text-zinc-500">
-                              Lista: {original.um}
-                              {original.porMillar ? " (por millar: precio ÷ 1000)" : ""}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          {esPresentacion ? null : (
-                            <NumeroInput
-                              aria-label={`Precio de la fila ${original.numeroFila}`}
-                              className="input input-sm w-28 font-mono"
-                              aria-invalid={marcas?.has("precioInformado") || evaluacion.estado === "PRECIO_INVALIDO" ? true : undefined}
-                              disabled={fila.omitida}
-                              value={fila.precio}
-                              onValueChange={(valor) => editar(i, { precio: valor })}
-                            />
-                          )}
-                        </td>
-                        {conDatosDeLista ? (
-                          <td className="whitespace-nowrap px-3 py-2.5 text-[0.8125rem]" title="Exento: 0 %. Gravado: la alícuota del costo vigente o la de Parámetros.">
-                            {esPresentacion ? null : original.alicuotaIva === "0" ? "Exento" : "Gravado"}
-                          </td>
-                        ) : null}
-                        <td className="whitespace-nowrap px-3 py-2.5 text-[0.8125rem]">
-                          {esPresentacion || !fila.droga ? (
-                            <span className="text-zinc-400">—</span>
-                          ) : (
-                            <>
-                              <span className="block text-zinc-500">
-                                {vigente ? `${etiquetaPrecio(vigente.precioInformado, vigente.unidadPrecioSimbolo)} · ${formatFechaIso(vigente.fechaPrecio)}` : "Sin costo vigente"}
-                              </span>
-                              <span className="block font-mono tabular-nums text-zinc-900">
-                                {evaluacion.precioCanonico && simboloUnidad ? `→ $ ${formatearCostoUnitario(evaluacion.precioCanonico)} / ${simboloUnidad}` : "→ —"}
-                              </span>
-                              {evaluacion.variacionPct ? (
-                                <ToneBadge tone={evaluacion.variacionAlta ? "warn" : "neutral"} title={evaluacion.variacionAlta ? "Variación mayor al 50 %: revisá el precio." : "Variación respecto del costo vigente."}>
-                                  {etiquetaVariacion(evaluacion.variacionPct)}
-                                </ToneBadge>
-                              ) : null}
-                            </>
-                          )}
-                        </td>
-                        <td className="px-3 py-2.5 text-right">
-                          {esPresentacion ? null : (
-                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => editar(i, { omitida: !fila.omitida })}>
-                              {fila.omitida ? "Incluir" : "Omitir"}
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {deLaPagina.map((i) => (
+                    <FilaLista
+                      key={vista.filas[i]!.numeroFila}
+                      i={i}
+                      vista={vista}
+                      filas={filas}
+                      evaluaciones={evaluaciones}
+                      erroresServidor={erroresServidor}
+                      drogas={drogas}
+                      unidades={unidades}
+                      contexto={contexto}
+                      buscarDrogas={buscarDrogas}
+                      unidadesAltaDroga={unidadesAltaDroga}
+                      conDatosDeLista={conDatosDeLista}
+                      elegirDroga={elegirDroga}
+                      setAltaFila={setAltaFila}
+                      recordable={recordable}
+                      editar={editar}
+                    />
+                  ))}
                 </tbody>
               </table>
             </div>
