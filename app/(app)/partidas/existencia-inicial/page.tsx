@@ -14,7 +14,7 @@ import { getCorreccionesRelevamiento } from "@/modules/stock/application/get-cor
 import { listDtParaCoFirma } from "@/modules/stock/application/list-dt-para-co-firma";
 import { nombreDeUsuario } from "@/shared/format/usuario";
 import { RelevamientoInicialPanel } from "@/modules/stock/ui/relevamiento-inicial-panel";
-import { PlanillaExistenciaInicial } from "@/modules/stock/ui/planilla-existencia-inicial";
+import { PlanillaExistenciaInicial } from "@/modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial";
 import { PageHeader } from "@/shared/ui/page-header";
 import { PartidasTabs } from "../partidas-tabs";
 
