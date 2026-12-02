@@ -530,6 +530,17 @@ la cantidad registrada al confirmar (> 0). The consumption (`movimiento_stock`) 
 - **WHEN** se confirma una línea manual con cantidad registrada 0
 - **THEN** no cumple INV-S12
 
+### Requirement: INV-S12 — Línea en otra magnitud (P7b)
+
+A línea in another magnitud than its droga's stock unit, other than U.I. (P7b, `openspec/specs/pesada-real/spec.md`),
+SHALL be validated like a manual línea: positive consumption in the stock unit, no conversion (migration 0140).
+
+#### Scenario: Línea in another magnitud (P7b)
+
+- **GIVEN** a línea in mL of a droga whose stock is in g
+- **WHEN** its consumption is checked
+- **THEN** it is validated like a manual línea, with no unit conversion
+
 ### Requirement: INV-S12 — Consumo en U.I. y cantidad manual por equivalencia
 
 A línea in U.I. SHALL be compared in active terms: the grams of each movement times its `actividad_aplicada`. A
@@ -655,7 +666,7 @@ Las validaciones V1, V2 y V4–V9 son los requirements de igual ID. V3 ya no exi
 **Impacto en invariantes previos del plan:**
 
 - **INV-R04** pasa a ser: `cantidadAPesar > 0` si la línea no es manual; `cantidadAPesar` y `cantidadTeorica` nulas si es manual. Ambas congeladas al generarse.
-- **INV-S12** pasa a ser: el consumo de una línea no manual es exactamente `cantidadAPesar`; el de una línea manual es la cantidad registrada al confirmar (> 0). The consumption (`movimiento_stock`) is in the droga's unidad base, `cantidadAPesar` in the línea's unit: they are compared after converting (migration 0073; `openspec/specs/reserva-stock-preparacion/spec.md` R12).
+- **INV-S12** pasa a ser: el consumo de una línea no manual es exactamente `cantidadAPesar`; el de una línea manual es la cantidad registrada al confirmar (> 0). The consumption (`movimiento_stock`) is in the droga's unidad base, `cantidadAPesar` in the línea's unit: they are compared after converting (migration 0073; `openspec/specs/reserva-stock-preparacion/spec.md` R12). Exception (P7b, migration 0140): a línea in another magnitud than the stock unit, other than U.I., is validated like a manual línea (positive consumption in the stock unit, no conversion; `openspec/specs/pesada-real/spec.md` P7b).
 
 ## No hacer
 

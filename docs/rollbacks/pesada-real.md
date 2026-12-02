@@ -9,6 +9,7 @@ Spec: `openspec/specs/pesada-real/spec.md`. Migration 0088.
 |---|---|
 | `prisma/migrations/20261019090000_0088_pesada_real/migration.sql` | `reserva_stock.cantidad_real` / `pesada_autorizada_por_id`; table `fsj.pesada_real` (immutable, DT co-firma trigger); INV-S12 revised; parameter `tolerancia_pesada_porcentaje` = 5 for every tenant |
 | `prisma/rollbacks/0088_pesada_real.down.sql` | Restores 0073's INV-S12, drops the table, columns and parameter |
+| `prisma/migrations/20261202120000_0140_consumo_linea_otra_magnitud/migration.sql` | INV-S12 validates a línea in another magnitud than its droga's stock, other than U.I. (P7b), like an enrase manual one; revert with `prisma/rollbacks/0140_consumo_linea_otra_magnitud.down.sql` (back to 0133's) before rolling back 0133 or 0088 |
 | `prisma/schema.prisma` | `cantidadReal`, `pesadaAutorizadaPorId` in `model ReservaStock` |
 
 ### New files (delete on rollback)

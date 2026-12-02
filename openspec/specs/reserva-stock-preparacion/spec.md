@@ -617,9 +617,10 @@ A línea de pesaje (`cantidad_a_pesar`, `cantidad_teorica`) SHALL be in its **ma
 
 ### Requirement: R12 — Línea unit kept; other magnitud refused
 
-The libro recetario and the "Stock insuficiente … faltan X" message SHALL stay in the línea's unit. A línea whose
-unit is of another magnitud than the droga's unidad base is refused with a clear message. The DB's INV-S12
-compares in the droga's unidad base (migration 0073).
+The libro recetario and the "Stock insuficiente … faltan X" message SHALL stay in the línea's unit. A línea of
+another magnitud is refused with a clear message, unless handled as a P7b balance línea
+(`openspec/specs/pesada-real/spec.md`). The DB's INV-S12 compares in the droga's unidad base (migration 0073);
+enrase manual and P7b líneas only require a positive consumption in the stock unit, with no conversion (0140).
 
 #### Scenario: Faltante message
 
@@ -1267,7 +1268,7 @@ keyed by the requirement that now holds the rest of each row.
 | R9 | `registrarPerdidaReserva`. |
 | R10 | `verificarCoFirmaPerdidaCommand`, `registrarPerdidaInternalCommand`. |
 | R11 | `reservadoPorPartida` / `getReservadoEnPreparacion` (`partida-repository.ts`), `getPartida`, `listValorizado`. |
-| R12 | `planificarConsumoEnTx`, `construirDatosConfirmacion`, `asignacionDeLinea` (`partidas-para-pesar.ts`); DB `fsj.linea_pesaje_validar_consumo` (0073). |
+| R12 | `planificarConsumoEnTx`, `construirDatosConfirmacion`, `asignacionDeLinea` (`partidas-para-pesar.ts`); DB `fsj.linea_pesaje_validar_consumo` (0073, migration 0140 for P7b). |
 | R13 | `confirmarReservasReceta`, `itemsSinReserva`/`mensajeItemsSinReserva` (`domain/toma.ts`); `EtiquetasDeReceta`, `SeleccionarEtiquetasDialog`. |
 | R14 | `confirmarPreparacionCommand`, `descartarPreparacionCommand`, `getPreparacionParaPantalla.conReserva`. |
 | R15 | `validarCancelarToma` (`domain/toma.ts`), toma page header. |

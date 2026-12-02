@@ -204,8 +204,9 @@ migration 0103) and who registered it.
 ### Requirement: P6 — Consumption check and audit
 
 For a línea with a `fsj.pesada_real` row, INV-S12 SHALL check the línea's physical consumption equals
-`cantidad_real`; a línea without a row keeps the 0073 rule (active consumption = `cantidad_a_pesar`). The audit of
-reservar / recalcular lists the pesadas (`pesadasReales`).
+`cantidad_real`; a línea without a row keeps the 0073 rule (active consumption = `cantidad_a_pesar`),
+except for enrase manual and P7b líneas, where it checks only a positive registered consumption in the stock unit,
+with no unit conversion (migration 0140). The audit of reservar / recalcular lists the pesadas (`pesadasReales`).
 
 #### Scenario: Consumption differs from the pesada real
 
@@ -238,7 +239,8 @@ A línea whose unit can not be converted into the droga's stock unit (prescribed
 in mL, stock in g: no density) SHALL be weighed on the balance: the pharmacist
 types the physical quantity in the stock unit and the línea works as an enrase
 manual one (P7). The prescription SHALL be a reference only, never a prefill.
-Code: `getLineasParaPreparacion` (`modules/preparaciones/infrastructure/confirmacion-repository.ts`).
+The DB's INV-S12 check SHALL apply the same rule (migration 0140). A línea in U.I. is not P7b: it is converted
+through each partida's actividad (unidad-internacional).
 
 #### Scenario: Liquid prescribed in mL, stock in g
 
@@ -252,6 +254,12 @@ Code: `getLineasParaPreparacion` (`modules/preparaciones/infrastructure/confirma
 - **WHEN** the pharmacist types 2,1 g and marks the preparación as preparada
 - **THEN** 2,1 g are reserved and descontado, the libro's detalle records
   2,1 g and its fórmula keeps 2,3 mL
+
+#### Scenario: Etiqueta generated with no unit-conversion error
+
+- **GIVEN** that línea with 2,1 g typed
+- **WHEN** its etiqueta is generated
+- **THEN** the preparación is confirmed with no unit-conversion error
 
 #### Scenario: No quantity typed
 
@@ -472,6 +480,7 @@ while weighing, and the dialog only confirms.
 | P5 | `reservasDelPlan`, `lineasDesdeReservas`, `entradasDeReserva`, `autorizacionesDeReserva`. |
 | P6 | Migration 0088 (`fsj.linea_pesaje_validar_consumo`, `trg_pesada_real_validar_autorizacion`, its date fixed by 0103); `pesadasDelPlan`. |
 | P7 | — |
+| P7b | `getLineasParaPreparacion` (`modules/preparaciones/infrastructure/confirmacion-repository.ts`); DB INV-S12 (`fsj.linea_pesaje_validar_consumo`, migration 0140) |
 | P8 | `PesajeTabla`, `FilasLinea` (`ui/pesaje-en-toma/pesaje-tabla.tsx`) |
 | P9 | `CantidadReal` (`ui/pesaje-en-toma/pesaje-tabla.tsx`) |
 | P10 | `guardarBorradorPesada` (`application/guardar-borrador-pesada.ts`); migration 0090 |
