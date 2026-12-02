@@ -982,7 +982,7 @@ Audit entities `costo_proveedor` and `lista_precio_proveedor` (labels in
   potencia and U.I./g are now applied via the first eligible lot in
   consumption order).
 - Deterministic tie-break in `getPartidasElegiblesDeDroga`.
-- `app/(app)/partidas/[id]/page.tsx` shows the raw partida cost with
+- `modules/stock/ui/partida-detalle/saldo-partida.tsx` shows the raw partida cost with
   `stock.ver` while every other cost view needs `stock.valorizado.ver`.
 - The stale comment in `corregir-costo-partida.ts` ("not referenced by any
   historical snapshot": `cotizacion.detalle` does store it).

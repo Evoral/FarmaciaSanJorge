@@ -237,7 +237,7 @@ Status: implemented 2026-10-13.
 
 ## Code
 
-- Pages: `app/(app)/partidas/page.tsx`, `app/(app)/partidas/kardex/page.tsx`, `app/(app)/partidas/[id]/page.tsx`
+- Pages: `app/(app)/partidas/page.tsx`, `app/(app)/partidas/kardex/page.tsx`, `modules/stock/ui/partida-detalle/movimientos-partida.tsx`
 - Use cases: `modules/stock/application/list-partidas.ts` (`listPartidas`,
   query name `stock.partidas.historial`), `modules/stock/application/kardex-movimientos.ts`
 - Domain & UI helpers: `modules/stock/domain/movimiento.ts` (`TIPOS_MOVIMIENTO_QUE_SUMAN`, `signoMovimiento`, `cantidadConSigno`), `modules/stock/ui/cantidad-movimiento.ts`

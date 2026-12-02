@@ -84,7 +84,7 @@ depends on a reserva, so nothing else is lost.
   Pérdidas already registered keep their `movimiento_stock.preparacion_id` (immutable, valid without this code).
 - Reserved-stock display: `modules/stock/application/get-partida.ts`, `modules/stock/ui/ajuste-form.tsx`,
   `modules/stock/infrastructure/valorizado-repository.ts`, `app/(app)/partidas/page.tsx`,
-  `app/(app)/partidas/[id]/page.tsx`, `app/(app)/stock/ajustes/nuevo/page.tsx`,
+  `modules/stock/ui/partida-detalle/saldo-partida.tsx`, `app/(app)/stock/ajustes/nuevo/page.tsx`,
   `app/(app)/reportes/stock-valorizado/page.tsx`, `app/api/stock/valorizado/export/csv/route.ts`
   (the CSV loses its last column `CantidadReservada`).
 - `openspec/specs/vencimiento-preparado/spec.md` (R8 command name).
