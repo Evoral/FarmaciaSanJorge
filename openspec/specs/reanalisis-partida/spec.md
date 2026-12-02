@@ -355,7 +355,7 @@ expiry is now its **vencimiento vigente**, not always the printed date.
 | R5 | App: `ordenarParaConsumo` / `proponerReparto` (callers load `fecha_vencimiento_vigente`), `planificarConsumoEnTx`, `fsj.v_stock_droga`. DB: `fsj.movimiento_stock_aplicar` (INV-S10). |
 | R6 | `marcarPartidaVencida` (`modules/stock/application/marcar-partida-vencida.ts`). |
 | R7 | App: permiso `stock.ajuste.autorizar` + `esDtVigenteHoy(session.usuario.id)` + `verificarPasswordDtPartidaCommand` (own instance of the stock co-firma with the DT fixed to the session's usuario: argon2, lockout counters, failed attempts audited). DB: INV-S22 (`registrado_por_id` DT vigente) for the reanálisis; INV-U05 (`autorizado_por_id` DT vigente) for the ajuste. |
-| R8 | `partida-repository.ts`, `confirmacion-repository.ts`, `toma-queries.ts`, `cotizacion-repository.ts`, `valorizado-repository.ts`, `trayectoria-repository.ts`. |
+| R8 | `partida-repository.ts`, `partidas-queries.ts`, `stock-queries.ts`, `alertas-queries.ts`, `confirmacion-repository.ts`, `toma-queries.ts`, `cotizacion-repository.ts`, `valorizado-repository.ts`, `trayectoria-repository.ts`. |
 | R9 | `getPartida`, the page. |
 | R10 | `estadoVencimientoPartida`, `textoPorVencer`. |
 | R11 | `app/(app)/page.tsx`, `app/(app)/layout.tsx` (`resumenVencimientosDrogas`), `app/(app)/cierres/vencimientos/page.tsx` (`listVencimientosDrogas`), `app/(app)/stock/page.tsx`, `app/(app)/partidas/[id]/page.tsx`, `partidas-para-pesar.ts`, `get-toma-receta.ts`. |

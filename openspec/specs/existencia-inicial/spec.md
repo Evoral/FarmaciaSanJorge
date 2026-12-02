@@ -847,7 +847,7 @@ type besides `INGRESO_COMPRA`). New invariants: INV-S24 (window), INV-S25
 | R2 | App: `modules/stock/application/pasar-grupo-a-stock.ts`. DB: trigger `trg_partida_validar_relevamiento_inicial` on `partida` (migration 0100). |
 | R3 | Domain `modules/stock/domain/planilla-existencia-inicial.ts`; `modules/stock/application/guardar-fila-relevamiento.ts`; DB checks on `partida`. |
 | R4 | Migration 0100 (`proveedor_id IS NOT NULL OR origen = 'EXISTENCIA_INICIAL'`). Every read that assumes `partida.proveedor` exists shows "Sin proveedor (existencia inicial)". |
-| R5 | `modules/stock/application/pasar-grupo-a-stock.ts`, `modules/stock/application/guardar-fila-relevamiento.ts`, `modules/stock/application/quitar-fila-relevamiento.ts`, `modules/stock/ui/planilla-existencia-inicial.tsx`, `modules/stock/ui/relevamiento-inicial-panel.tsx`. |
+| R5 | `modules/stock/application/pasar-grupo-a-stock.ts`, `modules/stock/application/guardar-fila-relevamiento.ts`, `modules/stock/application/quitar-fila-relevamiento.ts`, `modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial.tsx`, `modules/stock/ui/relevamiento-inicial-panel.tsx`. |
 | R6 | Domain function `relevamientoInicialAbierto` (pure); DB function `fsj.relevamiento_inicial_abierto` (migration 0100). |
 | R7 | App: `modules/stock/application/cerrar-relevamiento-inicial.ts`, `modules/stock/application/get-correcciones-relevamiento.ts`, `modules/stock/ui/relevamiento-inicial-panel.tsx`. DB: `tenant.relevamiento_inicial_cerrado_en` / `_por_id` write-once (migration 0100). |
 | R8 | Contralor trigger `fsj.movimiento_stock_validar_contralor` (exempts `INGRESO_INICIAL`, `CORRECCION_INICIAL_SUMA`, `CORRECCION_INICIAL_RESTA`, migration 0124); close use case `cerrar-relevamiento-inicial.ts`. |
@@ -855,15 +855,15 @@ type besides `INGRESO_COMPRA`). New invariants: INV-S24 (window), INV-S25
 | R10 | `modules/stock/application/reporte-kardex.ts`, `modules/stock/application/reporte-valorizado.ts`, `modules/stock/infrastructure/trayectoria-repository.ts`, `/partidas/[id]`. |
 | R11 | No change: post-close differences follow `AJUSTE DIFERENCIA_ARQUEO` or DP-21b. |
 | R12 | `modules/drogas` alta/edit use cases + the shared droga form; contralor repository inserts `APERTURA`. |
-| R13 | Table `fsj.relevamiento_fila` (migration 0124); `modules/stock/application/guardar-fila-relevamiento.ts`, `modules/stock/application/quitar-fila-relevamiento.ts`, `modules/stock/application/get-planilla-relevamiento.ts`, `modules/stock/ui/planilla-existencia-inicial.tsx`. |
-| R14 | Domain `modules/stock/domain/planilla-existencia-inicial.ts` (`estadoFila`, `agruparFilas`, `conflictosGrupo`); `modules/stock/application/get-planilla-relevamiento.ts`, `modules/stock/ui/planilla-existencia-inicial.tsx`. |
-| R15 | `modules/stock/application/pasar-grupo-a-stock.ts`, `modules/stock/ui/planilla-existencia-inicial.tsx`, migration 0124. |
-| R16 | `modules/stock/application/get-planilla-relevamiento.ts`, `modules/stock/ui/planilla-existencia-inicial.tsx`. |
-| R17 | `modules/stock/application/corregir-cantidad-inicial.ts`, `modules/stock/application/get-correcciones-relevamiento.ts`, `modules/stock/ui/planilla-existencia-inicial.tsx`, migration 0124 (`trg_partida_cantidad_inicial`, `fsj.movimiento_stock_validar_cofirma_dt`). |
-| R18 | `modules/stock/application/corregir-datos-partida-inicial.ts`, `modules/stock/ui/planilla-existencia-inicial.tsx`, migration 0127 (`fsj.corregir_datos_partida_inicial`). |
+| R13 | Table `fsj.relevamiento_fila` (migration 0124); `modules/stock/application/guardar-fila-relevamiento.ts`, `modules/stock/application/quitar-fila-relevamiento.ts`, `modules/stock/application/get-planilla-relevamiento.ts`, `modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial.tsx`. |
+| R14 | Domain `modules/stock/domain/planilla-existencia-inicial.ts` (`estadoFila`, `agruparFilas`, `conflictosGrupo`); `modules/stock/application/get-planilla-relevamiento.ts`, `modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial.tsx`. |
+| R15 | `modules/stock/application/pasar-grupo-a-stock.ts`, `modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial.tsx`, migration 0124. |
+| R16 | `modules/stock/application/get-planilla-relevamiento.ts`, `modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial.tsx`. |
+| R17 | `modules/stock/application/corregir-cantidad-inicial.ts`, `modules/stock/application/get-correcciones-relevamiento.ts`, `modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial.tsx`, migration 0124 (`trg_partida_cantidad_inicial`, `fsj.movimiento_stock_validar_cofirma_dt`). |
+| R18 | `modules/stock/application/corregir-datos-partida-inicial.ts`, `modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial.tsx`, migration 0127 (`fsj.corregir_datos_partida_inicial`). |
 | R19 | DB triggers `fsj.relevamiento_inicial_abierto` enforced in `movimiento_stock_aplicar` and `fsj.corregir_datos_partida_inicial` (migrations 0124 and 0127); `corregir-cantidad-inicial.ts`, `corregir-datos-partida-inicial.ts`. |
 | R20 | `modules/stock/application/resumen-relevamiento.ts`, `modules/stock/ui/relevamiento-inicial-panel.tsx`. |
-| R21 | `modules/stock/application/importar-planilla-excel.ts`, `modules/stock/application/plantilla-existencia-inicial.ts`, `modules/stock/ui/planilla-existencia-inicial.tsx`. |
+| R21 | `modules/stock/application/importar-planilla-excel.ts`, `modules/stock/application/plantilla-existencia-inicial.ts`, `modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial.tsx`. |
 
 ## Decisions
 

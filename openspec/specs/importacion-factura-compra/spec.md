@@ -83,5 +83,5 @@ The PDF parser accepts `dd/mm/aaaa` or `mm/aaaa` and normalizes via `finDeMes`; 
 ## Code
 
 - `modules/stock/application/importar-factura-compra.ts` (`lineaInput`, `importarFacturaCompraInput`), `modules/stock/application/ingresar-partida.ts` (`registrarPartidaCompra`), `modules/stock/domain/factura-compra-pdf-parser.ts`.
-- `modules/stock/ui/importar-factura-form.tsx` (manual branch of each lote, `NuevaDrogaDialog`), `modules/stock/ui/ingresar-partida.tsx`, `app/(app)/partidas/ingresar/page.tsx`.
+- `modules/stock/ui/importar-factura-form/importar-factura-form.tsx` (`NuevaDrogaDialog`), `modules/stock/ui/importar-factura-form/fila-lote.tsx` (manual branch of each lote), `modules/stock/ui/ingresar-partida.tsx`, `app/(app)/partidas/ingresar/page.tsx`.
 - `prisma/migrations/*_0062_*` (columns), `prisma/migrations/*_0128_comprobante_numero_libre*` (comprobante number check).

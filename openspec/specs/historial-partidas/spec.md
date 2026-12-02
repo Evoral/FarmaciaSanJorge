@@ -241,7 +241,7 @@ Status: implemented 2026-10-13.
 - Use cases: `modules/stock/application/list-partidas.ts` (`listPartidas`,
   query name `stock.partidas.historial`), `modules/stock/application/kardex-movimientos.ts`
 - Domain & UI helpers: `modules/stock/domain/movimiento.ts` (`TIPOS_MOVIMIENTO_QUE_SUMAN`, `signoMovimiento`, `cantidadConSigno`), `modules/stock/ui/cantidad-movimiento.ts`
-- Repository: `modules/stock/infrastructure/partida-repository.ts`
+- Repository: `modules/stock/infrastructure/partidas-queries.ts`, `modules/stock/infrastructure/kardex-queries.ts`
   (`listPartidasHistorial`, `saldosLoteTrasMovimientos`)
 - Droga autocomplete: `modules/stock/ui/kardex-droga-filtro.tsx`
 - Sidebar: `app/(app)/sidebar-nav.tsx`
