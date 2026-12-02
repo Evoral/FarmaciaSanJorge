@@ -25,6 +25,7 @@ export interface DateInputProps {
   max?: string;
   /** `"month"` = `mm/aaaa` input stored as the month's last day (`YYYY-MM-DD`). */
   precision?: "day" | "month";
+  size?: "md" | "sm";
 }
 
 type View = "days" | "months" | "years";
@@ -39,7 +40,7 @@ const POPOVER_MAX_HEIGHT = 340;
 const GAP = 6;
 const KEY_DAY_DELTAS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
-export function DateInput({ id, name, defaultValue = "", value, onValueChange, required, disabled, min, max, precision = "day" }: DateInputProps) {
+export function DateInput({ id, name, defaultValue = "", value, onValueChange, required, disabled, min, max, precision = "day", size = "md" }: DateInputProps) {
   const mensual = precision === "month";
   const generatedId = useId();
   const fieldId = id ?? generatedId;
@@ -233,7 +234,7 @@ export function DateInput({ id, name, defaultValue = "", value, onValueChange, r
         aria-expanded={open}
         aria-controls={open ? calendarId : undefined}
         aria-keyshortcuts="Alt+ArrowDown"
-        className="input"
+        className={size === "sm" ? "input input-sm" : "input"}
         onChange={(event) => {
           const masked = maskTyping(event.target.value, mensual);
           const parsed = parseDisplay(masked, mensual);

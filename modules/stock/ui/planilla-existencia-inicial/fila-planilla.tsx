@@ -190,6 +190,7 @@ export function FilaPlanillaItem({
           <DateInput
             name="fechaVencimiento"
             precision="month"
+            size="sm"
             value={fila.fechaVencimiento ?? ""}
             disabled={!puedeEditar}
             onValueChange={(val) => {
