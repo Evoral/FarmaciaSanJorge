@@ -100,7 +100,7 @@ Files under `app/` move with the module whose screens they render.
 | 3 | stock | `ui/planilla-existencia-inicial.tsx` (1891, verify it in the browser before splitting), `infrastructure/partida-repository.ts` (1500), `ui/importar-factura-form.tsx` (714), `ui/elaborar-lote-form.tsx` (646), `application/importar-planilla-excel.ts` (579), `app/(app)/partidas/[id]/page.tsx` (551) | done |
 | 4 | costos-proveedor | `infrastructure/costo-proveedor-repository.ts` (778), `ui/importar-lista-form.tsx` (598) | done |
 | 5 | cierres | `infrastructure/cierre-repository.ts` (656) | done |
-| 6 | elaboracion | `infrastructure/ficha-repository.ts` (583) | pending |
+| 6 | elaboracion | `infrastructure/ficha-repository.ts` (583) | done |
 | 7 | ayuda | `domain/guia-entradas.ts` (587): help content, split only if it is not plain data | pending |
 | 8 | shared/ui | `date-input.tsx` (616) | pending |
 
