@@ -1,4 +1,81 @@
 import type { CeldaCruda } from "@/shared/xlsx/libro-hojas";
+import { normalizarTexto } from "@/modules/drogas/domain/normalizar";
+
+export interface ColumnasPlanillaExcel {
+  colDroga: number;
+  colLote: number;
+  colVencimiento: number;
+  colCantidad: number;
+  colUnidad: number;
+  colPotencia: number;
+  colActividad: number;
+  colCosto: number;
+  colProveedor: number;
+}
+
+export function detectarColumnas(encabezados: readonly CeldaCruda[]): ColumnasPlanillaExcel {
+  let colDroga = -1;
+  let colLote = -1;
+  let colVencimiento = -1;
+  let colCantidad = -1;
+  let colUnidad = -1;
+  let colPotencia = -1;
+  let colActividad = -1;
+  let colCosto = -1;
+  let colProveedor = -1;
+
+  for (let c = 0; c < encabezados.length; c++) {
+    const valor = encabezados[c];
+    if (!valor || typeof valor !== "string") continue;
+    const norm = normalizarTexto(valor);
+    if (norm === "droga" || norm === "droga / insumo" || norm === "insumo") {
+      colDroga = c;
+    } else if (norm === "lote") {
+      colLote = c;
+    } else if (
+      norm === "vencimiento" ||
+      norm === "fecha vencimiento" ||
+      norm === "fecha de vencimiento"
+    ) {
+      colVencimiento = c;
+    } else if (norm === "cantidad") {
+      colCantidad = c;
+    } else if (norm === "unidad" || norm === "unidad de medida") {
+      colUnidad = c;
+    } else if (
+      norm === "potencia" ||
+      norm === "potencia declarada" ||
+      norm === "pureza" ||
+      norm === "pureza (%)"
+    ) {
+      colPotencia = c;
+    } else if (
+      norm === "u.i./g" ||
+      norm === "ui/g" ||
+      norm === "actividad" ||
+      norm === "actividad (u.i./g)" ||
+      norm === "actividad declarada"
+    ) {
+      colActividad = c;
+    } else if (norm === "costo" || norm === "costo unitario" || norm === "precio") {
+      colCosto = c;
+    } else if (norm === "proveedor" || norm === "razon social") {
+      colProveedor = c;
+    }
+  }
+
+  return {
+    colDroga,
+    colLote,
+    colVencimiento,
+    colCantidad,
+    colUnidad,
+    colPotencia,
+    colActividad,
+    colCosto,
+    colProveedor,
+  };
+}
 
 export function parsearFechaExcel(celda: unknown): { ok: true; fechaIso: string; date: Date } | { ok: false } {
   if (celda instanceof Date) {
