@@ -16,12 +16,12 @@ import { Combobox, filtrarOpciones, type ComboboxOption } from "@/shared/ui/comb
 import { NumeroInput } from "@/shared/ui/numero-input";
 import { RecordarSinonimoSwitch } from "@/shared/ui/recordar-sinonimo-switch";
 import { SimpleForm } from "@/shared/ui/simple-form";
-import { ToneBadge, type BadgeTone } from "@/shared/ui/status-badge";
+import { ToneBadge } from "@/shared/ui/status-badge";
 import { toast } from "@/shared/ui/toast";
 import { formatFechaIso } from "@/shared/format/fecha";
 import { formatearCostoUnitario } from "@/shared/format/monto";
 import { fieldLabel } from "@/shared/labels/field-labels";
-import { MAX_CONFIRMACION_BYTES } from "../domain/archivo-lista";
+import { MAX_CONFIRMACION_BYTES } from "../../domain/archivo-lista";
 import {
   ESTADOS_FILA_LISTA,
   ESTADO_FILA_LISTA_LABELS,
@@ -32,40 +32,16 @@ import {
   type EstadoFilaLista,
   type UnidadParaLista,
   type VistaPreviaLista,
-} from "../domain/importacion-lista";
-import { etiquetaPrecio } from "../domain/presentacion";
-import type { CostoProveedorActionState } from "./action-state";
-import { importarListaPreciosAction } from "./actions";
-import type { DrogaOpcionCosto, UnidadOpcionCosto } from "./costo-form";
+} from "../../domain/importacion-lista";
+import { etiquetaPrecio } from "../../domain/presentacion";
+import type { CostoProveedorActionState } from "../action-state";
+import { importarListaPreciosAction } from "../actions";
+import type { DrogaOpcionCosto, UnidadOpcionCosto } from "../costo-form";
 import { numeroParaInput } from "@/shared/decimal/numero-ingresado";
+import { etiquetaVariacion, TONO_ESTADO } from "./fila-lista";
+import { AYUDA_ESTADO, numberFormat, type ErroresPorFila, type FilaEditable } from "./importar-lista.utils";
 
 const PAGE_SIZE = 50;
-
-const numberFormat = new Intl.NumberFormat("es-AR");
-
-const TONO_ESTADO: Readonly<Record<EstadoFilaLista, BadgeTone>> = {
-  ASOCIADA: "success",
-  SIN_ASOCIAR: "warn",
-  DUPLICADA: "danger",
-  PRECIO_INVALIDO: "danger",
-  MAS_ANTIGUA: "warn",
-  SIN_CAMBIOS: "neutral",
-  OMITIDA_PRESENTACION: "neutral",
-  OMITIDA_UNIDAD: "neutral",
-  OMITIDA: "neutral",
-};
-
-const AYUDA_ESTADO: Readonly<Record<EstadoFilaLista, string>> = {
-  ASOCIADA: "Se va a cargar como costo del proveedor (nuevo o como nueva versión del vigente).",
-  SIN_ASOCIAR: "No coincide con ninguna droga: elegí una o dejala afuera.",
-  DUPLICADA: "La misma droga está en más de una fila: dejá solo una.",
-  PRECIO_INVALIDO: "Falta el precio o no es válido: corregilo o omití la fila.",
-  MAS_ANTIGUA: "El proveedor ya tiene un precio más nuevo que esta lista: no lo reemplaza.",
-  SIN_CAMBIOS: "Mismo precio, unidad y fecha que el costo vigente: no se carga nada.",
-  OMITIDA_PRESENTACION: "La fila es una presentación (envase): solo se importan las filas base del producto.",
-  OMITIDA_UNIDAD: "La lista da el precio en una unidad de otra magnitud que la droga (por ejemplo por litro y la droga en mg): sin densidad no se puede convertir, no se carga.",
-  OMITIDA: "La dejaste afuera.",
-};
 
 export interface ImportarListaFormProps {
   vista: VistaPreviaLista;
@@ -75,20 +51,6 @@ export interface ImportarListaFormProps {
   unidadesAltaDroga: UnidadOpcion[] | null;
   contralorActivo?: boolean;
 }
-
-interface FilaEditable {
-  droga: ComboboxOption | null;
-  precio: string;
-  unidadPrecioId: string;
-  omitida: boolean;
-  recordar: boolean;
-}
-
-function etiquetaVariacion(pct: string): string {
-  return `${pct.startsWith("-") ? "" : "+"}${pct.replace(".", ",")} %`;
-}
-
-type ErroresPorFila = ReadonlyMap<number, ReadonlySet<string>>;
 
 export function ImportarListaForm({ vista, drogas: drogasDelCatalogo, unidades, onImportada, unidadesAltaDroga, contralorActivo }: ImportarListaFormProps) {
   const router = useRouter();

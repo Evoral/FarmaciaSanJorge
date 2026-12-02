@@ -16,7 +16,7 @@ import type { VistaPreviaLista } from "../domain/importacion-lista";
 import { IDLE_LEER_LISTA_STATE } from "./action-state";
 import { leerListaPreciosAction } from "./actions";
 import type { DrogaOpcionCosto, UnidadOpcionCosto } from "./costo-form";
-import { ImportarListaForm } from "./importar-lista-form";
+import { ImportarListaForm } from "./importar-lista-form/importar-lista-form";
 import type { UnidadOpcion } from "@/modules/drogas/ui/droga-form";
 
 export interface ImportarListaProps {
