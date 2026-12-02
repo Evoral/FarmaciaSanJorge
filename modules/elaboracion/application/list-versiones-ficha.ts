@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";
-import { listVersionesFicha as listVersionesFichaRepo } from "../infrastructure/ficha-repository";
-import type { FichaVersionListItem } from "../infrastructure/ficha-repository";
+import { listVersionesFicha as listVersionesFichaRepo } from "../infrastructure/ficha-queries";
+import type { FichaVersionListItem } from "../infrastructure/ficha-queries";
 
 export type { FichaVersionListItem };
 

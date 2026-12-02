@@ -7,8 +7,8 @@ import { calcularFichaTecnica, FichaTecnicaValidationError } from "../domain/cal
 import type { ComponenteInput, FormaFarmaceutica, ItemRecetaInput, LineaPesajeCalculada, ModoExpresion, TipoMagnitud, UnidadMedidaRef } from "../domain/calcular-ficha-tecnica";
 import { FichaNoGenerableError, esCodigoFichaNoGenerable } from "../domain/ficha-no-generable";
 import { mensajeParaCodigoValidacion } from "../domain/mensajes-validacion";
-import { getDrogasParaBorrador, getParametrosPesaje, getSinonimosParaBorrador, getUnidadesBase, getUnidadesParaBorrador } from "../infrastructure/ficha-repository";
-import type { UnidadBase } from "../infrastructure/ficha-repository";
+import { getDrogasParaBorrador, getParametrosPesaje, getSinonimosParaBorrador, getUnidadesBase, getUnidadesParaBorrador } from "../infrastructure/referencias-repository";
+import type { UnidadBase } from "../infrastructure/referencias-repository";
 
 export interface LineaFichaCalculada extends LineaPesajeCalculada {
   unidadSimbolo: string;

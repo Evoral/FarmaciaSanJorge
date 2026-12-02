@@ -2,7 +2,7 @@ import { inflateSync } from "node:zlib";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { LineaParaPantalla } from "@/modules/preparaciones/infrastructure/confirmacion-repository";
 import { buildFichaTecnicaPdf, type PesadaDeLineaImprimir } from "@/modules/elaboracion/infrastructure/ficha-pdf";
-import type { FichaParaImprimir } from "@/modules/elaboracion/infrastructure/ficha-repository";
+import type { FichaParaImprimir } from "@/modules/elaboracion/infrastructure/ficha-queries";
 
 const {
   getFichaParaImprimirEnTxMock,

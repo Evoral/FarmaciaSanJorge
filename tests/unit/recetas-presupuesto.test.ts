@@ -51,7 +51,16 @@ const fichaRepo = {
   getSinonimosParaBorrador: vi.fn(async () => new Map()),
   insertFichaConLineas: vi.fn(),
 };
-vi.mock("@/modules/elaboracion/infrastructure/ficha-repository", () => fichaRepo);
+vi.mock("@/modules/elaboracion/infrastructure/ficha-repository", () => ({
+  insertFichaConLineas: fichaRepo.insertFichaConLineas,
+}));
+vi.mock("@/modules/elaboracion/infrastructure/referencias-repository", () => ({
+  getUnidadesBase: fichaRepo.getUnidadesBase,
+  getParametrosPesaje: fichaRepo.getParametrosPesaje,
+  getUnidadesParaBorrador: fichaRepo.getUnidadesParaBorrador,
+  getDrogasParaBorrador: fichaRepo.getDrogasParaBorrador,
+  getSinonimosParaBorrador: fichaRepo.getSinonimosParaBorrador,
+}));
 
 const partidas = new Map<string, { id: string; cantidadDisponible: string; fechaVencimiento: string; fechaApertura: string | null; costoUnitario: string }[]>();
 /** Each droga's unidad base (stock unit); a droga not listed is kept in g. */

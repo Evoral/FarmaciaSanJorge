@@ -4,7 +4,7 @@
  */
 import { ANCHO_CONTENIDO, MARGEN, MARGEN_IZQUIERDO, mm, renderTicketPdf, separador } from "@/shared/pdf/ticket";
 import { cantidadesFichaTecnica, formatCantidadExacta } from "@/shared/format/cantidad";
-import type { FichaParaImprimir, InsumoImprimir, LineaImprimir } from "./ficha-repository";
+import type { FichaParaImprimir, InsumoImprimir, LineaImprimir } from "./ficha-queries";
 
 const ANCHO_CANTIDAD = mm(22);
 const SEPARACION = mm(2);

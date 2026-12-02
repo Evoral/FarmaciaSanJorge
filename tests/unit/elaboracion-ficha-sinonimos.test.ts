@@ -3,13 +3,13 @@ import type { Prisma } from "@/generated/prisma/client";
 
 const findManyMock = vi.fn();
 
-describe("getSinonimosParaBorrador (modules/elaboracion/infrastructure/ficha-repository)", () => {
+describe("getSinonimosParaBorrador (modules/elaboracion/infrastructure/referencias-repository)", () => {
   beforeEach(() => {
     findManyMock.mockReset();
   });
 
   it("returns an empty Map without querying when ids is empty", async () => {
-    const { getSinonimosParaBorrador } = await import("@/modules/elaboracion/infrastructure/ficha-repository");
+    const { getSinonimosParaBorrador } = await import("@/modules/elaboracion/infrastructure/referencias-repository");
     const tx = { drogaAlias: { findMany: findManyMock } } as unknown as Prisma.TransactionClient;
 
     const map = await getSinonimosParaBorrador(tx, "tenant-1", []);
@@ -19,7 +19,7 @@ describe("getSinonimosParaBorrador (modules/elaboracion/infrastructure/ficha-rep
   });
 
   it("queries deduplicated ids scoped to tenantId and maps id to texto", async () => {
-    const { getSinonimosParaBorrador } = await import("@/modules/elaboracion/infrastructure/ficha-repository");
+    const { getSinonimosParaBorrador } = await import("@/modules/elaboracion/infrastructure/referencias-repository");
     findManyMock.mockResolvedValue([
       { id: "alias-1", texto: "Vitamina C" },
       { id: "alias-2", texto: "Ácido Ascórbico USP" },
@@ -39,7 +39,7 @@ describe("getSinonimosParaBorrador (modules/elaboracion/infrastructure/ficha-rep
 
 describe("resolverFormulaBorrador -- synonym names on ficha técnica (f4c50a3)", () => {
   it("uses the synonym name when drogaAliasId is provided and falls back to droga.nombre otherwise", async () => {
-    vi.doMock("@/modules/elaboracion/infrastructure/ficha-repository", () => ({
+    vi.doMock("@/modules/elaboracion/infrastructure/referencias-repository", () => ({
       getUnidadesParaBorrador: vi.fn(async () =>
         new Map([
           ["u-mg", { vigente: true, ref: { id: "u-mg", tipoMagnitud: "MASA", factorABase: "0.001", simbolo: "mg" } }],
@@ -79,7 +79,7 @@ describe("resolverFormulaBorrador -- synonym names on ficha técnica (f4c50a3)",
     );
 
     expect(componentes.map((c) => c.drogaNombre)).toEqual(["Vitamina C", "Lactosa"]);
-    vi.doUnmock("@/modules/elaboracion/infrastructure/ficha-repository");
+    vi.doUnmock("@/modules/elaboracion/infrastructure/referencias-repository");
     vi.resetModules();
   });
 });

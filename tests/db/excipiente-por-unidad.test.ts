@@ -32,7 +32,7 @@ import { dec } from "@/shared/decimal";
 import type { AuthenticatedSession } from "@/shared/auth/session";
 import { reservarExcipienteEnTx, unidadesParaExcipiente } from "@/modules/preparaciones/application/excipiente-preparacion";
 import { upsertExcipienteBorrador } from "@/modules/preparaciones/infrastructure/borrador-repository";
-import { getFichaParaImprimir } from "@/modules/elaboracion/infrastructure/ficha-repository";
+import { getFichaParaImprimir } from "@/modules/elaboracion/infrastructure/ficha-queries";
 
 class RollbackSentinel extends Error {}
 

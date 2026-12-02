@@ -3,7 +3,7 @@ import { renderTicketPdf, mm } from "@/shared/pdf/ticket";
 import { buildTicketCotizacionPdf } from "@/modules/recetas/infrastructure/ticket-cotizacion-pdf";
 import { buildFichaTecnicaPdf } from "@/modules/elaboracion/infrastructure/ficha-pdf";
 import type { TicketCotizacion } from "@/modules/recetas/domain/ticket-cotizacion";
-import type { FichaParaImprimir } from "@/modules/elaboracion/infrastructure/ficha-repository";
+import type { FichaParaImprimir } from "@/modules/elaboracion/infrastructure/ficha-queries";
 
 function parseMediaBox(pdfBuffer: Buffer): { x: number; y: number; width: number; height: number } {
   const text = pdfBuffer.toString("latin1");

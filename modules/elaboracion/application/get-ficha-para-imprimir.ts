@@ -3,8 +3,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";
 import { NotFoundError } from "@/shared/errors";
-import { getFichaParaImprimir as getFichaParaImprimirRepo } from "../infrastructure/ficha-repository";
-import type { FichaParaImprimir } from "../infrastructure/ficha-repository";
+import { getFichaParaImprimir as getFichaParaImprimirRepo } from "../infrastructure/ficha-queries";
+import type { FichaParaImprimir } from "../infrastructure/ficha-queries";
 
 export type { FichaParaImprimir };
 
