@@ -39,7 +39,7 @@ Rows in `fsj.relevamiento_fila` (the draft planilla) will be dropped by the roll
 - `modules/stock/application/get-correcciones-relevamiento.ts`
 - `modules/stock/domain/existencia-inicial.ts`
 - `modules/stock/ui/actions.ts`
-- `modules/stock/ui/planilla-existencia-inicial.tsx`
+- `modules/stock/ui/planilla-existencia-inicial/planilla-existencia-inicial.tsx`
 - `modules/stock/ui/relevamiento-inicial-panel.tsx`
 - `app/(app)/partidas/existencia-inicial/page.tsx`
 

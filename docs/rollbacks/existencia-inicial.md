@@ -43,7 +43,7 @@ remain valid (INV-L15 is unchanged).
 - `prisma/schema.prisma`: `INGRESO_INICIAL`, `enum OrigenPartida`, `Partida.origen`, optional `Partida.proveedorId` /
   `proveedor`, `Tenant.relevamientoInicialCerrado*`.
 - `modules/stock/application/ingresar-partida.ts`: `origen`, optional proveedor, no vale for existencia inicial.
-- `modules/stock/infrastructure/partida-repository.ts`: `NuevaPartidaInput.origen`, `existePartidaLote` with a null
+- `modules/stock/infrastructure/ingreso-repository.ts`: `NuevaPartidaInput.origen`, `existePartidaLote` with a null
   proveedor, nullable `proveedorId` in the read models, `ETIQUETA_SIN_PROVEEDOR` fallbacks and LEFT JOINs,
   `PartidaParaAccion.origen`.
 - LEFT JOIN + `ETIQUETA_SIN_PROVEEDOR`: `modules/preparaciones/infrastructure/confirmacion-repository.ts`

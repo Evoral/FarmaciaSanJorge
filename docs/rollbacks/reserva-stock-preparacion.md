@@ -80,7 +80,7 @@ depends on a reserva, so nothing else is lost.
 - `modules/stock/application/registrar-ajuste.ts` (`registrarAjusteEnTx` extraction, reserva check),
   `modules/stock/application/verificar-co-firma-dt.ts` (`verificarCoFirmaDtEnTx`),
   `modules/stock/application/list-dt-para-co-firma.ts` (`listDtParaCoFirmaEnTx`),
-  `modules/stock/infrastructure/partida-repository.ts` (`getReservadoEnPreparacion`, `insertAjuste` preparacionId).
+  `modules/stock/infrastructure/partida-repository.ts` (`getReservadoEnPreparacion`), `modules/stock/infrastructure/ajuste-repository.ts` (`insertAjuste` preparacionId).
   Pérdidas already registered keep their `movimiento_stock.preparacion_id` (immutable, valid without this code).
 - Reserved-stock display: `modules/stock/application/get-partida.ts`, `modules/stock/ui/ajuste-form.tsx`,
   `modules/stock/infrastructure/valorizado-repository.ts`, `app/(app)/partidas/page.tsx`,
