@@ -1,8 +1,8 @@
 import { defineQuery } from "@/shared/usecase";
 import { listCierresFiltro } from "../domain/filtros";
 import type { ListCierresFiltroInput } from "../domain/filtros";
-import { listCierres as listCierresDb } from "../infrastructure/cierre-repository";
-import type { CierreListItem } from "../infrastructure/cierre-repository";
+import { listCierres as listCierresDb } from "../infrastructure/cierres-queries";
+import type { CierreListItem } from "../infrastructure/cierres-queries";
 
 export interface ListCierresResultado {
   items: CierreListItem[];

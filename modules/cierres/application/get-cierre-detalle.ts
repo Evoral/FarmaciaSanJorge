@@ -2,8 +2,8 @@ import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { NotFoundError } from "@/shared/errors";
 import { uuid } from "@/shared/validation";
-import { getCierreDetalle as getCierreDetalleDb } from "../infrastructure/cierre-repository";
-import type { CierreDetalle } from "../infrastructure/cierre-repository";
+import { getCierreDetalle as getCierreDetalleDb } from "../infrastructure/cierres-queries";
+import type { CierreDetalle } from "../infrastructure/cierres-queries";
 
 const getCierreDetalleInput = z.object({ id: uuid });
 

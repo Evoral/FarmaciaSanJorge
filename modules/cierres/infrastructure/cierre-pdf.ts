@@ -5,7 +5,8 @@
 import { renderPdf } from "@/shared/pdf/pdf-document";
 import { HOJA_ANCHO_UTIL, HOJA_LIMITE_INFERIOR, HOJA_MARGEN, LEYENDA_ANULADO, OPCIONES_HOJA_LIBRO, celdaAnulado, dibujarTabla, formulaParaHoja, numerarHojas, type ColumnaTabla } from "@/shared/pdf/hojas";
 import { formatFechaIso } from "@/shared/format/fecha";
-import type { CierreDetalle, TenantDatosComprobante } from "./cierre-repository";
+import type { CierreDetalle } from "./cierres-queries";
+import type { TenantDatosComprobante } from "./referencias-repository";
 
 // Fits the landscape width between margins (762 pt).
 const COLUMNAS: ColumnaTabla[] = [

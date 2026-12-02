@@ -1,8 +1,8 @@
 import { defineQuery } from "@/shared/usecase";
 import { listAsientosJornadaFiltro } from "../domain/filtros";
 import type { ListAsientosJornadaFiltroInput } from "../domain/filtros";
-import { listAsientosJornada as listAsientosJornadaDb } from "../infrastructure/cierre-repository";
-import type { AsientoJornadaItem } from "../infrastructure/cierre-repository";
+import { listAsientosJornada as listAsientosJornadaDb } from "../infrastructure/jornadas-queries";
+import type { AsientoJornadaItem } from "../infrastructure/jornadas-queries";
 
 export interface ListAsientosJornadaResultado {
   items: AsientoJornadaItem[];

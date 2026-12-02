@@ -11,7 +11,7 @@ import { AUTH_POLICY } from "@/shared/auth/policy";
 import { record as auditRecord } from "@/shared/audit";
 import { verifyPassword } from "@/modules/auth/domain/password";
 import { decideLogin } from "@/modules/auth/domain/login-policy";
-import { cargarUsuarioParaPasswordFirma, registrarFallaPasswordFirma, registrarExitoPasswordFirma } from "../infrastructure/cierre-repository";
+import { cargarUsuarioParaPasswordFirma, registrarFallaPasswordFirma, registrarExitoPasswordFirma } from "../infrastructure/password-firma-repository";
 
 const verificarPasswordFirmaInput = z.object({ password: z.string().min(1, "Ingresá tu contraseña.") });
 

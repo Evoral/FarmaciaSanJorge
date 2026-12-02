@@ -2,10 +2,9 @@ import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import {
   listJornadasPendientes as listJornadasPendientesDb,
-  jornadaActualTenant,
-  getPlazoFirmaDias,
   getResumenPendientes,
-} from "../infrastructure/cierre-repository";
+} from "../infrastructure/jornadas-queries";
+import { jornadaActualTenant, getPlazoFirmaDias } from "../infrastructure/referencias-repository";
 import { filtrarJornadasQueRequierenFirma } from "../domain/pendientes";
 import { calcularAntiguedadDias, calcularFueraDeTermino } from "../domain/demora";
 

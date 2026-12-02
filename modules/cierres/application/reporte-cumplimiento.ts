@@ -3,7 +3,7 @@ import { z } from "zod";
 import { defineQuery, defineCommand, TipoAccion } from "@/shared/usecase";
 import { reporteCumplimientoFiltro, reporteCumplimientoPaginadoFiltro } from "../domain/filtros";
 import type { ReporteCumplimientoFiltroInput, ReporteCumplimientoPaginadoFiltroInput } from "../domain/filtros";
-import { listCumplimiento, listCumplimientoPaginado } from "../infrastructure/cierre-repository";
+import { listCumplimiento, listCumplimientoPaginado } from "../infrastructure/cumplimiento-queries";
 
 export interface CumplimientoItem {
   fecha: string;

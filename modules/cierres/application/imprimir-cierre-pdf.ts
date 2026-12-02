@@ -5,9 +5,10 @@ import { z } from "zod";
 import { defineQuery, defineCommand, TipoAccion } from "@/shared/usecase";
 import { DomainError, NotFoundError } from "@/shared/errors";
 import { uuid } from "@/shared/validation";
-import { getCierreDetalle as getCierreDetalleDb, getFechaCierre, getPrimerCierreSinImprimir, getTenantDatosComprobante, marcarCierreImpreso } from "../infrastructure/cierre-repository";
+import { getFechaCierre, getPrimerCierreSinImprimir, marcarCierreImpreso } from "../infrastructure/cierre-repository";
+import { getCierreDetalle as getCierreDetalleDb, type CierreDetalle } from "../infrastructure/cierres-queries";
+import { getTenantDatosComprobante, type TenantDatosComprobante } from "../infrastructure/referencias-repository";
 import { mensajeImpresionFueraDeOrden, puedeImprimirJornada } from "../domain/impresion";
-import type { CierreDetalle, TenantDatosComprobante } from "../infrastructure/cierre-repository";
 import { buildCierrePdf } from "../infrastructure/cierre-pdf";
 
 const getCierreParaImprimirInput = z.object({ id: uuid });

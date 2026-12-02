@@ -15,10 +15,9 @@ import { validarConfirmacionNumeracion, type NumeracionLibro } from "../domain/n
 import {
   getDesignacionVigenteEnFecha,
   firmarCierreDb,
-  jornadaActualTenant,
-  getPlazoFirmaDias,
   listLibrosPorFijarNumeracion,
 } from "../infrastructure/cierre-repository";
+import { jornadaActualTenant, getPlazoFirmaDias } from "../infrastructure/referencias-repository";
 import { verificarPasswordFirmaCommand } from "./verificar-password-firma";
 
 const firmarCierreInternalInput = z.object({

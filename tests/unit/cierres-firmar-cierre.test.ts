@@ -68,14 +68,20 @@ const getPlazoFirmaDiasMock = vi.fn(async (...args: unknown[]) => {
 });
 
 vi.mock("@/modules/cierres/infrastructure/cierre-repository", () => ({
+  getDesignacionVigenteEnFecha: (...args: unknown[]) => getDesignacionVigenteEnFechaMock(...args),
+  firmarCierreDb: (...args: unknown[]) => firmarCierreDbMock(...args),
+  listLibrosPorFijarNumeracion: async () => [],
+}));
+
+vi.mock("@/modules/cierres/infrastructure/password-firma-repository", () => ({
   cargarUsuarioParaPasswordFirma: (...args: unknown[]) => cargarUsuarioParaPasswordFirmaMock(...args),
   registrarFallaPasswordFirma: (...args: unknown[]) => registrarFallaPasswordFirmaMock(...args),
   registrarExitoPasswordFirma: (...args: unknown[]) => registrarExitoPasswordFirmaMock(...args),
-  getDesignacionVigenteEnFecha: (...args: unknown[]) => getDesignacionVigenteEnFechaMock(...args),
-  firmarCierreDb: (...args: unknown[]) => firmarCierreDbMock(...args),
+}));
+
+vi.mock("@/modules/cierres/infrastructure/referencias-repository", () => ({
   jornadaActualTenant: (...args: unknown[]) => jornadaActualTenantMock(...args),
   getPlazoFirmaDias: (...args: unknown[]) => getPlazoFirmaDiasMock(...args),
-  listLibrosPorFijarNumeracion: async () => [],
 }));
 
 const { firmarCierre } = await import("@/modules/cierres/application/firmar-cierre");

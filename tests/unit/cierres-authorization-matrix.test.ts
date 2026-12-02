@@ -29,20 +29,35 @@ vi.mock("@/shared/auth/session", () => ({
 vi.mock("@/modules/auth/domain/password", () => ({ verifyPassword: vi.fn(async () => false) }));
 
 vi.mock("@/modules/cierres/infrastructure/cierre-repository", () => ({
-  jornadaActualTenant: vi.fn(async () => "2026-06-15"),
-  getPlazoFirmaDias: vi.fn(async () => 0),
-  listJornadasPendientes: vi.fn(async () => []),
-  getResumenPendientes: vi.fn(async () => ({ cantidad: 0, masAntiguaFecha: null })),
   getDesignacionVigenteEnFecha: vi.fn(async () => null),
+  listLibrosPorFijarNumeracion: vi.fn(async () => []),
+  firmarCierreDb: vi.fn(async () => ({ id: "c1", fecha: "2026-06-15", cantidadAsientos: 0, hashLote: "h", fueraDeTermino: false, motivoDemora: null, fechaFirma: new Date() })),
+  marcarCierreImpreso: vi.fn(async () => false),
+}));
+
+vi.mock("@/modules/cierres/infrastructure/password-firma-repository", () => ({
   cargarUsuarioParaPasswordFirma: vi.fn(async () => ({ passwordHash: "hash", estado: "ACTIVO", intentosFallidos: 0, bloqueadoHasta: null })),
   registrarFallaPasswordFirma: vi.fn(async () => undefined),
   registrarExitoPasswordFirma: vi.fn(async () => undefined),
-  listLibrosPorFijarNumeracion: vi.fn(async () => []),
-  firmarCierreDb: vi.fn(async () => ({ id: "c1", fecha: "2026-06-15", cantidadAsientos: 0, hashLote: "h", fueraDeTermino: false, motivoDemora: null, fechaFirma: new Date() })),
+}));
+
+vi.mock("@/modules/cierres/infrastructure/referencias-repository", () => ({
+  jornadaActualTenant: vi.fn(async () => "2026-06-15"),
+  getPlazoFirmaDias: vi.fn(async () => 0),
+  getTenantDatosComprobante: vi.fn(async () => ({ razonSocial: "F", nombreFantasia: null, matriculaFarmacia: null, domicilio: null, cuit: "1" })),
+}));
+
+vi.mock("@/modules/cierres/infrastructure/jornadas-queries", () => ({
+  listJornadasPendientes: vi.fn(async () => []),
+  getResumenPendientes: vi.fn(async () => ({ cantidad: 0, masAntiguaFecha: null })),
+}));
+
+vi.mock("@/modules/cierres/infrastructure/cierres-queries", () => ({
   listCierres: vi.fn(async () => ({ items: [], total: 0 })),
   getCierreDetalle: vi.fn(async () => null),
-  getTenantDatosComprobante: vi.fn(async () => ({ razonSocial: "F", nombreFantasia: null, matriculaFarmacia: null, domicilio: null, cuit: "1" })),
-  marcarCierreImpreso: vi.fn(async () => false),
+}));
+
+vi.mock("@/modules/cierres/infrastructure/cumplimiento-queries", () => ({
   listCumplimiento: vi.fn(async () => []),
 }));
 
