@@ -1,6 +1,6 @@
 import type { PasoPendiente } from "@/shared/auth/pasos";
 import type { Permiso } from "./permisos";
-import type { MetodoVerificacion } from "./verificacion-identidad";
+import type { MetodoVerificacion } from "./verificacion/metodo";
 
 export interface AuthenticatedUsuario {
   id: string;

@@ -4,7 +4,7 @@
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { verifyPassword } from "../domain/password";
-import type { IdentificadorDeEmpleado } from "../domain/verificacion-identidad";
+import type { IdentificadorDeEmpleado } from "../domain/verificacion/metodo";
 import { loadPinHashesDeOperadores } from "../infrastructure/usuario-repository";
 
 export interface ContextoIdentificacion {

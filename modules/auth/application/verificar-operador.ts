@@ -9,7 +9,7 @@ import { record as auditRecord, TipoAccion } from "@/shared/audit";
 import type { AuthenticatedSession } from "../domain/session";
 import type { Permiso } from "../domain/permisos";
 import { decideCandidatoOperador } from "../domain/operador-policy";
-import type { IdentificadorDeEmpleado, MetodoVerificacion, RechazoIdentificacion } from "../domain/verificacion-identidad";
+import type { IdentificadorDeEmpleado, MetodoVerificacion, RechazoIdentificacion } from "../domain/verificacion/metodo";
 import { loadUsuarioConPermisos } from "../infrastructure/session-repository";
 import { identificadorPin, type ContextoIdentificacion } from "./identificador-pin";
 
