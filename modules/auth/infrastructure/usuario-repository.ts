@@ -75,6 +75,14 @@ export async function recordLoginSuccess(tx: Prisma.TransactionClient, usuarioId
   });
 }
 
+/** Resets failed-password lockout without touching `ultimoAcceso` (only login sets `ultimoAcceso`). */
+export async function resetPasswordLockout(tx: Prisma.TransactionClient, usuarioId: string): Promise<void> {
+  await tx.usuario.update({
+    where: { id: usuarioId },
+    data: { intentosFallidos: 0, bloqueadoHasta: null },
+  });
+}
+
 export interface PoliticaBloqueo {
   maxIntentos: number;
   bloqueadoHasta: Date;

@@ -57,12 +57,15 @@ vi.mock("@/modules/libro/infrastructure/contralor-repository", () => ({
   getLibroContralorId: vi.fn(async () => null),
 }));
 
+vi.mock("@/modules/auth/application/en-tx/bloqueo-password", () => ({
+  registrarFallaPasswordEnTx: vi.fn(async () => undefined),
+  registrarExitoPasswordEnTx: vi.fn(async () => undefined),
+}));
+
 vi.mock("@/modules/libro/infrastructure/co-firma-repository", () => ({
   listDtVigentesParaCoFirma: vi.fn(async () => []),
   resolveDtCandidato: vi.fn(async () => null),
   esDtVigenteHoy: vi.fn(async () => false),
-  recordCoFirmaFailure: vi.fn(async () => undefined),
-  recordCoFirmaSuccess: vi.fn(async () => undefined),
 }));
 
 await import("@/modules/libro/application/list-asientos-recetario");

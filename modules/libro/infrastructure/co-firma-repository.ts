@@ -57,27 +57,3 @@ export async function listDtVigentesParaCoFirma(tx: Prisma.TransactionClient, te
   `;
   return rows.map((row) => ({ usuarioId: row.usuario_id, nombre: row.nombre, apellido: row.apellido, esAdministrador: row.es_administrador }));
 }
-
-export interface PoliticaBloqueo {
-  maxIntentos: number;
-  bloqueadoHasta: Date;
-}
-
-/** Atomic increment to prevent lost updates under concurrent failures. */
-export async function recordCoFirmaFailure(tx: Prisma.TransactionClient, usuarioId: string, politica: PoliticaBloqueo): Promise<number> {
-  const rows = await tx.$queryRaw<{ intentos_fallidos: number }[]>`
-    UPDATE fsj.usuario
-    SET intentos_fallidos = intentos_fallidos + 1,
-        bloqueado_hasta = CASE WHEN intentos_fallidos + 1 >= ${politica.maxIntentos} THEN ${politica.bloqueadoHasta}::timestamptz ELSE NULL END
-    WHERE id = ${usuarioId}::uuid
-    RETURNING intentos_fallidos
-  `;
-  return rows[0]?.intentos_fallidos ?? 0;
-}
-
-export async function recordCoFirmaSuccess(tx: Prisma.TransactionClient, usuarioId: string): Promise<void> {
-  await tx.usuario.update({
-    where: { id: usuarioId },
-    data: { intentosFallidos: 0, bloqueadoHasta: null },
-  });
-}

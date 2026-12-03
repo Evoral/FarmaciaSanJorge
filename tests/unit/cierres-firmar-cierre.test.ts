@@ -73,10 +73,13 @@ vi.mock("@/modules/cierres/infrastructure/cierre-repository", () => ({
   listLibrosPorFijarNumeracion: async () => [],
 }));
 
+vi.mock("@/modules/auth/application/en-tx/bloqueo-password", () => ({
+  registrarFallaPasswordEnTx: (...args: unknown[]) => registrarFallaPasswordFirmaMock(...args),
+  registrarExitoPasswordEnTx: (...args: unknown[]) => registrarExitoPasswordFirmaMock(...args),
+}));
+
 vi.mock("@/modules/cierres/infrastructure/password-firma-repository", () => ({
   cargarUsuarioParaPasswordFirma: (...args: unknown[]) => cargarUsuarioParaPasswordFirmaMock(...args),
-  registrarFallaPasswordFirma: (...args: unknown[]) => registrarFallaPasswordFirmaMock(...args),
-  registrarExitoPasswordFirma: (...args: unknown[]) => registrarExitoPasswordFirmaMock(...args),
 }));
 
 vi.mock("@/modules/cierres/infrastructure/referencias-repository", () => ({

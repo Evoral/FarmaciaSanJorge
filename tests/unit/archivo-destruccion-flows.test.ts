@@ -65,10 +65,13 @@ const jornadaActualTenantMock = vi.fn(async (...args: unknown[]) => {
   return "2026-06-15";
 });
 
+vi.mock("@/modules/auth/application/en-tx/bloqueo-password", () => ({
+  registrarFallaPasswordEnTx: (...args: unknown[]) => registrarFallaMock(...args),
+  registrarExitoPasswordEnTx: (...args: unknown[]) => registrarExitoMock(...args),
+}));
+
 vi.mock("@/modules/archivo/infrastructure/archivo-repository", () => ({
   cargarUsuarioParaPasswordDestruccion: (...args: unknown[]) => cargarUsuarioMock(...args),
-  registrarFallaPasswordDestruccion: (...args: unknown[]) => registrarFallaMock(...args),
-  registrarExitoPasswordDestruccion: (...args: unknown[]) => registrarExitoMock(...args),
   lockLoteParaAccion: (...args: unknown[]) => lockLoteParaAccionMock(...args),
   solicitarDestruccionDb: (...args: unknown[]) => solicitarDestruccionDbMock(...args),
   autorizarDestruccionDb: (...args: unknown[]) => autorizarDestruccionDbMock(...args),

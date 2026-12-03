@@ -35,10 +35,13 @@ vi.mock("@/modules/cierres/infrastructure/cierre-repository", () => ({
   marcarCierreImpreso: vi.fn(async () => false),
 }));
 
+vi.mock("@/modules/auth/application/en-tx/bloqueo-password", () => ({
+  registrarFallaPasswordEnTx: vi.fn(async () => undefined),
+  registrarExitoPasswordEnTx: vi.fn(async () => undefined),
+}));
+
 vi.mock("@/modules/cierres/infrastructure/password-firma-repository", () => ({
   cargarUsuarioParaPasswordFirma: vi.fn(async () => ({ passwordHash: "hash", estado: "ACTIVO", intentosFallidos: 0, bloqueadoHasta: null })),
-  registrarFallaPasswordFirma: vi.fn(async () => undefined),
-  registrarExitoPasswordFirma: vi.fn(async () => undefined),
 }));
 
 vi.mock("@/modules/cierres/infrastructure/referencias-repository", () => ({

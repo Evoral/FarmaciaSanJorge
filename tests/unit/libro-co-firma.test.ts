@@ -56,11 +56,13 @@ const recordCoFirmaSuccessMock = vi.fn(async (...args: unknown[]) => {
   void args;
   return undefined;
 });
+vi.mock("@/modules/auth/application/en-tx/bloqueo-password", () => ({
+  registrarFallaPasswordEnTx: (...args: unknown[]) => recordCoFirmaFailureMock(...args),
+  registrarExitoPasswordEnTx: (...args: unknown[]) => recordCoFirmaSuccessMock(...args),
+}));
 vi.mock("@/modules/libro/infrastructure/co-firma-repository", () => ({
   resolveDtCandidato: (...args: unknown[]) => resolveDtCandidatoMock(...args),
   esDtVigenteHoy: (...args: unknown[]) => esDtVigenteHoyMock(...args),
-  recordCoFirmaFailure: (...args: unknown[]) => recordCoFirmaFailureMock(...args),
-  recordCoFirmaSuccess: (...args: unknown[]) => recordCoFirmaSuccessMock(...args),
 }));
 
 const { verificarCoFirmaDtLibroCommand, CO_FIRMA_LIBRO_GENERIC_ERROR } = await import("@/modules/libro/application/verificar-co-firma-dt");

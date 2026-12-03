@@ -13,7 +13,8 @@ import { verifyPassword } from "@/modules/auth/domain/password";
 import { AUTH_POLICY } from "@/shared/auth/policy";
 import { record as auditRecord, TipoAccion } from "@/shared/audit";
 import { decideCoFirma } from "../domain/co-firma";
-import { resolveDtCandidato, esDtVigenteHoy, recordCoFirmaFailure, recordCoFirmaSuccess } from "../infrastructure/co-firma-repository";
+import { registrarFallaPasswordEnTx, registrarExitoPasswordEnTx } from "@/modules/auth/application/en-tx/bloqueo-password";
+import { resolveDtCandidato, esDtVigenteHoy } from "../infrastructure/co-firma-repository";
 
 export const CO_FIRMA_GENERIC_ERROR = "No se pudo validar la contraseña del Director Técnico. Verificá el usuario y la contraseña, o que la designación esté vigente.";
 
@@ -60,13 +61,13 @@ export async function verificarCoFirmaDtEnTx(
   });
 
   if (decision === "OK") {
-    await recordCoFirmaSuccess(tx, candidate!.usuarioId);
+    await registrarExitoPasswordEnTx(tx, candidate!.usuarioId);
     return { ok: true, dtUsuarioId: candidate!.usuarioId };
   }
 
   // Only a wrong password for a live DT counts toward lockout (same as login).
   if (decision === "PASSWORD_INCORRECTA" && candidate) {
-    await recordCoFirmaFailure(tx, candidate.usuarioId, {
+    await registrarFallaPasswordEnTx(tx, candidate.usuarioId, {
       maxIntentos: AUTH_POLICY.maxFailedLoginAttempts,
       bloqueadoHasta: new Date(now.getTime() + AUTH_POLICY.lockoutMinutes * 60 * 1000),
     });

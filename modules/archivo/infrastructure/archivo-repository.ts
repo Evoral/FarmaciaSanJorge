@@ -67,27 +67,6 @@ export async function cargarUsuarioParaPasswordDestruccion(tx: Prisma.Transactio
   });
 }
 
-export interface PoliticaBloqueo {
-  maxIntentos: number;
-  bloqueadoHasta: Date;
-}
-
-/** Atomic increment to avoid lost-update races on concurrent failed attempts. */
-export async function registrarFallaPasswordDestruccion(tx: Prisma.TransactionClient, usuarioId: string, politica: PoliticaBloqueo): Promise<number> {
-  const rows = await tx.$queryRaw<{ intentos_fallidos: number }[]>`
-    UPDATE fsj.usuario
-    SET intentos_fallidos = intentos_fallidos + 1,
-        bloqueado_hasta = CASE WHEN intentos_fallidos + 1 >= ${politica.maxIntentos} THEN ${politica.bloqueadoHasta}::timestamptz ELSE NULL END
-    WHERE id = ${usuarioId}::uuid
-    RETURNING intentos_fallidos
-  `;
-  return rows[0]?.intentos_fallidos ?? 0;
-}
-
-export async function registrarExitoPasswordDestruccion(tx: Prisma.TransactionClient, usuarioId: string, now: Date): Promise<void> {
-  await tx.usuario.update({ where: { id: usuarioId }, data: { intentosFallidos: 0, bloqueadoHasta: null, ultimoAcceso: now } });
-}
-
 export interface RecetaElegibleRow {
   id: string;
   numeroInterno: string;

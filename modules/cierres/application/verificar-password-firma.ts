@@ -11,7 +11,8 @@ import { AUTH_POLICY } from "@/shared/auth/policy";
 import { record as auditRecord } from "@/shared/audit";
 import { verifyPassword } from "@/modules/auth/domain/password";
 import { decideLogin } from "@/modules/auth/domain/login-policy";
-import { cargarUsuarioParaPasswordFirma, registrarFallaPasswordFirma, registrarExitoPasswordFirma } from "../infrastructure/password-firma-repository";
+import { registrarFallaPasswordEnTx, registrarExitoPasswordEnTx } from "@/modules/auth/application/en-tx/bloqueo-password";
+import { cargarUsuarioParaPasswordFirma } from "../infrastructure/password-firma-repository";
 
 const verificarPasswordFirmaInput = z.object({ password: z.string().min(1, "Ingresá tu contraseña.") });
 
@@ -42,13 +43,13 @@ export const verificarPasswordFirmaCommand = defineCommand<VerificarPasswordFirm
     const decision = decideLogin({ found: true, estado: usuario.estado, bloqueadoHasta: usuario.bloqueadoHasta, passwordMatches, now });
 
     if (decision === "OK") {
-      await registrarExitoPasswordFirma(tx, session.usuario.id, now);
+      await registrarExitoPasswordEnTx(tx, session.usuario.id);
       const output: VerificarPasswordFirmaOutput = { ok: true };
       return { output };
     }
 
     if (decision === "WRONG_PASSWORD") {
-      const intentosFallidos = await registrarFallaPasswordFirma(tx, session.usuario.id, {
+      const intentosFallidos = await registrarFallaPasswordEnTx(tx, session.usuario.id, {
         maxIntentos: AUTH_POLICY.maxFailedLoginAttempts,
         bloqueadoHasta: new Date(now.getTime() + AUTH_POLICY.lockoutMinutes * 60 * 1000),
       });

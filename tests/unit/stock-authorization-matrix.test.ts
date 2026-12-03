@@ -103,6 +103,11 @@ vi.mock("@/modules/stock/infrastructure/alertas-queries", () => ({
   alertasVencidasConSaldo: vi.fn(async () => []),
 }));
 
+vi.mock("@/modules/auth/application/en-tx/bloqueo-password", () => ({
+  registrarFallaPasswordEnTx: vi.fn(async () => undefined),
+  registrarExitoPasswordEnTx: vi.fn(async () => undefined),
+}));
+
 export const esDtVigenteHoyMock = vi.fn(async () => true);
 vi.mock("@/modules/stock/infrastructure/co-firma-repository", () => ({
   listDtVigentesParaCoFirma: vi.fn(async () => []),
@@ -114,8 +119,6 @@ vi.mock("@/modules/stock/infrastructure/co-firma-repository", () => ({
     bloqueadoHasta: null,
   })),
   esDtVigenteHoy: esDtVigenteHoyMock,
-  recordCoFirmaFailure: vi.fn(async () => undefined),
-  recordCoFirmaSuccess: vi.fn(async () => undefined),
 }));
 
 vi.mock("@/modules/auth/domain/password", () => ({

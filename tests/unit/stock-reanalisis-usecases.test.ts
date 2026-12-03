@@ -142,11 +142,14 @@ vi.mock("@/modules/stock/infrastructure/ingreso-repository", () => ({
   insertAsientoContralorStock: vi.fn(),
 }));
 
+vi.mock("@/modules/auth/application/en-tx/bloqueo-password", () => ({
+  registrarFallaPasswordEnTx: recordCoFirmaFailureMock,
+  registrarExitoPasswordEnTx: recordCoFirmaSuccessMock,
+}));
+
 vi.mock("@/modules/stock/infrastructure/co-firma-repository", () => ({
   resolveDtCandidato: resolveDtCandidatoMock,
   esDtVigenteHoy: esDtVigenteHoyMock,
-  recordCoFirmaFailure: recordCoFirmaFailureMock,
-  recordCoFirmaSuccess: recordCoFirmaSuccessMock,
 }));
 
 vi.mock("@/modules/stock/infrastructure/elaboracion-lote-repository", () => ({
