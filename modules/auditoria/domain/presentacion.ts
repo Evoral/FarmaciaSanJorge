@@ -14,6 +14,7 @@ export interface EntidadInfo {
 export const ENTIDADES: Readonly<Record<string, EntidadInfo>> = {
   acceso: { nombre: "operación sin permiso", articulo: "una" },
   accion_con_pin: { nombre: "configuración de PIN por acción", articulo: "la" },
+  metodo_verificacion_habilitado: { nombre: "configuración de métodos de verificación", articulo: "la" },
   asiento_contralor: { nombre: "asiento del libro contralor", articulo: "el" },
   asiento_historico: { nombre: "asiento histórico", articulo: "el" },
   asiento_recetario: { nombre: "asiento del libro recetario", articulo: "el" },
