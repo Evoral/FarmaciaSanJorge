@@ -404,7 +404,7 @@ configura desde «Mi cuenta» con su propio usuario; nadie más lo conoce.
 
 **Dos usuarios de la misma farmacia nunca comparten PIN** (decisión del usuario 2026-10-26). Como el PIN se guarda
 con hash argon2 (con sal), no hay índice único: al elegirlo se verifica contra el hash de cada otro usuario de la
-farmacia (`modules/auth/application/pin-disponible.ts`, en «Mi cuenta» y en el paso obligatorio), bajo un lock
+farmacia (`modules/auth/application/verificacion/metodos/pin.ts`, en «Mi cuenta» y en el paso obligatorio), bajo un lock
 consultivo por farmacia para que dos altas simultáneas no elijan el mismo. El error no dice que el PIN es de otro:
 «Ese PIN no se puede usar. Elegí otro.». Riesgo aceptado: el rechazo revela que ese PIN está en uso, así que probando
 PINs en «Mi cuenta» se puede armar la lista de los ocupados (el intento contra un compañero sigue limitado por S8 y
@@ -420,9 +420,9 @@ queda auditado por S9).
 | S4 | Atribución: el handler recibe al empleado como `session.usuario`, así que `registrada_por_id`, `preparada_por_id`, `entregada_por_id`, `registrado_por_id`, etc. y `registro_auditoria.usuario_id` son suyos. | `resolverActor`. Ningún handler cambió. |
 | S5 | Toda fila de auditoría a nombre del empleado lleva `contexto.terminal = { usuarioId, usuario, sesionId }` (la cuenta de sector) y `contexto.verificacion` (`"PIN"`). | `shared/audit/index.ts`; visible en `/auditoria`. |
 | S6 | Una acción **sin PIN** en una cuenta de sector queda a nombre de la cuenta del sector (decisión explícita para el mostrador). | `resolverActor`. |
-| S7 | Puede ser empleado ("operador") un usuario `ACTIVO` de la farmacia que no sea cuenta de sector ni el usuario técnico, y que tenga PIN y no tenga un cambio de contraseña temporal pendiente (`debeCambiarPassword`, ver `openspec/specs/contrasena-temporal/spec.md`). | `loadPinHashesDeOperadores` (`modules/auth/infrastructure/usuario-repository.ts`, solo esos candidatos), `decideCandidatoOperador` (`modules/auth/domain/operador-policy.ts`) sobre el identificado. |
-| S8 | El empleado se identifica **solo con su PIN**, sin selector: se compara contra el hash de cada operador posible (S7) y debe coincidir con exactamente uno. Un PIN rechazado no suma intentos ni bloquea nada: es un identificador (decisión 2026-10-28). | `identificador-pin.ts`; `verificar-operador.ts`. |
-| S9 | Cada identificación rechazada se audita (`entidad = operador`, acción `AUTORIZAR`) a nombre de la cuenta de sector y apuntando a ella (no hay usuario elegido). El PIN nunca se registra. | `verificar-operador.ts`. |
+| S7 | Puede ser empleado ("operador") un usuario `ACTIVO` de la farmacia que no sea cuenta de sector ni el usuario técnico, y que tenga PIN y no tenga un cambio de contraseña temporal pendiente (`debeCambiarPassword`, ver `openspec/specs/contrasena-temporal/spec.md`). | `loadPinHashesDeOperadores` (`modules/auth/infrastructure/verificacion/fuente-pin.ts`, solo esos candidatos), `decideCandidatoOperador` (`modules/auth/domain/operador-policy.ts`) sobre el identificado. |
+| S8 | El empleado se identifica **solo con su PIN**, sin selector: se compara contra el hash de cada operador posible (S7) y debe coincidir con exactamente uno. Un PIN rechazado no suma intentos ni bloquea nada: es un identificador (decisión 2026-10-28). | `verificacion/identificacion-por-codigo.ts`; `verificacion/verificar-operador.ts`. |
+| S9 | Cada identificación rechazada se audita (`entidad = operador`, acción `AUTORIZAR`) a nombre de la cuenta de sector y apuntando a ella (no hay usuario elegido). El PIN nunca se registra. | `verificacion/verificar-operador.ts`. |
 | S10 | Una cuenta de sector nunca tiene `ADMINISTRADOR` ni `DIRECTOR_TECNICO` (y por eso nunca puede ser designada DT), y nunca conserva los permisos de `PERMISOS_VEDADOS_A_SECTOR`, diga lo que diga su rol. | `crearUsuario`; INV-SEC-001; `permisosEfectivos` (`modules/auth/domain/permisos.ts`). |
 | S11 | Ningún acto pide reautenticación con contraseña (decisión 2026-10-21; la excepción es `reanclarLibro`, que solo hace el DT): en una cuenta de sector el PIN del empleado identifica al que actúa, y no se le pide además la contraseña de la cuenta. | `defineCommand`. |
 | S12 | Las consultas nunca piden PIN. Una sesión individual nunca pide PIN de empleado ni reautenticación con contraseña: la propia sesión identifica a quien actúa. Solo se pide la contraseña **del DT** donde el DT autoriza (co-firma de ajustes y anulaciones, firma de cierre, destrucción de archivo), sea cual sea el perfil de quien opera. | `defineQuery`; `resolverActor`. |
@@ -466,18 +466,19 @@ el conjunto antes y después) y rige desde la próxima acción de cada cuenta de
 
 ## Verificación (preparada para biometría)
 
-`modules/auth/domain/verificacion-identidad.ts` define el contrato: `MetodoVerificacion`, la unión discriminada
+`modules/auth/domain/verificacion/{metodo,catalogo}.ts` definen el contrato y el catálogo: `MetodoVerificacion`, la unión discriminada
 `PruebaDeIdentidad` y la interfaz `IdentificadorDeEmpleado`: la prueba sola dice quién es, como lo haría una huella o
-un rostro. Hoy hay una implementación, `identificador-pin.ts`.
+un rostro. Hoy hay una implementación, `verificacion/identificacion-por-codigo.ts` con `fuente-pin.ts`.
 
-Agregar un método (WebAuthn, huella): una variante más de `PruebaDeIdentidad`, un identificador más en `IDENTIFICADORES`
-(`modules/auth/application/verificar-operador.ts`) y su entrada en el diálogo. El pipeline, la auditoría
-(`contexto.verificacion` registra el método) y los comandos no cambian.
+Agregar un método (WebAuthn, huella): una variante más de `PruebaDeIdentidad`, un archivo por capa
+(`domain/verificacion/metodos`, `application/verificacion/metodos`, `ui/verificacion/metodos`) y su entrada en
+`catalogo.ts`, `registro.ts` (servidor) y `registro.ts` (cliente). El pipeline, la auditoría (`contexto.verificacion`
+registra el método) y los comandos no cambian.
 
 ## Cómo viaja la credencial
 
 1. El formulario envía; si la acción pide PIN se abre el diálogo «¿Quién realiza esta acción?»
-   (`modules/operadores/ui/operador-provider.tsx`), que agrega `operadorPin` al mismo `FormData`
+   (`modules/auth/ui/verificacion/dialogo-operador.tsx`, montado por `modules/operadores/ui/operador-provider.tsx`), que agrega `operadorPin` al mismo `FormData`
    (`shared/ui/use-form-submit.ts`). Lo que el usuario cargó no se pierde. El formulario que declara su `accion`
    lo abre antes del primer envío; el que no, lo abre cuando el servidor responde `operador-required`.
 2. La Server Action envuelve su cuerpo en `conOperador(formData, …)` (`shared/auth/operador-context.ts`), que deja
@@ -516,11 +517,13 @@ en una cuenta de sector el comando se rechaza con un mensaje claro: nunca se atr
 
 ## Código
 
-- Dominio y verificación: `modules/auth/domain/{permisos,session,verificacion-identidad,operador-policy}.ts`,
-  `modules/auth/application/{verificar-operador,identificador-pin,validate-session}.ts`.
+- Dominio y verificación: `modules/auth/domain/{permisos,session,operador-policy}.ts`,
+  `modules/auth/domain/verificacion/{metodo,catalogo}.ts`,
+  `modules/auth/application/validate-session.ts`,
+  `modules/auth/application/verificacion/{verificar-operador,identificacion-por-codigo,registro}.ts`.
 - Pipeline: `shared/usecase.ts` (`resolverActor`), `shared/auth/{operador,operador-context,operador-campos}.ts`,
   `shared/audit/index.ts`.
-- Configuración y diálogo del PIN: `modules/operadores/`.
+- Configuración y diálogo del PIN: `modules/operadores/` y `modules/auth/ui/verificacion/`.
 - Tests: `tests/unit/cuentas-de-sector-*.test.ts`, `tests/unit/contrasena-temporal-operadores.test.ts`,
   `tests/unit/usecase-registry-all-modules.test.ts`,
   `tests/db/auth-permisos.test.ts` (plantilla de roles).

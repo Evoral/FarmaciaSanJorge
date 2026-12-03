@@ -22,7 +22,11 @@ the 2026-10-21 decision).
 work area, WHO is acting. `operador-context.ts` carries the credential a Server
 Action received (`conOperador(formData, ...)`) to the use-case pipeline for the
 duration of the request; `operador.ts` is the facade over the verification in
-`modules/auth`; `operador-campos.ts` holds the form field names (client-safe).
+`modules/auth`; `operador-campos.ts` derives the form field names and log-redaction keys from `modules/auth/domain/verificacion/catalogo.ts` (client-safe).
+
+### Adding a verification method
+
+Add one file per layer (`modules/auth/domain/verificacion/metodos/`, `modules/auth/application/verificacion/metodos/`, `modules/auth/ui/verificacion/metodos/`, plus a source in `modules/auth/infrastructure/verificacion/` if it stores elsewhere) and one line in `catalogo.ts`, `registro.ts` (server), and `registro.ts` (client).
 
 ## Login
 
