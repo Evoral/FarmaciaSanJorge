@@ -7,6 +7,7 @@ import { reactivarUsuario } from "@/modules/usuarios/application/reactivar-usuar
 import { darDeBajaUsuario } from "@/modules/usuarios/application/dar-de-baja-usuario";
 import { restablecerCredencial } from "@/modules/usuarios/application/restablecer-credencial";
 import { restablecerPin } from "@/modules/usuarios/application/restablecer-pin";
+import { eliminarHuellaUsuario } from "@/modules/usuarios/application/eliminar-huella";
 import { StepUpRequiredError } from "@/shared/errors";
 import { actionError } from "@/shared/ui/action-error";
 import type { UsuarioActionState } from "@/modules/usuarios/ui/action-state";
@@ -107,5 +108,14 @@ export async function restablecerPinAction(_prevState: UsuarioActionState, formD
     return { status: "success", message: "PIN restablecido." };
   } catch (error) {
     return fromError(error, "No se pudo restablecer el PIN.");
+  }
+}
+
+export async function eliminarHuellaAction(_prevState: UsuarioActionState, formData: FormData): Promise<UsuarioActionState> {
+  try {
+    await eliminarHuellaUsuario({ usuarioId: String(formData.get("usuarioId") ?? "") });
+    return { status: "success", message: "Huella eliminada." };
+  } catch (error) {
+    return fromError(error, "No se pudo eliminar la huella.");
   }
 }

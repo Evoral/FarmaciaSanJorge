@@ -17,6 +17,7 @@ import { listRolesAsignables } from "@/modules/usuarios/application/list-roles-a
 import { EstadoAcciones } from "@/modules/usuarios/ui/estado-acciones";
 import { RestablecerCredencial } from "@/modules/usuarios/ui/restablecer-credencial";
 import { RestablecerPin } from "@/modules/usuarios/ui/restablecer-pin";
+import { EliminarHuella } from "@/modules/usuarios/ui/eliminar-huella";
 import { PageHeader } from "@/shared/ui/page-header";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { Pagination } from "@/shared/ui/pagination";
@@ -133,6 +134,20 @@ export default async function UsuarioDetallePage({ params, searchParams }: Usuar
                 {usuario.pinConfigurado ? (
                   <div className="panel-body">
                     <RestablecerPin usuarioId={usuario.id} />
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+
+            {muestraPin ? (
+              <section className="panel" aria-labelledby="huella-heading">
+                <div className="panel-header">
+                  <h2 id="huella-heading">Huella</h2>
+                  <p>{usuario.tieneHuella ? "Registrada" : "Sin registrar"}</p>
+                </div>
+                {usuario.tieneHuella ? (
+                  <div className="panel-body">
+                    <EliminarHuella usuarioId={usuario.id} />
                   </div>
                 ) : null}
               </section>

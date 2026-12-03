@@ -2,16 +2,26 @@
 
 /** Client forms of `/cuenta`: cleared explicitly only on success; PIN panel hidden for cuentas de sector. */
 import { useActionState, useEffect, useRef, useState, type RefObject } from "react";
-import { CircleAlert, CircleCheck, KeyRound, ShieldCheck } from "lucide-react";
-import { cambiarPasswordAction, configurarPinAction, type CambiarPasswordFormState, type PinFormState } from "./actions";
+import { CircleAlert, CircleCheck, Fingerprint, KeyRound, ShieldCheck } from "lucide-react";
+import {
+  cambiarPasswordAction,
+  configurarPinAction,
+  registrarHuellaAction,
+  type CambiarPasswordFormState,
+  type HuellaFormState,
+  type PinFormState,
+} from "./actions";
 import { NewPasswordFields } from "@/modules/auth/ui/new-password-fields";
 import { NewPinFields } from "@/modules/auth/ui/new-pin-fields";
+import { HUELLA_LONGITUD_MAXIMA } from "@/modules/auth/domain/verificacion/metodos/huella";
 import { AUTH_POLICY } from "@/shared/auth/policy";
+import { CodigoLectorInput } from "@/shared/ui/codigo-lector-input";
 import { useFormSubmit } from "@/shared/ui/use-form-submit";
 import { PasswordInput } from "@/shared/ui/password-input";
 
 const initialState: CambiarPasswordFormState = { message: null, success: false };
 const initialPinState: PinFormState = { message: null, success: false };
+const initialHuellaState: HuellaFormState = { message: null, success: false };
 
 function SubmitButton({ label, pendingLabel, pending, className, disabled = false }: { label: string; pendingLabel?: string; pending: boolean; className?: string; disabled?: boolean }) {
   return (
@@ -82,7 +92,75 @@ function PinSection() {
   );
 }
 
-export function CuentaForms({ mostrarPin }: { mostrarPin: boolean }) {
+function HuellaSection({ tieneHuella }: { tieneHuella: boolean }) {
+  const [state, formAction, pending] = useActionState(registrarHuellaAction, initialHuellaState);
+  const { onSubmit } = useFormSubmit(formAction);
+  const messageRef = useRef<HTMLParagraphElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (state.message) {
+      messageRef.current?.focus();
+      if (state.success) formRef.current?.reset();
+    }
+  }, [state]);
+
+  return (
+    <section className="panel" aria-labelledby="huella-heading">
+      <div className="panel-header flex items-start gap-3">
+        <span className="tone-tile" aria-hidden>
+          <Fingerprint />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="huella-heading">Huella</h2>
+            <span className={tieneHuella ? "badge badge-success" : "badge"}>{tieneHuella ? "Registrada" : "Sin registrar"}</span>
+          </div>
+          <p>Pasá tu dedo por el lector para registrar o reemplazar tu código de huella en las cuentas de sector.</p>
+        </div>
+      </div>
+
+      <div className="panel-body flex flex-col gap-6">
+        <form ref={formRef} action={formAction} onSubmit={onSubmit} noValidate className="@container flex flex-col gap-4">
+          <div className="field">
+            <label htmlFor="huellaPasswordActual" className="field-label">
+              Contraseña actual
+            </label>
+            <PasswordInput
+              id="huellaPasswordActual"
+              name="passwordActual"
+              required
+              autoComplete="current-password"
+              aria-invalid={state.fields?.includes("passwordActual") ? true : undefined}
+              className="input"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="huellaCodigo" className="field-label">
+              Código de huella
+            </label>
+            <CodigoLectorInput
+              id="huellaCodigo"
+              name="huella"
+              required
+              maxLength={HUELLA_LONGITUD_MAXIMA}
+              aria-invalid={state.fields?.includes("huella") ? true : undefined}
+            />
+          </div>
+
+          <Mensaje state={state} messageRef={messageRef} />
+
+          <div>
+            <SubmitButton label={tieneHuella ? "Reemplazar huella" : "Registrar huella"} pending={pending} />
+          </div>
+        </form>
+      </div>
+    </section>
+  );
+}
+
+export function CuentaForms({ mostrarPin, tieneHuella }: { mostrarPin: boolean; tieneHuella: boolean }) {
   // Controlled fields (NewPasswordFields too) so a rejected change keeps what the user typed; cleared only on success.
   const [actual, setActual] = useState("");
   const [fieldsKey, setFieldsKey] = useState(0);
@@ -144,6 +222,7 @@ export function CuentaForms({ mostrarPin }: { mostrarPin: boolean }) {
       </section>
 
       {mostrarPin ? <PinSection /> : null}
+      {mostrarPin ? <HuellaSection tieneHuella={tieneHuella} /> : null}
     </div>
   );
 }
