@@ -48,7 +48,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@fission-ai/openspec": "1.16.1",
+    "@fission-ai/openspec": "2.3.0",
     "@playwright/test": "^1.65.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^24.19.2",
