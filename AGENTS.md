@@ -30,6 +30,7 @@ Single source of truth for every coding agent (`CLAUDE.md` only imports this fil
 - **App boundary:** `app/**` reaches a module only through its `application/` use cases.
 - **Use cases:** defined via `defineCommand` / `defineQuery` (`shared/usecase.ts`), which guarantee `requireSession → authorize → zod → withTenantTransaction → audit`. Never open a tenant transaction directly.
 - **Owner writes:** a table is written only by its owner module. Another module that needs that write inside its own transaction calls the owner's `application/en-tx/<operacion>.ts`; never copy it.
+- **Reuse before writing:** follow the patterns of the nearest existing module and reuse `shared/` (catalog: `.agents/skills/fsj-ui-screen/references/catalogo.md`); a new pattern needs a reason stated in the change.
 - **Money & quantities:** use `decimal.js` (`shared/decimal`), never JS `number` arithmetic.
 - **Migrations:** every schema change adds a migration in `prisma/migrations/` plus `prisma/rollbacks/<migration>.down.sql`. Applied migrations are never edited, not even comments.
 - **Secrets & roles:** `DIRECT_URL` (owner, bypasses RLS) is read only by `scripts/` and `prisma.config.ts`, never runtime code or `shared/env.ts`.
