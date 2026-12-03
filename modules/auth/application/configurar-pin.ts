@@ -9,7 +9,7 @@ import { DomainError } from "@/shared/errors";
 import { validatePin } from "../domain/pin";
 import { hashPassword, verifyPassword } from "../domain/password";
 import { loadEsSoloAdministrador, loadUsuarioParaPassword, setPinHash } from "../infrastructure/usuario-repository";
-import { assertPinDisponible } from "./pin-disponible";
+import { assertPinDisponible } from "./verificacion/metodos/pin";
 
 const configurarPinInput = z
   .object({

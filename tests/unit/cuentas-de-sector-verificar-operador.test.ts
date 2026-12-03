@@ -55,11 +55,17 @@ const loadPinHashesDeOperadoresMock = vi.fn(async (...args: unknown[]): Promise<
   void args;
   return [];
 });
-vi.mock("@/modules/auth/infrastructure/usuario-repository", () => ({
-  loadPinHashesDeOperadores: (...args: unknown[]) => loadPinHashesDeOperadoresMock(...args),
+vi.mock("@/modules/auth/infrastructure/verificacion/fuente-pin", () => ({
+  fuentePin: {
+    candidatos: async (tx: unknown, tenantId: string) => {
+      const rows = await loadPinHashesDeOperadoresMock(tx, tenantId);
+      return rows.map((row) => ({ usuarioId: row.id, hash: row.pinHash }));
+    },
+    hashesDeOtros: vi.fn(async () => []),
+  },
 }));
 
-const { verificarOperadorEnTx, MENSAJE_OPERADOR_RECHAZADO } = await import("@/modules/auth/application/verificar-operador");
+const { verificarOperadorEnTx, MENSAJE_OPERADOR_RECHAZADO } = await import("@/modules/auth/application/verificacion/verificar-operador");
 
 const TENANT_ID = "11111111-1111-1111-1111-111111111111";
 const OTRO_TENANT_ID = "99999999-9999-4999-a999-999999999999";
@@ -152,8 +158,8 @@ describe("reglas puras", () => {
 
 describe("loadPinHashesDeOperadores (candidate query)", () => {
   it("candidate query excludes debeCambiarPassword/inactive/sector/técnico (assert the findMany where)", async () => {
-    const { loadPinHashesDeOperadores } = await vi.importActual<typeof import("@/modules/auth/infrastructure/usuario-repository")>(
-      "@/modules/auth/infrastructure/usuario-repository",
+    const { loadPinHashesDeOperadores } = await vi.importActual<typeof import("@/modules/auth/infrastructure/verificacion/fuente-pin")>(
+      "@/modules/auth/infrastructure/verificacion/fuente-pin",
     );
 
     const findMany = vi.fn().mockResolvedValue([

@@ -9,7 +9,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Prisma } from "@/generated/prisma/client";
 import { ValidationError } from "@/shared/errors";
-import { assertPinDisponible, MENSAJE_PIN_NO_DISPONIBLE } from "@/modules/auth/application/pin-disponible";
+import { assertPinDisponible, MENSAJE_PIN_NO_DISPONIBLE } from "@/modules/auth/application/verificacion/metodos/pin";
 
 const verifyPasswordMock = vi.fn();
 vi.mock("@/modules/auth/domain/password", () => ({
@@ -17,11 +17,14 @@ vi.mock("@/modules/auth/domain/password", () => ({
 }));
 
 const loadPinHashesDeOtrosMock = vi.fn();
-vi.mock("@/modules/auth/infrastructure/usuario-repository", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/modules/auth/infrastructure/usuario-repository")>();
+vi.mock("@/modules/auth/infrastructure/verificacion/fuente-pin", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/auth/infrastructure/verificacion/fuente-pin")>();
   return {
     ...actual,
-    loadPinHashesDeOtros: (...args: unknown[]) => loadPinHashesDeOtrosMock(...args),
+    fuentePin: {
+      ...actual.fuentePin,
+      hashesDeOtros: (...args: unknown[]) => loadPinHashesDeOtrosMock(...args),
+    },
   };
 });
 
@@ -89,8 +92,8 @@ describe("loadPinHashesDeOtros (usuario-repository)", () => {
     } as unknown as Prisma.TransactionClient;
 
     const { loadPinHashesDeOtros: realLoadPinHashesDeOtros } = await vi.importActual<
-      typeof import("@/modules/auth/infrastructure/usuario-repository")
-    >("@/modules/auth/infrastructure/usuario-repository");
+      typeof import("@/modules/auth/infrastructure/verificacion/fuente-pin")
+    >("@/modules/auth/infrastructure/verificacion/fuente-pin");
 
     const result = await realLoadPinHashesDeOtros(fakeTx, TENANT_ID, USUARIO_ID);
 

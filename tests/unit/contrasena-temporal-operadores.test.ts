@@ -37,11 +37,17 @@ const loadPinHashesDeOperadoresMock = vi.fn(async (...args: unknown[]): Promise<
   void args;
   return [];
 });
-vi.mock("@/modules/auth/infrastructure/usuario-repository", () => ({
-  loadPinHashesDeOperadores: (...args: unknown[]) => loadPinHashesDeOperadoresMock(...args),
+vi.mock("@/modules/auth/infrastructure/verificacion/fuente-pin", () => ({
+  fuentePin: {
+    candidatos: async (tx: unknown, tenantId: string) => {
+      const rows = await loadPinHashesDeOperadoresMock(tx, tenantId);
+      return rows.map((row) => ({ usuarioId: row.id, hash: row.pinHash }));
+    },
+    hashesDeOtros: vi.fn(async () => []),
+  },
 }));
 
-const { verificarOperadorEnTx, MENSAJE_OPERADOR_RECHAZADO } = await import("@/modules/auth/application/verificar-operador");
+const { verificarOperadorEnTx, MENSAJE_OPERADOR_RECHAZADO } = await import("@/modules/auth/application/verificacion/verificar-operador");
 
 const TENANT_ID = "11111111-1111-1111-1111-111111111111";
 const SECTOR_ID = "22222222-2222-4222-a222-222222222222";

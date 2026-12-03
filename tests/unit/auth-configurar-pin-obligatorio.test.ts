@@ -51,11 +51,16 @@ vi.mock("@/modules/auth/infrastructure/usuario-repository", () => ({
   loadUsuarioParaPassword: (...args: unknown[]) => loadUsuarioParaPasswordMock(...args),
   loadEsSoloAdministrador: (...args: unknown[]) => loadEsSoloAdministradorMock(...args),
   setPinHash: (...args: unknown[]) => setPinHashMock(...args),
-  loadPinHashesDeOtros: (...args: unknown[]) => loadPinHashesDeOtrosMock(...args),
+}));
+vi.mock("@/modules/auth/infrastructure/verificacion/fuente-pin", () => ({
+  fuentePin: {
+    candidatos: vi.fn(async () => []),
+    hashesDeOtros: (...args: unknown[]) => loadPinHashesDeOtrosMock(...args),
+  },
 }));
 
 const { configurarPinObligatorioCommand } = await import("@/modules/auth/application/configurar-pin-obligatorio");
-const { MENSAJE_PIN_NO_DISPONIBLE } = await import("@/modules/auth/application/pin-disponible");
+const { MENSAJE_PIN_NO_DISPONIBLE } = await import("@/modules/auth/application/verificacion/metodos/pin");
 
 const TENANT_ID = "11111111-1111-1111-1111-111111111111";
 const USUARIO_ID = "22222222-2222-2222-2222-222222222222";
