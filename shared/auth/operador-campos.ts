@@ -17,7 +17,7 @@ export const CAMPOS_DE_OPERADOR: readonly string[] = Object.values(METODOS).flat
 );
 
 export function camposDeOperador(metodo: string | undefined): string[] {
-  const descripcion = metodo && metodo in METODOS ? METODOS[metodo as MetodoVerificacion] : METODOS[METODO_POR_DEFECTO];
+  const descripcion = metodo && Object.hasOwn(METODOS, metodo) ? METODOS[metodo as MetodoVerificacion] : METODOS[METODO_POR_DEFECTO];
   return descripcion.claves.map(campoDeOperador);
 }
 
