@@ -54,9 +54,14 @@ const listMetodosCredencialMock = vi.fn(async (...args: unknown[]): Promise<stri
   void args;
   return [];
 });
+const deleteCredencialMock = vi.fn(async (...args: unknown[]) => {
+  void args;
+  return 1;
+});
 vi.mock("@/modules/auth/infrastructure/verificacion/credencial-operador-repository", () => ({
   upsertCredencialOperador: (...args: unknown[]) => upsertCredencialMock(...args),
   listMetodosCredencialUsuario: (...args: unknown[]) => listMetodosCredencialMock(...args),
+  deleteCredencialOperador: (...args: unknown[]) => deleteCredencialMock(...args),
 }));
 
 const loadCredencialHashesDeOtrosMock = vi.fn(async (...args: unknown[]): Promise<string[]> => {
@@ -79,18 +84,14 @@ const loadUsuarioParaRestablecerPinMock = vi.fn(async (...args: unknown[]): Prom
   void args;
   return null;
 });
-const eliminarCredencialHuellaMock = vi.fn(async (...args: unknown[]) => {
-  void args;
-  return 1;
-});
 vi.mock("@/modules/usuarios/infrastructure/usuario-repository", () => ({
   loadUsuarioParaRestablecerPin: (...args: unknown[]) => loadUsuarioParaRestablecerPinMock(...args),
-  eliminarCredencialHuellaDeUsuario: (...args: unknown[]) => eliminarCredencialHuellaMock(...args),
 }));
 
-const { registrarHuellaCommand } = await import("@/modules/auth/application/verificacion/registrar-huella");
-const { getEstadoHuellaQuery } = await import("@/modules/auth/application/verificacion/estado-huella");
-const { eliminarHuellaUsuarioCommand } = await import("@/modules/usuarios/application/eliminar-huella");
+const { registrarCredencialOperadorCommand, metodosConCredencialQuery } = await import(
+  "@/modules/auth/application/verificacion/credenciales-usuario"
+);
+const { eliminarCredencialOperadorCommand } = await import("@/modules/usuarios/application/eliminar-credencial-operador");
 
 const TENANT_ID = "11111111-1111-1111-1111-111111111111";
 const USUARIO_ID = "22222222-2222-4222-a222-222222222222";
@@ -120,6 +121,7 @@ beforeEach(() => {
   loadEsSoloAdministradorMock.mockReset().mockResolvedValue(false);
   upsertCredencialMock.mockReset().mockResolvedValue(undefined);
   listMetodosCredencialMock.mockReset().mockResolvedValue([]);
+  deleteCredencialMock.mockReset().mockResolvedValue(1);
   loadCredencialHashesDeOtrosMock.mockReset().mockResolvedValue([]);
   lockUsuarioMock.mockReset().mockResolvedValue(undefined);
   loadUsuarioParaRestablecerPinMock.mockReset().mockResolvedValue({
@@ -130,71 +132,98 @@ beforeEach(() => {
     tienePin: true,
     pinBloqueado: false,
   });
-  eliminarCredencialHuellaMock.mockReset().mockResolvedValue(1);
 });
 
-describe("registrarHuellaCommand", () => {
-  it("hashes and upserts huella without logging the code or hash", async () => {
-    await registrarHuellaCommand.execute({ passwordActual: "Clave-123", huella: CODIGO }, { session: baseSession });
+describe("registrarCredencialOperadorCommand", () => {
+  it("hashes and upserts HUELLA without logging the code or hash", async () => {
+    await registrarCredencialOperadorCommand.execute(
+      { metodo: "HUELLA", passwordActual: "Clave-123", codigo: CODIGO },
+      { session: baseSession },
+    );
 
     expect(upsertCredencialMock).toHaveBeenCalledWith(expect.anything(), TENANT_ID, USUARIO_ID, "HUELLA", `hashed:${CODIGO}`, expect.any(Date));
     expect(auditRecordMock).toHaveBeenCalledTimes(1);
     const auditPayload = JSON.stringify(auditRecordMock.mock.calls[0]);
     expect(auditPayload).not.toContain(CODIGO);
     expect(auditPayload).not.toContain("hashed:");
+    expect(auditPayload).toContain("Huella");
   });
 
   it("rejects wrong current password on field passwordActual", async () => {
     verifyPasswordMock.mockResolvedValue(false);
 
-    const err = await registrarHuellaCommand.execute({ passwordActual: "Mala", huella: CODIGO }, { session: baseSession }).catch((e) => e);
+    const err = await registrarCredencialOperadorCommand
+      .execute({ metodo: "HUELLA", passwordActual: "Mala", codigo: CODIGO }, { session: baseSession })
+      .catch((e) => e);
     expect(err).toBeInstanceOf(DomainError);
     expect((err as DomainError).fields).toEqual(["passwordActual"]);
   });
 
-  it("rejects duplicate huella code on field huella", async () => {
+  it("rejects duplicate code on the method's proof key (huella)", async () => {
     loadCredencialHashesDeOtrosMock.mockResolvedValue(["other-hash"]);
     verifyPasswordMock.mockImplementation(async (hash: unknown) => hash === "pw-hash" || hash === "other-hash");
 
-    const err = await registrarHuellaCommand.execute({ passwordActual: "Clave-123", huella: CODIGO }, { session: baseSession }).catch((e) => e);
+    const err = await registrarCredencialOperadorCommand
+      .execute({ metodo: "HUELLA", passwordActual: "Clave-123", codigo: CODIGO }, { session: baseSession })
+      .catch((e) => e);
     expect(err).toBeInstanceOf(ValidationError);
     expect((err as ValidationError).fields).toEqual(["huella"]);
   });
 
   it("rejects cuentas de sector", async () => {
     const sectorSession = { ...baseSession, sector: { permisosConPin: new Set() as AuthenticatedSession["permisos"] } };
-    await expect(registrarHuellaCommand.execute({ passwordActual: "Clave-123", huella: CODIGO }, { session: sectorSession })).rejects.toBeInstanceOf(DomainError);
+    await expect(
+      registrarCredencialOperadorCommand.execute({ metodo: "HUELLA", passwordActual: "Clave-123", codigo: CODIGO }, { session: sectorSession }),
+    ).rejects.toBeInstanceOf(DomainError);
   });
+
+  it.each(["PIN", "NOPE", "constructor", "__proto__"])(
+    "rejects non-credential or unknown/inherited metodo (%s)",
+    async (metodo) => {
+      await expect(
+        registrarCredencialOperadorCommand.execute(
+          { metodo: metodo as never, passwordActual: "Clave-123", codigo: CODIGO },
+          { session: baseSession },
+        ),
+      ).rejects.toBeInstanceOf(ValidationError);
+      expect(upsertCredencialMock).not.toHaveBeenCalled();
+    },
+  );
 });
 
-describe("getEstadoHuellaQuery", () => {
-  it("returns whether HUELLA is enrolled", async () => {
-    listMetodosCredencialMock.mockResolvedValue(["HUELLA"]);
-    await expect(getEstadoHuellaQuery.execute({}, { session: baseSession })).resolves.toEqual({ tieneHuella: true });
+describe("metodosConCredencialQuery", () => {
+  it("returns only catalog credential methods for the usuario", async () => {
+    listMetodosCredencialMock.mockResolvedValue(["HUELLA", "PIN", "NOPE"]);
+    await expect(metodosConCredencialQuery.execute({}, { session: baseSession })).resolves.toEqual(["HUELLA"]);
 
     listMetodosCredencialMock.mockResolvedValue([]);
-    await expect(getEstadoHuellaQuery.execute({}, { session: baseSession })).resolves.toEqual({ tieneHuella: false });
+    await expect(metodosConCredencialQuery.execute({}, { session: baseSession })).resolves.toEqual([]);
   });
 });
 
-describe("eliminarHuellaUsuarioCommand", () => {
-  it("deletes the usuario's huella and audits without hashes", async () => {
-    await eliminarHuellaUsuarioCommand.execute({ usuarioId: OTRO_ID }, { session: baseSession });
+describe("eliminarCredencialOperadorCommand", () => {
+  it("deletes the usuario's credential via auth helper and audits without hashes", async () => {
+    await eliminarCredencialOperadorCommand.execute({ usuarioId: OTRO_ID, metodo: "HUELLA" }, { session: baseSession });
 
-    expect(eliminarCredencialHuellaMock).toHaveBeenCalledWith(expect.anything(), TENANT_ID, OTRO_ID);
+    expect(deleteCredencialMock).toHaveBeenCalledWith(expect.anything(), TENANT_ID, OTRO_ID, "HUELLA");
     expect(auditRecordMock).toHaveBeenCalledTimes(1);
     expect(auditRecordMock.mock.calls[0]![1]).toMatchObject({
       entidad: "usuario",
       entidadId: OTRO_ID,
       accion: "RESTABLECER_CREDENCIAL",
+      valorNuevo: { metodo: "HUELLA", estado: "eliminada" },
     });
   });
 
-  it("rejects self-removal, missing usuario, or usuario without huella", async () => {
-    await expect(eliminarHuellaUsuarioCommand.execute({ usuarioId: USUARIO_ID }, { session: baseSession })).rejects.toBeInstanceOf(DomainError);
+  it("rejects self-removal, missing usuario, or usuario without that credential", async () => {
+    await expect(
+      eliminarCredencialOperadorCommand.execute({ usuarioId: USUARIO_ID, metodo: "HUELLA" }, { session: baseSession }),
+    ).rejects.toBeInstanceOf(DomainError);
 
     loadUsuarioParaRestablecerPinMock.mockResolvedValue(null);
-    await expect(eliminarHuellaUsuarioCommand.execute({ usuarioId: OTRO_ID }, { session: baseSession })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      eliminarCredencialOperadorCommand.execute({ usuarioId: OTRO_ID, metodo: "HUELLA" }, { session: baseSession }),
+    ).rejects.toBeInstanceOf(NotFoundError);
 
     loadUsuarioParaRestablecerPinMock.mockResolvedValue({
       id: OTRO_ID,
@@ -204,7 +233,19 @@ describe("eliminarHuellaUsuarioCommand", () => {
       tienePin: true,
       pinBloqueado: false,
     });
-    eliminarCredencialHuellaMock.mockResolvedValue(0);
-    await expect(eliminarHuellaUsuarioCommand.execute({ usuarioId: OTRO_ID }, { session: baseSession })).rejects.toBeInstanceOf(DomainError);
+    deleteCredencialMock.mockResolvedValue(0);
+    await expect(
+      eliminarCredencialOperadorCommand.execute({ usuarioId: OTRO_ID, metodo: "HUELLA" }, { session: baseSession }),
+    ).rejects.toBeInstanceOf(DomainError);
   });
+
+  it.each(["PIN", "NOPE", "constructor", "__proto__"])(
+    "rejects non-credential or unknown/inherited metodo (%s)",
+    async (metodo) => {
+      await expect(
+        eliminarCredencialOperadorCommand.execute({ usuarioId: OTRO_ID, metodo: metodo as never }, { session: baseSession }),
+      ).rejects.toBeInstanceOf(ValidationError);
+      expect(deleteCredencialMock).not.toHaveBeenCalled();
+    },
+  );
 });
