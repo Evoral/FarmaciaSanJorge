@@ -2,19 +2,28 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
-// Architecture boundary rules (plan §8 / docs/architecture.md).
+// Architecture boundaries (docs/architecture.md). Both relative and `@/` forms of an import are covered.
 //
-// `modules/*/domain/**` must stay pure: no I/O, no Prisma, no Next, no
-// reaching into another module's (or its own module's) infrastructure
-// layer. `app/**` must talk to a module only through its `application/`
-// use cases, never straight into `infrastructure/`.
-//
-// Both relative and `@/`-aliased forms of an import are covered, since
-// nothing stops a file from using either.
+// Flat config replaces a rule's options when a later block matching the same file sets it again, so each block
+// that sets no-restricted-imports carries every pattern that applies to its files. The domain block uses the
+// typescript-eslint variant (a separate rule, so no other block can override it; it also allows type-only imports).
 const domainBoundaryPatterns = [
   {
-    group: ["@prisma/client", "@/generated/prisma", "@/generated/prisma/*", "**/generated/prisma/**"],
+    group: [
+      "@prisma/client",
+      "@/generated/prisma",
+      "@/generated/prisma/*",
+      "**/generated/prisma/**",
+      "!@/generated/prisma/enums",
+      "!**/generated/prisma/enums",
+    ],
     message: "modules/*/domain must not import the Prisma client. Domain code is pure (no I/O). Put DB access in the module's infrastructure/ layer.",
+  },
+  // Schema enums are the domain's vocabulary; a type-only import is erased at compile time.
+  {
+    group: ["@/generated/prisma/enums", "**/generated/prisma/enums"],
+    allowTypeImports: true,
+    message: "modules/*/domain may import schema enums only with `import type`.",
   },
   {
     group: ["@/shared/db", "@/shared/db/*", "**/shared/db/**"],
@@ -40,18 +49,6 @@ const appBoundaryPatterns = [
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  {
-    files: ["modules/*/domain/**/*.{ts,tsx}"],
-    rules: {
-      "no-restricted-imports": ["error", { patterns: domainBoundaryPatterns }],
-    },
-  },
-  {
-    files: ["app/**/*.{ts,tsx}"],
-    rules: {
-      "no-restricted-imports": ["error", { patterns: appBoundaryPatterns }],
-    },
-  },
   // Warn, not error: the existing large files are split one module at a time (docs/module-structure.md).
   {
     files: ["app/**/*.{ts,tsx}", "modules/**/*.{ts,tsx}", "shared/**/*.{ts,tsx}"],
@@ -64,30 +61,13 @@ const eslintConfig = defineConfig([
     files: ["modules/ayuda/domain/guia-entradas.ts"],
     rules: { "max-lines": "off" },
   },
-  // The use-case pipeline (requireSession -> authorize -> zod -> tx -> audit)
-  // is only a guarantee if nothing else opens a tenant transaction. Business
-  // code must go through shared/usecase.ts; modules/auth is exempt because
-  // login and session validation legitimately run BEFORE a session exists.
+  // The use-case pipeline (requireSession -> authorize -> zod -> tx -> audit) is only a guarantee if nothing else
+  // opens a tenant transaction. Exempt, because they run without a session by design: login and session validation
+  // (modules/auth), the secret-protected daily jobs that iterate every tenant (only their job runner opens a
+  // transaction; the session-driven exports of those files still use defineCommand), and the superadmin pipeline,
+  // whose platform SQL functions re-validate the session and audit themselves (openspec/specs/plataforma/spec.md).
   {
-    files: ["app/**/*.{ts,tsx}", "modules/**/*.ts"],
-    // modules/auth/**: login/session validation legitimately runs BEFORE a
-    // session exists. modules/archivo/application/actualizar-plazos.ts:
-    // FASE 12 point 12.2's daily job (app/api/jobs/plazos-archivo) has the
-    // SAME structural exemption -- it has no authenticated session either
-    // (it iterates every tenant itself, protected by a shared secret
-    // instead of a session cookie), so its ONE job-runner function
-    // (`runActualizarPlazosJob`) is the only place in modules/archivo
-    // allowed to open withPlatformTransaction/withTenantTransaction
-    // directly. Every OTHER export in that same file (`actualizarPlazos`,
-    // the DT's session-driven "Actualizar plazos" button) still goes
-    // through defineCommand normally.
-    // modules/entregas/application/vencer-retiros.ts: the daily "retiro
-    // vencido" job (app/api/jobs/retiros-vencidos, openspec/specs/retiro-vencido/spec.md
-    // RV2) is the same case -- no session, secret-protected, iterates every
-    // tenant -- and this file only exports that one job runner
-    // (`runVencerRetirosJob`).
-    // modules/plataforma/application/define-plataforma.ts: the superadmin pipeline (no tenant, no permisos; every
-    // platform SQL function re-validates the session and audits itself -- openspec/specs/plataforma/spec.md).
+    files: ["app/**/*.{ts,tsx}", "modules/**/*.{ts,tsx}"],
     ignores: [
       "modules/auth/**",
       "modules/archivo/application/actualizar-plazos.ts",
@@ -108,6 +88,12 @@ const eslintConfig = defineConfig([
           ],
         },
       ],
+    },
+  },
+  {
+    files: ["modules/*/domain/**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": ["error", { patterns: domainBoundaryPatterns }],
     },
   },
   // Override default ignores of eslint-config-next.
