@@ -1,7 +1,7 @@
 /** Shared building blocks for Server Action form wrappers (`SimpleForm`, `ReauthAwareForm`). */
 import { useId, type ReactNode } from "react";
 import Link from "next/link";
-import { CAMPOS_DE_OPERADOR } from "@/shared/auth/operador-campos";
+import { tocaCampoDeOperador } from "@/shared/auth/operador-campos";
 
 /** Base union for module action states (`reauth-required` for `ReauthAwareForm`, `operador-required` for `useFormSubmit`). */
 export type FormActionState =
@@ -100,7 +100,7 @@ export function FormFeedback<S extends FormActionState>({ state, layout, success
   const floating = layout === "inline";
 
   // Rejected PIN reopens the operador prompt with this message: show it there only.
-  if (current.status === "error" && current.fields?.some((field) => CAMPOS_DE_OPERADOR.includes(field))) return null;
+  if (current.status === "error" && tocaCampoDeOperador(current.fields)) return null;
 
   if (current.status === "error") {
     return (

@@ -15,7 +15,7 @@
  * `{ status: "operador-required" }` / PIN-error response, then resubmits.
  */
 import { startTransition, useCallback, useEffect, useRef, type FormEvent } from "react";
-import { CAMPO_OPERADOR_METODO, CAMPOS_DE_OPERADOR } from "@/shared/auth/operador-campos";
+import { CAMPO_OPERADOR_METODO, CAMPOS_DE_OPERADOR, tocaCampoDeOperador } from "@/shared/auth/operador-campos";
 import { clearInvalidFields } from "./field-errors";
 import { useOperador } from "./operador";
 
@@ -99,7 +99,7 @@ export function useFormSubmit(formAction: (payload: FormData) => void, opciones?
     if (!formData) return;
     if (estado.status === "operador-required") {
       despacharConOperador(formData);
-    } else if (estado.status === "error" && estado.fields?.some((field) => CAMPOS_DE_OPERADOR.includes(field))) {
+    } else if (estado.status === "error" && tocaCampoDeOperador(estado.fields)) {
       despacharConOperador(formData, estado.message);
     } else if (estado.status === "success") {
       // The act is done: operador proof must not linger in memory.

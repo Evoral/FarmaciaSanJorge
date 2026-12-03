@@ -12,15 +12,19 @@ export function campoDeOperador(clave: string): string {
   return `operador${clave[0]!.toUpperCase()}${clave.slice(1)}`;
 }
 
-export const CAMPOS_DE_OPERADOR: readonly string[] = Object.values(METODOS).flatMap((metodo) =>
-  metodo.claves.map(campoDeOperador),
+export const PARES_DE_PRUEBA: readonly { clave: string; campo: string }[] = Object.values(METODOS).flatMap((metodo) =>
+  metodo.claves.map((clave) => ({ clave, campo: campoDeOperador(clave) })),
 );
+
+export const CAMPOS_DE_OPERADOR: readonly string[] = PARES_DE_PRUEBA.map((par) => par.campo);
 
 export function camposDeOperador(metodo: string | undefined): string[] {
   const descripcion = metodo && Object.hasOwn(METODOS, metodo) ? METODOS[metodo as MetodoVerificacion] : METODOS[METODO_POR_DEFECTO];
   return descripcion.claves.map(campoDeOperador);
 }
 
-export const CLAVES_Y_CAMPOS_DE_PRUEBA: readonly string[] = Object.values(METODOS).flatMap((metodo) =>
-  metodo.claves.flatMap((clave) => [clave, campoDeOperador(clave)]),
-);
+export function tocaCampoDeOperador(fields: readonly string[] | undefined): boolean {
+  return Boolean(fields?.some((field) => CAMPOS_DE_OPERADOR.includes(field)));
+}
+
+export const CLAVES_Y_CAMPOS_DE_PRUEBA: readonly string[] = PARES_DE_PRUEBA.flatMap(({ clave, campo }) => [clave, campo]);
