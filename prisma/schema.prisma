@@ -317,9 +317,10 @@ model Tenant {
   relevamientoInicialCerradoPorId String?   @map("relevamiento_inicial_cerrado_por_id") @db.Uuid
 
   parametros                Parametro[]
-  usuarios                  Usuario[]
-  roles                     Rol[]
-  accionesConPin            AccionConPin[]
+  usuarios                       Usuario[]
+  roles                          Rol[]
+  accionesConPin                 AccionConPin[]
+  metodosVerificacionHabilitados MetodoVerificacionHabilitado[]
   recetaNumeroContador      RecetaNumeroContador?
   librosRubricados          LibroRubricado[]
   loteArchivoNumeroContador LoteArchivoNumeroContador?
@@ -401,6 +402,19 @@ model AccionConPin {
 
   @@id([tenantId, permisoId])
   @@map("accion_con_pin")
+  @@schema("fsj")
+}
+
+/// Tenant-scoped (migration 0142, openspec/specs/cuentas-de-sector/spec.md): a row means "this farmacia accepts this
+/// optional verification method in a cuenta de sector". PIN is always enabled and never stored.
+model MetodoVerificacionHabilitado {
+  tenantId String @map("tenant_id") @db.Uuid
+  metodo   String
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@id([tenantId, metodo])
+  @@map("metodo_verificacion_habilitado")
   @@schema("fsj")
 }
 
