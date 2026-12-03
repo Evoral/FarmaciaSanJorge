@@ -6,8 +6,8 @@ Measured 2026-12-03 (Prisma calls + literal SQL; dynamic table names and SQL fun
 
 ## 1. Failed-password lockout on `usuario` (security, first)
 
-- [ ] 1.0 Decide with the user: does a successful co-firma / password-firma update `ultimoAcceso`? Today `cierres`
-      and `archivo` do, `stock` and `libro` don't.
+- [x] 1.0 Only login updates `ultimoAcceso` (User decision 2026-12-03): it is the "Último acceso" column of the user
+      list, and re-entering a password to sign opens no session. `cierres` and `archivo` stop setting it.
 - [ ] 1.1 One operation in the owner module (`auth`, next to `recordLoginFailure`/`recordLoginSuccess`).
 - [ ] 1.2 Remove the copies:
   - `modules/archivo/infrastructure/archivo-repository.ts:78,88`
