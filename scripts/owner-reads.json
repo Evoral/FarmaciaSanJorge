@@ -1,0 +1,275 @@
+{
+  "readOwners": {
+    "libro_rubricado": "libro",
+    "v_asiento_sistema_preparacion": "libro",
+    "v_stock_droga": "stock"
+  },
+  "reference": [
+    {
+      "table": "droga",
+      "reason": "Drug catalog: every flow shows drug names."
+    },
+    {
+      "table": "droga_alias",
+      "reason": "Drug catalog: search by alias."
+    },
+    {
+      "table": "unidad_medida",
+      "reason": "Unit catalog: every quantity carries its unit."
+    },
+    {
+      "table": "tenant",
+      "reason": "Farmacia data for headers, labels and exports."
+    },
+    {
+      "table": "usuario",
+      "reason": "Names of who acted, shown next to each record."
+    },
+    {
+      "table": "medico",
+      "reason": "Master data shown on recetas and reports."
+    },
+    {
+      "table": "paciente",
+      "reason": "Master data shown on recetas and reports."
+    },
+    {
+      "table": "proveedor",
+      "reason": "Master data shown on stock and costs."
+    },
+    {
+      "table": "permiso",
+      "reason": "Permission catalog, written only by migrations."
+    },
+    {
+      "table": "registro_auditoria",
+      "reason": "Audit trail written by shared/audit for every module."
+    }
+  ],
+  "baseline": {
+    "modules/archivo/infrastructure/archivo-repository.ts": {
+      "componente_item_receta": 1,
+      "item_receta": 1,
+      "parametro": 1,
+      "receta": 4
+    },
+    "modules/auth/infrastructure/session-repository.ts": {
+      "accion_con_pin": 1,
+      "metodo_verificacion_habilitado": 1
+    },
+    "modules/auth/infrastructure/usuario-repository.ts": {
+      "usuario_rol": 1
+    },
+    "modules/cierres/infrastructure/cierre-repository.ts": {
+      "asiento_contralor": 1,
+      "asiento_recetario": 1,
+      "designacion_director_tecnico": 1,
+      "libro_rubricado": 1
+    },
+    "modules/cierres/infrastructure/cierres-queries.ts": {
+      "asiento_preparacion": 1,
+      "asiento_recetario": 4,
+      "movimiento_stock": 1,
+      "partida": 1
+    },
+    "modules/cierres/infrastructure/jornadas-queries.ts": {
+      "asiento_contralor": 2,
+      "asiento_recetario": 4
+    },
+    "modules/cierres/infrastructure/referencias-repository.ts": {
+      "parametro": 1
+    },
+    "modules/costos-proveedor/infrastructure/referencias-repository.ts": {
+      "parametro": 1
+    },
+    "modules/drogas/infrastructure/droga-repository.ts": {
+      "partida": 3,
+      "v_stock_droga": 1
+    },
+    "modules/drogas/infrastructure/formula-repository.ts": {
+      "elaboracion_lote": 1
+    },
+    "modules/drogas/infrastructure/historial-repository.ts": {
+      "item_receta": 3,
+      "movimiento_stock": 4,
+      "partida": 4,
+      "preparacion": 3,
+      "receta": 2
+    },
+    "modules/elaboracion/infrastructure/ficha-queries.ts": {
+      "excipiente_borrador": 1,
+      "insumo_borrador": 1,
+      "insumo_preparacion": 1,
+      "preparacion": 2
+    },
+    "modules/elaboracion/infrastructure/ficha-repository.ts": {
+      "componente_item_receta": 1,
+      "excipiente_borrador": 1,
+      "insumo_borrador": 1,
+      "item_receta": 2,
+      "pesada_borrador": 1,
+      "preparacion": 1
+    },
+    "modules/elaboracion/infrastructure/referencias-repository.ts": {
+      "parametro": 1
+    },
+    "modules/entregas/infrastructure/entrega-repository.ts": {
+      "asiento_recetario": 2,
+      "cotizacion": 1,
+      "item_receta": 3,
+      "parametro": 1,
+      "preparacion": 2,
+      "receta": 7,
+      "repartidor": 3,
+      "v_asiento_sistema_preparacion": 1
+    },
+    "modules/entregas/infrastructure/retiro-vencido-repository.ts": {
+      "receta": 1
+    },
+    "modules/libro/infrastructure/asiento-repository.ts": {
+      "item_receta": 2
+    },
+    "modules/libro/infrastructure/co-firma-repository.ts": {
+      "designacion_director_tecnico": 1,
+      "rol": 1,
+      "usuario_rol": 1
+    },
+    "modules/libro/infrastructure/jornada-repository.ts": {
+      "cierre_diario": 1
+    },
+    "modules/libro/infrastructure/numeracion-repository.ts": {
+      "cierre_diario": 1
+    },
+    "modules/libro/infrastructure/receta-coupling-repository.ts": {
+      "item_receta": 4,
+      "preparacion": 3,
+      "receta": 2
+    },
+    "modules/pacientes/infrastructure/recurrentes-repository.ts": {
+      "item_receta": 1
+    },
+    "modules/pacientes/infrastructure/trayectoria-repository.ts": {
+      "asiento_recetario": 1,
+      "cotizacion": 1,
+      "entrega": 1,
+      "item_receta": 1,
+      "lote_archivo_recetas": 1,
+      "preparacion": 1,
+      "receta": 2
+    },
+    "modules/precios/infrastructure/cotizacion-repository.ts": {
+      "ficha_tecnica": 1,
+      "item_receta": 1,
+      "partida": 1
+    },
+    "modules/preparaciones/infrastructure/asiento-repository.ts": {
+      "asiento_recetario": 1,
+      "item_receta": 2
+    },
+    "modules/preparaciones/infrastructure/borrador-repository.ts": {
+      "linea_pesaje": 2,
+      "partida": 1
+    },
+    "modules/preparaciones/infrastructure/confirmacion-repository.ts": {
+      "cierre_diario": 1,
+      "elaboracion_lote": 1,
+      "linea_pesaje": 1,
+      "movimiento_stock": 1,
+      "parametro": 1,
+      "partida": 3
+    },
+    "modules/preparaciones/infrastructure/etiqueta-repository.ts": {
+      "designacion_director_tecnico": 2,
+      "etiqueta_hoja": 1
+    },
+    "modules/preparaciones/infrastructure/insumos-repository.ts": {
+      "ficha_tecnica": 1,
+      "partida": 1
+    },
+    "modules/preparaciones/infrastructure/listado-queries.ts": {
+      "item_receta": 1,
+      "receta": 1
+    },
+    "modules/preparaciones/infrastructure/pendientes-queries.ts": {
+      "componente_item_receta": 1,
+      "item_receta": 2,
+      "receta": 1
+    },
+    "modules/preparaciones/infrastructure/preparacion-repository.ts": {
+      "ficha_tecnica": 3,
+      "item_receta": 6,
+      "parametro": 1,
+      "receta": 5
+    },
+    "modules/preparaciones/infrastructure/reserva-repository.ts": {
+      "linea_pesaje": 2,
+      "movimiento_stock": 1,
+      "partida": 3
+    },
+    "modules/preparaciones/infrastructure/toma-queries.ts": {
+      "ficha_tecnica": 1,
+      "linea_pesaje": 1,
+      "partida": 1,
+      "receta": 1
+    },
+    "modules/proveedores/infrastructure/trayectoria-repository.ts": {
+      "asiento_contralor": 1,
+      "movimiento_stock": 5,
+      "parametro": 1,
+      "partida": 4,
+      "preparacion": 1
+    },
+    "modules/recetas/infrastructure/detalle-queries.ts": {
+      "asiento_recetario": 2,
+      "preparacion": 1,
+      "v_asiento_sistema_preparacion": 1
+    },
+    "modules/recetas/infrastructure/formulario-queries.ts": {
+      "parametro": 1
+    },
+    "modules/recetas/infrastructure/listado-queries.ts": {
+      "ficha_tecnica": 1,
+      "preparacion": 1
+    },
+    "modules/recetas/infrastructure/receta-repository.ts": {
+      "cotizacion": 1,
+      "ficha_tecnica": 2,
+      "preparacion": 2
+    },
+    "modules/stock/infrastructure/co-firma-repository.ts": {
+      "designacion_director_tecnico": 1,
+      "rol": 1,
+      "usuario_rol": 1
+    },
+    "modules/stock/infrastructure/elaboracion-lote-repository.ts": {
+      "designacion_director_tecnico": 2,
+      "preparacion": 1,
+      "reserva_stock": 1
+    },
+    "modules/stock/infrastructure/existencia-inicial-repository.ts": {
+      "asiento_contralor": 1,
+      "libro_rubricado": 1
+    },
+    "modules/stock/infrastructure/partida-repository.ts": {
+      "item_receta": 1,
+      "preparacion": 2,
+      "receta": 1,
+      "reserva_stock": 2
+    },
+    "modules/stock/infrastructure/referencias-repository.ts": {
+      "parametro": 1
+    },
+    "modules/stock/infrastructure/relevamiento-fila-repository.ts": {
+      "costo_proveedor": 1,
+      "preparacion": 1,
+      "reserva_stock": 1
+    },
+    "modules/stock/infrastructure/valorizado-repository.ts": {
+      "preparacion": 1,
+      "reserva_stock": 1
+    },
+    "modules/usuarios/infrastructure/usuario-repository.ts": {
+      "designacion_director_tecnico": 1
+    }
+  }
+}

@@ -8,7 +8,7 @@
     "dev:prod": "tsx scripts/dev.ts .env.prod",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint && tsx scripts/sync-skills.ts --check && tsx scripts/check-owner-writes.ts",
+    "lint": "eslint && tsx scripts/sync-skills.ts --check && tsx scripts/check-owner-writes.ts && tsx scripts/check-owner-reads.ts && tsx scripts/check-module-deps.ts",
     "specs:validate": "openspec validate --specs --strict --no-interactive",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --project unit",

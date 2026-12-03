@@ -1,0 +1,107 @@
+{
+  "dependencias": {
+    "archivo": [
+      "auth"
+    ],
+    "cierres": [
+      "auth",
+      "libro"
+    ],
+    "costos-proveedor": [
+      "drogas",
+      "proveedores",
+      "recetas"
+    ],
+    "drogas": [
+      "libro"
+    ],
+    "elaboracion": [
+      "preparaciones"
+    ],
+    "entregas": [
+      "farmacia",
+      "recetas",
+      "repartidores",
+      "stock"
+    ],
+    "etiqueta-tamanos": [
+      "auth",
+      "recetas"
+    ],
+    "farmacia": [
+      "auth"
+    ],
+    "libro": [
+      "auth",
+      "stock"
+    ],
+    "operadores": [
+      "auth",
+      "usuarios"
+    ],
+    "pacientes": [
+      "archivo",
+      "elaboracion",
+      "entregas",
+      "libro",
+      "recetas"
+    ],
+    "parametros": [
+      "auth",
+      "costos-proveedor",
+      "entregas",
+      "preparaciones",
+      "recetas",
+      "stock"
+    ],
+    "plataforma": [
+      "auth",
+      "etiqueta-tamanos",
+      "libro"
+    ],
+    "precios": [
+      "costos-proveedor",
+      "preparaciones",
+      "recetas",
+      "stock"
+    ],
+    "preparaciones": [
+      "auth",
+      "elaboracion",
+      "etiqueta-tamanos",
+      "farmacia",
+      "recetas",
+      "stock"
+    ],
+    "proveedores": [
+      "stock"
+    ],
+    "recetas": [
+      "drogas",
+      "elaboracion",
+      "farmacia",
+      "libro",
+      "medicos",
+      "pacientes",
+      "precios"
+    ],
+    "stock": [
+      "auth",
+      "drogas",
+      "etiqueta-tamanos",
+      "farmacia",
+      "preparaciones",
+      "recetas",
+      "unidades"
+    ],
+    "usuarios": [
+      "auth"
+    ]
+  },
+  "ciclosAceptados": [
+    "elaboracion<->preparaciones",
+    "pacientes<->recetas",
+    "precios<->recetas",
+    "preparaciones<->stock"
+  ]
+}

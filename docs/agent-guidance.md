@@ -51,6 +51,13 @@ Single source: `.agents/skills/fsj-*` (Codex reads it). `scripts/sync-skills.ts`
 - `scripts/check-owner-writes.ts` + `scripts/owner-writes.json`: a table is written only by its owner module.
   `owners` maps every written table to its modules; `allowlist` holds the legacy cross-module writes
   (`openspec/changes/operaciones-en-transaccion/`), each with a reason. A new cross-module write fails.
+- `scripts/check-owner-reads.ts` + `scripts/owner-reads.json`: a module reads only its own tables, plus the shared
+  catalogs listed in `reference`. Today's cross reads are a per-file `baseline` that only shrinks: a new one fails,
+  and a removed one fails until `npx tsx scripts/check-owner-reads.ts --update` locks it. `--dump` lists them by module
+  pair. Prisma `include`/`select` of a related table is not detected.
+- `scripts/check-module-deps.ts` + `scripts/module-deps.json`: no module imports another module's `infrastructure/`
+  (alias or relative path); every cross-module import is declared in `dependencias`; no new pair of modules imports
+  each other beyond `ciclosAceptados`. `--update` regenerates `dependencias` and only drops resolved cycles.
 - `tests/db/catalogo-guardas.test.ts` (opt-in DB tests): RLS on every table, indexes on every FK.
 
 ## How to add a rule
@@ -70,7 +77,8 @@ Single source: `.agents/skills/fsj-*` (Codex reads it). `scripts/sync-skills.ts`
 7. A rule that changes business behavior also updates `openspec/specs/<feature>/spec.md` in the same commit.
 
 New table: add it to `owners` in `scripts/owner-writes.json`. Accepted legacy cross-module write: add it to
-`allowlist` with a reason that points to the change that will remove it.
+`allowlist` with a reason that points to the change that will remove it. New shared catalog: add it to `reference`
+in `scripts/owner-reads.json` with a reason; keep that list short, every entry couples all modules to its columns.
 
 ## What to take to another project
 
@@ -78,7 +86,7 @@ New table: add it to `owners` in `scripts/owner-writes.json`. Accepted legacy cr
 |---|---|
 | The `AGENTS.md` skeleton: sections, routing table, "Keeping this file useful" | The invariants |
 | `fsj-refactor-split`, and the generic `SKILL.md` of `fsj-ui-screen` and `fsj-use-case` | Every `references/` file (catalog, infrastructure, SQL rules) |
-| `scripts/sync-skills.ts`, `scripts/check-owner-writes.ts` | `scripts/owner-writes.json` (tables and owners) |
+| `scripts/sync-skills.ts`, `scripts/check-owner-writes.ts`, `scripts/check-owner-reads.ts`, `scripts/check-module-deps.ts`, `scripts/lib/` | `scripts/owner-writes.json`, `scripts/owner-reads.json`, `scripts/module-deps.json` |
 | The shape of the ESLint boundary blocks (and the flat-config override lesson below) | Paths and module names in those blocks |
 | `shared/usecase.ts` (the pipeline), `use-form-submit`, `field-errors`, `enfocar-al-agregar` | Domain vocabulary |
 | This document | `fsj-db-migration` if the database is not Postgres with RLS |

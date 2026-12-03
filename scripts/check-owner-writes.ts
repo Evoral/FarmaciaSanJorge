@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { collectModuleFiles, lineAt, MODULES_DIR, moduleOf, readSource, ROOT, toSnakeCase } from "./lib/module-sources";
 
 type AllowlistEntry = {
   file: string;
@@ -12,42 +13,12 @@ type OwnerWritesConfig = {
   allowlist: AllowlistEntry[];
 };
 
-const ROOT = process.cwd();
-const MODULES_DIR = path.join(ROOT, "modules");
 const CONFIG_PATH = path.join(ROOT, "scripts", "owner-writes.json");
 
 const PRISMA_WRITE_RE =
   /\b(?:tx|db|prisma|client|t)\.(\w+)\.(create|createMany|createManyAndReturn|update|updateMany|upsert|delete|deleteMany)\b/g;
 const SQL_WRITE_RE =
   /\b(insert\s+into|update|delete\s+from)\s+fsj\."?(\w+)/gi;
-
-function toSnakeCase(name: string): string {
-  return name
-    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
-    .toLowerCase();
-}
-
-function isTestFile(relPath: string): boolean {
-  const parts = relPath.split("/");
-  if (parts.includes("__tests__")) return true;
-  return /\.(test|spec)\.(ts|tsx)$/.test(relPath);
-}
-
-function collectModuleFiles(dir: string, out: string[] = []): string[] {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      collectModuleFiles(full, out);
-    } else if (/\.(ts|tsx)$/.test(entry.name)) {
-      const rel = path.relative(ROOT, full).replace(/\\/g, "/");
-      if (!isTestFile(rel)) {
-        out.push(rel);
-      }
-    }
-  }
-  return out;
-}
 
 type WriteHit = {
   file: string;
@@ -60,12 +31,10 @@ function scanWrites(files: string[]): WriteHit[] {
   const hits: WriteHit[] = [];
 
   for (const rel of files) {
-    const mod = rel.split("/")[1];
+    const mod = moduleOf(rel);
     if (!mod) continue;
 
-    const content = fs.readFileSync(path.join(ROOT, rel), "utf8");
-    const lineAt = (idx: number) =>
-      content.slice(0, idx).split(/\r?\n/).length;
+    const content = readSource(rel);
 
     PRISMA_WRITE_RE.lastIndex = 0;
     for (const match of content.matchAll(PRISMA_WRITE_RE)) {
@@ -73,7 +42,7 @@ function scanWrites(files: string[]): WriteHit[] {
         file: rel,
         module: mod,
         table: toSnakeCase(match[1]),
-        line: lineAt(match.index ?? 0),
+        line: lineAt(content, match.index ?? 0),
       });
     }
 
@@ -83,7 +52,7 @@ function scanWrites(files: string[]): WriteHit[] {
         file: rel,
         module: mod,
         table: toSnakeCase(match[2]),
-        line: lineAt(match.index ?? 0),
+        line: lineAt(content, match.index ?? 0),
       });
     }
   }
