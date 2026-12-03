@@ -3,11 +3,11 @@ import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";
 import { metodosConCredencialInTx } from "@/modules/auth/application/verificacion/credenciales-usuario";
-import type { MetodoVerificacion } from "@/modules/auth/domain/verificacion/metodo";
+import type { MetodoConCredencial } from "@/modules/auth/domain/verificacion/catalogo";
 import { getUsuarioDetalle, type UsuarioDetalle } from "../infrastructure/usuario-repository";
 
 export type UsuarioConCredenciales = UsuarioDetalle & {
-  credencialesOperador: MetodoVerificacion[];
+  credencialesOperador: MetodoConCredencial[];
 };
 
 const getUsuarioInput = z.object({ id: uuid });

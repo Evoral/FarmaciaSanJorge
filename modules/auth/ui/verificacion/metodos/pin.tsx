@@ -22,7 +22,7 @@ export function CampoPin({ valor, onChange }: CampoDeMetodoProps) {
         ref={pinRef}
         id={pinId}
         value={valor}
-        onChange={(event) => onChange?.(event.target.value)}
+        onChange={(event) => onChange(event.target.value)}
         inputMode="numeric"
         pattern={`\\d{${AUTH_POLICY.pinLength}}`}
         maxLength={AUTH_POLICY.pinLength}

@@ -2,7 +2,7 @@
 
 /** Client forms of `/cuenta`: cleared explicitly only on success; PIN/credential panels hidden for cuentas de sector. */
 import { useActionState, useEffect, useId, useRef, useState, type RefObject } from "react";
-import { CircleAlert, CircleCheck, Fingerprint, KeyRound, ShieldCheck } from "lucide-react";
+import { CircleAlert, CircleCheck, KeyRound, ShieldCheck } from "lucide-react";
 import {
   cambiarPasswordAction,
   configurarPinAction,
@@ -13,9 +13,8 @@ import {
 } from "./actions";
 import { NewPasswordFields } from "@/modules/auth/ui/new-password-fields";
 import { NewPinFields } from "@/modules/auth/ui/new-pin-fields";
-import { METODOS, METODOS_CON_CREDENCIAL } from "@/modules/auth/domain/verificacion/catalogo";
-import type { MetodoVerificacion } from "@/modules/auth/domain/verificacion/metodo";
-import { REGISTRO_UI } from "@/modules/auth/ui/verificacion/registro";
+import { descripcionDeCredencial, METODOS_CON_CREDENCIAL, type MetodoConCredencial } from "@/modules/auth/domain/verificacion/catalogo";
+import { enrolamientoDe } from "@/modules/auth/ui/verificacion/registro";
 import { AUTH_POLICY } from "@/shared/auth/policy";
 import { useFormSubmit } from "@/shared/ui/use-form-submit";
 import { PasswordInput } from "@/shared/ui/password-input";
@@ -93,18 +92,19 @@ function PinSection() {
   );
 }
 
-function CredencialSection({ metodo, registrada }: { metodo: MetodoVerificacion; registrada: boolean }) {
+function CredencialSection({ metodo, registrada }: { metodo: MetodoConCredencial; registrada: boolean }) {
   const [state, formAction, pending] = useActionState(registrarCredencialOperadorAction, initialCredencialState);
   const { onSubmit } = useFormSubmit(formAction);
   const messageRef = useRef<HTMLParagraphElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const headingId = useId();
   const passwordId = useId();
+  const campoId = useId();
 
-  const descripcion = METODOS[metodo];
-  const { Campo, enrolamiento } = REGISTRO_UI[metodo];
+  const descripcion = descripcionDeCredencial(metodo);
+  const { Campo, icono: Icono, etiquetaCampo, descripcion: ayuda } = enrolamientoDe(metodo);
   const [clave] = descripcion.claves;
-  const etiquetaLower = descripcion.etiqueta.toLowerCase();
+  const { sustantivo } = descripcion.textos;
 
   useEffect(() => {
     if (state.message) {
@@ -119,14 +119,14 @@ function CredencialSection({ metodo, registrada }: { metodo: MetodoVerificacion;
     <section className="panel" aria-labelledby={headingId}>
       <div className="panel-header flex items-start gap-3">
         <span className="tone-tile" aria-hidden>
-          <Fingerprint />
+          <Icono />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id={headingId}>{descripcion.etiqueta}</h2>
-            <span className={registrada ? "badge badge-success" : "badge"}>{registrada ? "Registrada" : "Sin registrar"}</span>
+            <span className={registrada ? "badge badge-success" : "badge"}>{registrada ? descripcion.textos.registrada : "Sin registrar"}</span>
           </div>
-          {enrolamiento ? <p>{enrolamiento.descripcion}</p> : null}
+          <p>{ayuda}</p>
         </div>
       </div>
 
@@ -148,17 +148,17 @@ function CredencialSection({ metodo, registrada }: { metodo: MetodoVerificacion;
             />
           </div>
 
-          <Campo
-            name={clave}
-            etiqueta={enrolamiento?.etiquetaCampo ?? descripcion.etiqueta}
-            ariaInvalid={state.fields?.includes(clave)}
-            autoFocus={false}
-          />
+          <div className="field">
+            <label htmlFor={campoId} className="field-label">
+              {etiquetaCampo}
+            </label>
+            <Campo id={campoId} name={clave} ariaInvalid={Boolean(state.fields?.includes(clave))} />
+          </div>
 
           <Mensaje state={state} messageRef={messageRef} />
 
           <div>
-            <SubmitButton label={registrada ? `Reemplazar ${etiquetaLower}` : `Registrar ${etiquetaLower}`} pending={pending} />
+            <SubmitButton label={registrada ? `Reemplazar ${sustantivo}` : `Registrar ${sustantivo}`} pending={pending} />
           </div>
         </form>
       </div>
@@ -166,7 +166,7 @@ function CredencialSection({ metodo, registrada }: { metodo: MetodoVerificacion;
   );
 }
 
-export function CuentaForms({ mostrarPin, credenciales = [] }: { mostrarPin: boolean; credenciales?: readonly MetodoVerificacion[] }) {
+export function CuentaForms({ mostrarPin, credenciales = [] }: { mostrarPin: boolean; credenciales?: readonly MetodoConCredencial[] }) {
   // Controlled fields (NewPasswordFields too) so a rejected change keeps what the user typed; cleared only on success.
   const [actual, setActual] = useState("");
   const [fieldsKey, setFieldsKey] = useState(0);

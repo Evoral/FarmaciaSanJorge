@@ -7,8 +7,7 @@ import { defineCommand } from "@/shared/usecase";
 import { DomainError, NotFoundError } from "@/shared/errors";
 import { uuid } from "@/shared/validation";
 import { quitarCredencialOperadorInTx } from "@/modules/auth/application/verificacion/credenciales-usuario";
-import { esMetodoConCredencial, METODOS } from "@/modules/auth/domain/verificacion/catalogo";
-import type { MetodoVerificacion } from "@/modules/auth/domain/verificacion/metodo";
+import { descripcionDeCredencial, esMetodoConCredencial, type MetodoConCredencial } from "@/modules/auth/domain/verificacion/catalogo";
 import { esAccionSobreSiMismo } from "../domain/reglas-admin";
 import { lockUsuarioYAdministradoresActivos } from "../infrastructure/admin-guard";
 import { loadUsuarioParaRestablecerPin } from "../infrastructure/usuario-repository";
@@ -20,7 +19,7 @@ const eliminarCredencialInput = z.object({
 
 export interface EliminarCredencialInput {
   usuarioId: string;
-  metodo: MetodoVerificacion;
+  metodo: MetodoConCredencial;
 }
 
 export const eliminarCredencialOperadorCommand = defineCommand({
@@ -29,9 +28,8 @@ export const eliminarCredencialOperadorCommand = defineCommand({
   input: eliminarCredencialInput,
   audit: { entidad: "usuario", accion: "RESTABLECER_CREDENCIAL" },
   handler: async ({ tx, session, input }) => {
-    const metodo = input.metodo as MetodoVerificacion;
-    const etiqueta = METODOS[metodo].etiqueta;
-    const etiquetaLower = etiqueta.toLowerCase();
+    const metodo = input.metodo as MetodoConCredencial;
+    const { sustantivo, noRegistrada } = descripcionDeCredencial(metodo).textos;
 
     if (esAccionSobreSiMismo(session.usuario.id, input.usuarioId)) {
       throw new DomainError("No podés eliminar tu propia credencial desde acá. Reemplazala desde Mi cuenta.");
@@ -46,22 +44,22 @@ export const eliminarCredencialOperadorCommand = defineCommand({
       throw new DomainError("El usuario está dado de baja. La baja es definitiva.");
     }
     if (actual.esSector) {
-      throw new DomainError(`Las cuentas de sector no usan ${etiquetaLower}.`);
+      throw new DomainError(`Las cuentas de sector no usan ${sustantivo}.`);
     }
     if (actual.soloAdministrador) {
-      throw new DomainError(`El Administrador no usa ${etiquetaLower}.`);
+      throw new DomainError(`El Administrador no usa ${sustantivo}.`);
     }
 
     const eliminadas = await quitarCredencialOperadorInTx(tx, session.tenantId, input.usuarioId, metodo);
     if (eliminadas === 0) {
-      throw new DomainError(`El usuario no tiene ${etiqueta} registrada.`);
+      throw new DomainError(noRegistrada);
     }
 
     return {
       output: {},
       audit: {
         entidadId: input.usuarioId,
-        motivo: `Eliminación de ${etiqueta} de operador por el Administrador.`,
+        motivo: `Eliminación de ${sustantivo} de operador por el Administrador.`,
         valorNuevo: { metodo, estado: "eliminada" },
       },
     };

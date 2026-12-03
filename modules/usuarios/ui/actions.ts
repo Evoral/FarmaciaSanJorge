@@ -8,7 +8,7 @@ import { darDeBajaUsuario } from "@/modules/usuarios/application/dar-de-baja-usu
 import { restablecerCredencial } from "@/modules/usuarios/application/restablecer-credencial";
 import { restablecerPin } from "@/modules/usuarios/application/restablecer-pin";
 import { eliminarCredencialOperador } from "@/modules/usuarios/application/eliminar-credencial-operador";
-import { esMetodoConCredencial, METODOS } from "@/modules/auth/domain/verificacion/catalogo";
+import { descripcionDeCredencial, esMetodoConCredencial } from "@/modules/auth/domain/verificacion/catalogo";
 import { StepUpRequiredError } from "@/shared/errors";
 import { actionError } from "@/shared/ui/action-error";
 import type { UsuarioActionState } from "@/modules/usuarios/ui/action-state";
@@ -119,7 +119,7 @@ export async function eliminarCredencialOperadorAction(_prevState: UsuarioAction
   }
   try {
     await eliminarCredencialOperador({ usuarioId: String(formData.get("usuarioId") ?? ""), metodo: metodoRaw });
-    return { status: "success", message: `${METODOS[metodoRaw].etiqueta} eliminada.` };
+    return { status: "success", message: descripcionDeCredencial(metodoRaw).textos.eliminada };
   } catch (error) {
     return fromError(error, "No se pudo eliminar la credencial.");
   }

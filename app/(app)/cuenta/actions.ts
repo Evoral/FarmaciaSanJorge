@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cambiarPassword } from "@/modules/auth/application/cambiar-password";
 import { configurarPin } from "@/modules/auth/application/configurar-pin";
 import { registrarCredencialOperador } from "@/modules/auth/application/verificacion/credenciales-usuario";
-import { esMetodoConCredencial, METODOS } from "@/modules/auth/domain/verificacion/catalogo";
+import { descripcionDeCredencial, esMetodoConCredencial } from "@/modules/auth/domain/verificacion/catalogo";
 import { actionError, actionErrorMessage } from "@/shared/ui/action-error";
 
 export interface CambiarPasswordFormState {
@@ -59,14 +59,15 @@ export async function registrarCredencialOperadorAction(_prevState: CredencialFo
   if (!esMetodoConCredencial(metodoRaw)) {
     return { message: "Método de verificación no admitido.", success: false };
   }
-  const [clave] = METODOS[metodoRaw].claves;
+  const descripcion = descripcionDeCredencial(metodoRaw);
+  const [clave] = descripcion.claves;
   const passwordActual = String(formData.get("passwordActual") ?? "");
   const codigo = clave ? String(formData.get(clave) ?? "") : "";
 
   try {
     await registrarCredencialOperador({ metodo: metodoRaw, passwordActual, codigo });
     revalidatePath("/cuenta");
-    return { message: `${METODOS[metodoRaw].etiqueta} guardada.`, success: true };
+    return { message: descripcion.textos.guardada, success: true };
   } catch (error) {
     const err = actionError(error, "No se pudo registrar la credencial.");
     return { message: err.message, success: false, ...(err.fields ? { fields: err.fields } : {}) };

@@ -18,7 +18,7 @@ import { EstadoAcciones } from "@/modules/usuarios/ui/estado-acciones";
 import { RestablecerCredencial } from "@/modules/usuarios/ui/restablecer-credencial";
 import { RestablecerPin } from "@/modules/usuarios/ui/restablecer-pin";
 import { EliminarCredencialOperador } from "@/modules/usuarios/ui/eliminar-credencial-operador";
-import { METODOS, METODOS_CON_CREDENCIAL } from "@/modules/auth/domain/verificacion/catalogo";
+import { descripcionDeCredencial, METODOS_CON_CREDENCIAL } from "@/modules/auth/domain/verificacion/catalogo";
 import { PageHeader } from "@/shared/ui/page-header";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { Pagination } from "@/shared/ui/pagination";
@@ -143,12 +143,13 @@ export default async function UsuarioDetallePage({ params, searchParams }: Usuar
             {muestraPin
               ? METODOS_CON_CREDENCIAL.map((metodo) => {
                   const tiene = usuario.credencialesOperador.includes(metodo);
+                  const descripcion = descripcionDeCredencial(metodo);
                   const headingId = `credencial-${metodo.toLowerCase()}-heading`;
                   return (
                     <section key={metodo} className="panel" aria-labelledby={headingId}>
                       <div className="panel-header">
-                        <h2 id={headingId}>{METODOS[metodo].etiqueta}</h2>
-                        <p>{tiene ? "Registrada" : "Sin registrar"}</p>
+                        <h2 id={headingId}>{descripcion.etiqueta}</h2>
+                        <p>{tiene ? descripcion.textos.registrada : "Sin registrar"}</p>
                       </div>
                       {tiene ? (
                         <div className="panel-body">

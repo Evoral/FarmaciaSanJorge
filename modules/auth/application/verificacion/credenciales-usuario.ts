@@ -7,8 +7,7 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { defineCommand, defineQuery } from "@/shared/usecase";
 import { hashPassword } from "../../domain/password";
-import { esMetodoConCredencial, METODOS } from "../../domain/verificacion/catalogo";
-import type { MetodoVerificacion } from "../../domain/verificacion/metodo";
+import { descripcionDeCredencial, esMetodoConCredencial, type MetodoConCredencial } from "../../domain/verificacion/catalogo";
 import {
   deleteCredencialOperador,
   listMetodosCredencialUsuario,
@@ -22,7 +21,7 @@ export async function metodosConCredencialInTx(
   tx: Prisma.TransactionClient,
   tenantId: string,
   usuarioId: string,
-): Promise<MetodoVerificacion[]> {
+): Promise<MetodoConCredencial[]> {
   const metodos = await listMetodosCredencialUsuario(tx, tenantId, usuarioId);
   return metodos.filter(esMetodoConCredencial);
 }
@@ -32,7 +31,7 @@ export async function quitarCredencialOperadorInTx(
   tx: Prisma.TransactionClient,
   tenantId: string,
   usuarioId: string,
-  metodo: MetodoVerificacion,
+  metodo: MetodoConCredencial,
 ): Promise<number> {
   return deleteCredencialOperador(tx, tenantId, usuarioId, metodo);
 }
@@ -41,12 +40,12 @@ export const metodosConCredencialQuery = defineQuery({
   name: "auth.credenciales.mias",
   permiso: "auth.password.cambiar",
   input: z.object({}),
-  handler: async ({ tx, session }): Promise<MetodoVerificacion[]> => {
+  handler: async ({ tx, session }): Promise<MetodoConCredencial[]> => {
     return metodosConCredencialInTx(tx, session.tenantId, session.usuario.id);
   },
 });
 
-export async function metodosConCredencial(): Promise<MetodoVerificacion[]> {
+export async function metodosConCredencial(): Promise<MetodoConCredencial[]> {
   return metodosConCredencialQuery.execute({});
 }
 
@@ -58,16 +57,16 @@ const registrarCredencialInput = z
   })
   .superRefine((value, ctx) => {
     if (!esMetodoConCredencial(value.metodo)) return;
-    const descripcion = METODOS[value.metodo];
+    const descripcion = descripcionDeCredencial(value.metodo);
     const [clave] = descripcion.claves;
     if (!clave) return;
-    for (const error of descripcion.validar?.(value.codigo) ?? []) {
+    for (const error of descripcion.validar(value.codigo)) {
       ctx.addIssue({ code: "custom", path: [clave], message: error });
     }
   });
 
 export type RegistrarCredencialInput = {
-  metodo: MetodoVerificacion;
+  metodo: MetodoConCredencial;
   passwordActual: string;
   codigo: string;
 };
@@ -78,19 +77,15 @@ export const registrarCredencialOperadorCommand = defineCommand({
   input: registrarCredencialInput,
   audit: { entidad: "usuario", accion: "MODIFICAR" },
   handler: async ({ tx, session, input }) => {
-    const metodo = input.metodo as MetodoVerificacion;
-    const etiqueta = METODOS[metodo].etiqueta;
-    const etiquetaLower = etiqueta.toLowerCase();
+    const metodo = input.metodo as MetodoConCredencial;
+    const { sustantivo } = descripcionDeCredencial(metodo).textos;
 
     await assertAutogestionHabilitada(tx, session, input.passwordActual, {
-      etiquetaCredencial: etiquetaLower,
-      mensajeNoEncontrado: `No se pudo registrar ${etiquetaLower}.`,
+      sustantivo,
+      mensajeNoEncontrado: "No se pudo registrar la credencial.",
     });
 
-    const entrada = entradaDe(metodo);
-    if (entrada.disponible) {
-      await entrada.disponible(tx, session.tenantId, session.usuario.id, input.codigo);
-    }
+    await entradaDe(metodo).disponible(tx, session.tenantId, session.usuario.id, input.codigo);
 
     const existentes = await metodosConCredencialInTx(tx, session.tenantId, session.usuario.id);
     const yaTenia = existentes.includes(metodo);
@@ -104,8 +99,8 @@ export const registrarCredencialOperadorCommand = defineCommand({
         entidadId: session.usuario.id,
         // Never log the credential code or its hash.
         motivo: yaTenia
-          ? `Reemplazo de ${etiqueta} de operador por el propio usuario.`
-          : `Registro de ${etiqueta} de operador por el propio usuario.`,
+          ? `Reemplazo de ${sustantivo} de operador por el propio usuario.`
+          : `Registro de ${sustantivo} de operador por el propio usuario.`,
       },
     };
   },

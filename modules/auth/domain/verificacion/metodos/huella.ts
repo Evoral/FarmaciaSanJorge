@@ -1,4 +1,4 @@
-import type { DescripcionDeMetodo } from "../metodo";
+import type { DescripcionDeCredencial } from "../metodo";
 
 /** Minimum length of a keyboard-wedge reader code (spec "Método huella"). */
 export const HUELLA_LONGITUD_MINIMA = 6;
@@ -18,11 +18,18 @@ export function validateCodigoHuella(codigo: string): string[] {
   return [];
 }
 
-export const DESCRIPCION_HUELLA: DescripcionDeMetodo<"HUELLA"> = {
+export const DESCRIPCION_HUELLA: DescripcionDeCredencial<"HUELLA"> = {
   metodo: "HUELLA",
   etiqueta: "Huella",
   claves: ["huella"],
   siempreHabilitado: false,
   credencial: true,
   validar: validateCodigoHuella,
+  textos: {
+    sustantivo: "huella",
+    registrada: "Registrada",
+    guardada: "Huella guardada.",
+    eliminada: "Huella eliminada.",
+    noRegistrada: "El usuario no tiene una huella registrada.",
+  },
 };

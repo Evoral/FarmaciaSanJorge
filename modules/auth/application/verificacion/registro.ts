@@ -10,7 +10,8 @@ export interface EntradaServidor<M extends MetodoVerificacion> {
   readonly identificador: IdentificadorDeEmpleado<M, ContextoIdentificacion>;
   readonly rechazo: Record<RechazoIdentificacion, string>;
   readonly rechazoGenerico: string;
-  readonly disponible?: (tx: Prisma.TransactionClient, tenantId: string, usuarioId: string, codigo: string) => Promise<void>;
+  /** Uniqueness check under the method's advisory lock; required so two empleados can never share a code. */
+  readonly disponible: (tx: Prisma.TransactionClient, tenantId: string, usuarioId: string, codigo: string) => Promise<void>;
 }
 
 const REGISTRO: { [M in MetodoVerificacion]: EntradaServidor<M> } = {

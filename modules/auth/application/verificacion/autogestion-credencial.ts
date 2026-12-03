@@ -8,17 +8,17 @@ export async function assertAutogestionHabilitada(
   tx: Prisma.TransactionClient,
   session: AuthenticatedSession,
   passwordActual: string,
-  opciones: { etiquetaCredencial: string; mensajeNoEncontrado: string },
+  opciones: { sustantivo: string; mensajeNoEncontrado: string },
 ) {
   const usuario = await loadUsuarioParaPassword(tx, session.usuario.id);
   if (!usuario) {
     throw new DomainError(opciones.mensajeNoEncontrado);
   }
   if (session.sector || usuario.esSector) {
-    throw new DomainError(`Las cuentas de sector no usan ${opciones.etiquetaCredencial}.`);
+    throw new DomainError(`Las cuentas de sector no usan ${opciones.sustantivo}.`);
   }
   if (await loadEsSoloAdministrador(tx, session.usuario.id)) {
-    throw new DomainError(`El Administrador no usa ${opciones.etiquetaCredencial}.`);
+    throw new DomainError(`El Administrador no usa ${opciones.sustantivo}.`);
   }
   const actualMatches = await verifyPassword(usuario.passwordHash, passwordActual);
   if (!actualMatches) {

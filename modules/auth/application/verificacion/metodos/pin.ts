@@ -22,6 +22,7 @@ export const ENTRADA_PIN: EntradaServidor<"PIN"> = {
     AMBIGUA: "Ese PIN lo tiene más de un empleado. Cambialo desde «Mi cuenta» para poder identificarte.",
   },
   rechazoGenerico: "No se pudo identificar al empleado. Volvé a ingresar el PIN.",
+  disponible: assertPinDisponible,
 };
 
 export async function assertPinDisponible(tx: Prisma.TransactionClient, tenantId: string, usuarioId: string, pin: string): Promise<void> {

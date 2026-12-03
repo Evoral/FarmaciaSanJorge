@@ -33,7 +33,7 @@ export const configurarPinCommand = defineCommand({
   audit: { entidad: "usuario", accion: "MODIFICAR" },
   handler: async ({ tx, session, input }) => {
     const usuario = await assertAutogestionHabilitada(tx, session, input.passwordActual, {
-      etiquetaCredencial: "PIN",
+      sustantivo: "PIN",
       mensajeNoEncontrado: "No se pudo configurar el PIN.",
     });
 

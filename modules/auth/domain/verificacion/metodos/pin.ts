@@ -1,6 +1,6 @@
-import type { DescripcionDeMetodo } from "../metodo";
+import type { DescripcionSinCredencial } from "../metodo";
 
-export const DESCRIPCION_PIN: DescripcionDeMetodo<"PIN"> = {
+export const DESCRIPCION_PIN: DescripcionSinCredencial<"PIN"> = {
   metodo: "PIN",
   etiqueta: "PIN",
   claves: ["pin"],

@@ -1,28 +1,27 @@
 "use client";
 
-import { METODOS } from "@/modules/auth/domain/verificacion/catalogo";
-import type { MetodoVerificacion } from "@/modules/auth/domain/verificacion/metodo";
+import { descripcionDeCredencial, type MetodoConCredencial } from "@/modules/auth/domain/verificacion/catalogo";
+import { enrolamientoDe } from "@/modules/auth/ui/verificacion/registro";
 import { ReauthAwareForm } from "@/modules/auth/ui/reauth-aware-form";
 import { CollapsibleActionCard } from "@/shared/ui/motivo-form";
 import { toast } from "@/shared/ui/toast";
 import { eliminarCredencialOperadorAction } from "./actions";
 
-export function EliminarCredencialOperador({ usuarioId, metodo }: { usuarioId: string; metodo: MetodoVerificacion }) {
-  const etiqueta = METODOS[metodo].etiqueta;
-  const etiquetaLower = etiqueta.toLowerCase();
+export function EliminarCredencialOperador({ usuarioId, metodo }: { usuarioId: string; metodo: MetodoConCredencial }) {
+  const { sustantivo, eliminada } = descripcionDeCredencial(metodo).textos;
 
   return (
     <CollapsibleActionCard
-      label={`Eliminar ${etiquetaLower}`}
-      helpText={`Borra la ${etiquetaLower} registrada. La persona podrá volver a registrarla desde Mi cuenta. No cierra sus sesiones ni cambia su contraseña.`}
+      label={`Eliminar ${sustantivo}`}
+      helpText={enrolamientoDe(metodo).ayudaEliminar}
     >
       {({ close, cancelButton }) => (
         <ReauthAwareForm
           action={eliminarCredencialOperadorAction}
-          submitLabel={`Eliminar ${etiquetaLower}`}
+          submitLabel={`Eliminar ${sustantivo}`}
           pendingLabel="Eliminando…"
           onSuccess={(state) => {
-            toast(state.message ?? `${etiqueta} eliminada.`);
+            toast(state.message ?? eliminada);
             close();
           }}
           extraActions={cancelButton}

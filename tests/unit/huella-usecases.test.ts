@@ -146,7 +146,7 @@ describe("registrarCredencialOperadorCommand", () => {
     const auditPayload = JSON.stringify(auditRecordMock.mock.calls[0]);
     expect(auditPayload).not.toContain(CODIGO);
     expect(auditPayload).not.toContain("hashed:");
-    expect(auditPayload).toContain("Huella");
+    expect(auditPayload).toContain("Registro de huella de operador");
   });
 
   it("rejects wrong current password on field passwordActual", async () => {

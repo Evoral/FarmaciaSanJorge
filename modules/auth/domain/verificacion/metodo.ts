@@ -18,11 +18,34 @@ export interface IdentificadorDeEmpleado<M extends MetodoVerificacion, TContexto
   identificar(contexto: TContexto, prueba: PruebaDe<M>): Promise<ResultadoIdentificacion>;
 }
 
-export interface DescripcionDeMetodo<M extends MetodoVerificacion> {
+interface DescripcionBase<M extends MetodoVerificacion> {
   readonly metodo: M;
   readonly etiqueta: string;
   readonly claves: readonly ClaveDePrueba<M>[];
   readonly siempreHabilitado: boolean;
-  readonly credencial: boolean;
-  readonly validar?: (codigo: string) => string[];
 }
+
+/** Whole sentences, not fragments: the noun's gender and article differ per method. */
+export interface TextosDeCredencial {
+  /** Lowercase noun after "de"/"usa": "huella". */
+  readonly sustantivo: string;
+  /** Status badge when enrolled ("Registrada"). */
+  readonly registrada: string;
+  readonly guardada: string;
+  readonly eliminada: string;
+  readonly noRegistrada: string;
+}
+
+/** A method whose code lives in `usuario` itself (the PIN) and has its own enrollment flow. */
+export interface DescripcionSinCredencial<M extends MetodoVerificacion> extends DescripcionBase<M> {
+  readonly credencial: false;
+}
+
+/** A method enrolled through the generic credential flow (`fsj.credencial_operador`). */
+export interface DescripcionDeCredencial<M extends MetodoVerificacion> extends DescripcionBase<M> {
+  readonly credencial: true;
+  readonly validar: (codigo: string) => string[];
+  readonly textos: TextosDeCredencial;
+}
+
+export type DescripcionDeMetodo<M extends MetodoVerificacion> = DescripcionSinCredencial<M> | DescripcionDeCredencial<M>;
