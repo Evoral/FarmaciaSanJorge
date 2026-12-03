@@ -378,17 +378,12 @@ El método `HUELLA` SHALL operar con códigos de lector de 6 a 128 caracteres gu
 
 ### Requirement: Habilitación de métodos de verificación por farmacia
 
-Cada farmacia SHALL habilitar o deshabilitar sus métodos de verificación opcionales en `fsj.metodo_verificacion_habilitado (tenant_id, metodo)` mediante `config.editar`, auditando el conjunto antes y después y rigiendo desde la próxima solicitud. El método `PIN` SHALL permanecer siempre habilitado y nunca almacenarse en dicha tabla. Una farmacia nueva SHALL iniciar únicamente con `PIN` habilitado. El servidor MUST rechazar cualquier prueba cuyo método no esté habilitado para la farmacia con el rechazo genérico de operador y registrarlo en auditoría como un intento fallido.
+Cada farmacia SHALL habilitar o deshabilitar sus métodos de verificación opcionales en `fsj.metodo_verificacion_habilitado (tenant_id, metodo)` mediante `config.editar`, auditando el conjunto antes y después y rigiendo desde la próxima solicitud. El método `PIN` SHALL permanecer siempre habilitado y nunca almacenarse en dicha tabla. Toda farmacia, existente o nueva, SHALL iniciar con los métodos opcionales deshabilitados (decisión del usuario 2026-12-03).
 
 #### Scenario: Farmacia nueva inicia solo con PIN
 - **GIVEN** una farmacia recién creada
 - **WHEN** se consulta la configuración de métodos de verificación o se abre una sesión de cuenta de sector
 - **THEN** únicamente `PIN` está habilitado y el diálogo de operador no muestra selector de método
-
-#### Scenario: Rechazo en servidor de un método deshabilitado
-- **GIVEN** una cuenta de sector de una farmacia que no tiene habilitado el método `HUELLA`
-- **WHEN** se envía una solicitud con una prueba de método `HUELLA`
-- **THEN** el servidor rechaza la identificación con el mensaje genérico de operador y registra el intento fallido en auditoría sin revelar ni usar credenciales
 
 #### Scenario: Cambio de métodos habilitados desde Configuración › Verificación
 - **GIVEN** un usuario con permiso `config.editar` en `/admin/configuracion/pin`
@@ -399,6 +394,15 @@ Cada farmacia SHALL habilitar o deshabilitar sus métodos de verificación opcio
 - **GIVEN** una farmacia con un método opcional deshabilitado
 - **WHEN** un usuario abre «Mi cuenta» o un Administrador abre Usuarios › detalle
 - **THEN** «Mi cuenta» oculta el panel de ese método y Usuarios › detalle lo muestra únicamente si el usuario aún conserva una credencial enrolada para poder eliminarla
+
+### Requirement: Rechazo en servidor de un método no habilitado
+
+El servidor MUST rechazar cualquier prueba cuyo método no esté habilitado para la farmacia, aunque llegue sin pasar por el diálogo, con el rechazo genérico de operador, y MUST registrarlo en auditoría como un intento fallido.
+
+#### Scenario: Rechazo en servidor de un método deshabilitado
+- **GIVEN** una cuenta de sector de una farmacia que no tiene habilitado el método `HUELLA`
+- **WHEN** se envía una solicitud con una prueba de método `HUELLA`
+- **THEN** el servidor rechaza la identificación con el mensaje genérico de operador y registra el intento fallido en auditoría sin revelar ni usar credenciales
 
 ## Estado
 
