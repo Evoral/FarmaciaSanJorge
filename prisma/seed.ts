@@ -27,6 +27,7 @@ import "dotenv/config";
 import { Client } from "pg";
 import { validatePassword } from "@/shared/auth/policy";
 import { validatePin } from "@/modules/auth/domain/pin";
+import { validateCodigoHuella } from "@/modules/auth/domain/verificacion/metodos/huella";
 import { hashPassword } from "@/modules/auth/domain/password";
 import { identidadDeCuentaDeSector } from "@/modules/usuarios/domain/cuenta-de-sector";
 import { HOJA_PREDETERMINADA } from "@/modules/etiqueta-tamanos/domain/etiqueta-hoja";
@@ -39,6 +40,7 @@ const ALLOWED_LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
 /** Local-only test PINs, distinct per empleado (the seed refuses any host but localhost). */
 const SEED_PINS = { dt: "1236", farmaceutico: "1235" } as const;
+const SEED_HUELLAS = { dt: "HUELLA-DT-01", farmaceutico: "HUELLA-FARMA-01" } as const;
 
 function assertLocalHost(directUrl: string): void {
   let url: URL;
@@ -90,10 +92,20 @@ async function main(): Promise<void> {
     }
   }
 
+  for (const [quien, huella] of Object.entries(SEED_HUELLAS)) {
+    const huellaViolations = validateCodigoHuella(huella);
+    if (huellaViolations.length > 0) {
+      console.error(`seed: the ${quien} huella does not meet the huella policy:\n${huellaViolations.map((v) => `  - ${v}`).join("\n")}`);
+      process.exit(1);
+    }
+  }
+
   // Precompute argon2id hashes before opening the database transaction.
   const passwordHash = await hashPassword(seedPassword);
   const dtPinHash = await hashPassword(SEED_PINS.dt);
   const farmaceuticoPinHash = await hashPassword(SEED_PINS.farmaceutico);
+  const dtHuellaHash = await hashPassword(SEED_HUELLAS.dt);
+  const farmaceuticoHuellaHash = await hashPassword(SEED_HUELLAS.farmaceutico);
 
   const client = new Client({ connectionString: directUrl });
   await client.connect();
@@ -325,6 +337,21 @@ async function main(): Promise<void> {
          WHERE r.tenant_id = $1 AND r.codigo = 'FARMACEUTICO'
          ON CONFLICT (tenant_id, usuario_id, rol_id) DO NOTHING`,
         [tenantId, farmaceuticoId, sistemaId],
+      );
+    }
+
+    // Seeded local-only huella credentials for DT and Farmacéutico.
+    for (const [usuarioId, hash] of [
+      [dtId, dtHuellaHash],
+      [farmaceuticoId, farmaceuticoHuellaHash],
+    ] as const) {
+      await client.query(
+        `INSERT INTO fsj.credencial_operador (tenant_id, usuario_id, metodo, hash)
+         VALUES ($1, $2, 'HUELLA', $3)
+         ON CONFLICT (tenant_id, usuario_id, metodo) DO UPDATE
+         SET hash = EXCLUDED.hash,
+             actualizado_en = now()`,
+        [tenantId, usuarioId, hash],
       );
     }
 
@@ -740,8 +767,8 @@ async function main(): Promise<void> {
     console.log("  Users ready to log in (password from FSJ_SEED_PASSWORD):");
     console.log(`    - Superadmin:       ${SUPERADMIN_EMAIL}`);
     console.log(`    - Administrador:    ${ADMIN_EMAIL}`);
-    console.log(`    - Director Técnico: ${DT_EMAIL} (PIN ${SEED_PINS.dt})`);
-    console.log(`    - Farmacéutico:     ${FARMA_EMAIL} (PIN ${SEED_PINS.farmaceutico})`);
+    console.log(`    - Director Técnico: ${DT_EMAIL} (PIN ${SEED_PINS.dt}, huella ${SEED_HUELLAS.dt})`);
+    console.log(`    - Farmacéutico:     ${FARMA_EMAIL} (PIN ${SEED_PINS.farmaceutico}, huella ${SEED_HUELLAS.farmaceutico})`);
     console.log(`    - Cuenta de sector: ${SECTOR_EMAIL} (Laboratorio, rol Farmacéutico)\n`);
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
