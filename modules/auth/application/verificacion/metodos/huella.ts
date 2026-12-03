@@ -17,6 +17,7 @@ export const ENTRADA_HUELLA: EntradaServidor<"HUELLA"> = {
     AMBIGUA: "Esa huella la tiene más de un empleado. Volvé a enrolarla desde «Mi cuenta» para poder identificarte.",
   },
   rechazoGenerico: "No se pudo identificar al empleado. Volvé a pasar la huella.",
+  disponible: assertHuellaDisponible,
 };
 
 export async function assertHuellaDisponible(tx: Prisma.TransactionClient, tenantId: string, usuarioId: string, huella: string): Promise<void> {

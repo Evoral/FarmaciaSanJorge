@@ -119,7 +119,6 @@ export interface UsuarioDetalle {
   /** openspec/specs/contrasena-temporal/spec.md: booleans only -- hash never leaves this file. */
   pinConfigurado: boolean;
   pinBloqueado: boolean;
-  tieneHuella: boolean;
   soloAdministrador: boolean;
 }
 
@@ -142,7 +141,6 @@ export async function getUsuarioDetalle(tx: Prisma.TransactionClient, tenantId: 
       esSector: true,
       pinHash: true,
       pinBloqueado: true,
-      credencialesOperador: { where: { metodo: "HUELLA" }, select: { metodo: true } },
       rolesAsignados: { select: { rol: { select: { codigo: true, esAdministrador: true } } } },
     },
   });
@@ -164,7 +162,6 @@ export async function getUsuarioDetalle(tx: Prisma.TransactionClient, tenantId: 
     roles: row.rolesAsignados.map((asignacion) => asignacion.rol.codigo),
     pinConfigurado: row.pinHash !== null,
     pinBloqueado: row.pinBloqueado,
-    tieneHuella: row.credencialesOperador?.some((c) => c.metodo === "HUELLA") ?? false,
     soloAdministrador: esSoloAdministrador(row.rolesAsignados.map((asignacion) => asignacion.rol)),
   };
 }
@@ -255,11 +252,6 @@ function datosPinLimpio(now: Date) {
 /** Clears PIN only; password, estado and roles stay (openspec/specs/contrasena-temporal/spec.md). */
 export async function limpiarPin(tx: Prisma.TransactionClient, usuarioId: string, now: Date): Promise<void> {
   await tx.usuario.update({ where: { id: usuarioId }, data: datosPinLimpio(now) });
-}
-
-export async function eliminarCredencialHuellaDeUsuario(tx: Prisma.TransactionClient, tenantId: string, usuarioId: string): Promise<number> {
-  const result = await tx.credencialOperador.deleteMany({ where: { tenantId, usuarioId, metodo: "HUELLA" } });
-  return result.count;
 }
 
 export async function existeEmail(tx: Prisma.TransactionClient, email: string, excludeUsuarioId?: string): Promise<boolean> {

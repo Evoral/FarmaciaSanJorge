@@ -2,8 +2,13 @@
 import { z } from "zod";
 import { defineQuery } from "@/shared/usecase";
 import { uuid } from "@/shared/validation";
-import { getUsuarioDetalle } from "../infrastructure/usuario-repository";
-import type { UsuarioDetalle } from "../infrastructure/usuario-repository";
+import { metodosConCredencialInTx } from "@/modules/auth/application/verificacion/credenciales-usuario";
+import type { MetodoVerificacion } from "@/modules/auth/domain/verificacion/metodo";
+import { getUsuarioDetalle, type UsuarioDetalle } from "../infrastructure/usuario-repository";
+
+export type UsuarioConCredenciales = UsuarioDetalle & {
+  credencialesOperador: MetodoVerificacion[];
+};
 
 const getUsuarioInput = z.object({ id: uuid });
 
@@ -11,9 +16,14 @@ export const getUsuarioQuery = defineQuery({
   name: "usuarios.ver",
   permiso: "usuarios.ver",
   input: getUsuarioInput,
-  handler: async ({ tx, session, input }) => getUsuarioDetalle(tx, session.tenantId, input.id),
+  handler: async ({ tx, session, input }): Promise<UsuarioConCredenciales | null> => {
+    const detalle = await getUsuarioDetalle(tx, session.tenantId, input.id);
+    if (!detalle) return null;
+    const credencialesOperador = await metodosConCredencialInTx(tx, session.tenantId, input.id);
+    return { ...detalle, credencialesOperador };
+  },
 });
 
-export async function getUsuario(id: string): Promise<UsuarioDetalle | null> {
+export async function getUsuario(id: string): Promise<UsuarioConCredenciales | null> {
   return getUsuarioQuery.execute({ id });
 }

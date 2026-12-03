@@ -53,6 +53,7 @@ export const FIELD_LABELS: Readonly<Record<string, string>> = {
   passwordActual: "Contraseña actual",
   pin: "PIN",
   huella: "Huella",
+  metodo: "Método",
   pinRepeat: "Repetir PIN",
   roles: "Roles",
   rolCodigo: "Rol",
