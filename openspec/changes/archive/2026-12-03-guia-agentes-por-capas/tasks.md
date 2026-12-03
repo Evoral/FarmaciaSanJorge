@@ -37,4 +37,4 @@ Order matters. Design: `design.md`.
 
 ## 5. Archive
 
-- [ ] 5.1 `typecheck`, `lint`, `test`, `build` pass locally; archive the change.
+- [x] 5.1 `typecheck`, `lint`, `test`, `build` pass locally; archive the change.
