@@ -23,7 +23,7 @@ description: Use when creating or editing module use cases in modules/*/applicat
 2. Create the use case in `modules/<modulo>/application/<accion>.ts` using `defineCommand` / `defineQuery`, zod schema, permission check, and audit metadata.
 3. If another module needs a write inside its own transaction, expose `modules/<owner>/application/en-tx/<operacion>.ts` taking `tx` first.
 4. Put DB writes and in-tx reads/locks in `infrastructure/<flujo>-repository.ts`, and screen read models in `infrastructure/<pantalla>-queries.ts`.
-5. Expose thin Server Actions in `app/` (or `modules/<modulo>/ui/actions.ts`) calling `application/` use cases, wrapped in `conOperador` if PIN-gated.
+5. Expose thin Server Actions in `app/` (or `modules/<modulo>/ui/actions.ts`) calling `application/` use cases. Look up the permiso in the PIN lists of `modules/auth/domain/permisos.ts` (also when reusing an existing one); if it is there, wrap the action in `conOperador`.
 
 ## Final Checklist
 
@@ -31,5 +31,5 @@ description: Use when creating or editing module use cases in modules/*/applicat
 - [ ] Use case uses `defineCommand` / `defineQuery` with permission and `audit` (or explicit `{ skip: true, reason }`).
 - [ ] Does this flow write a table of another module? If yes, it calls the owner's `application/en-tx/<operacion>.ts` (never copies the write).
 - [ ] Cross-module reads go through the owner's `application/`, never its `infrastructure/`.
-- [ ] PIN-gated Server Actions wrap their body in `conOperador`.
+- [ ] Looked up every permiso used or reused (including an existing one like `recetas.editar`) in `PERMISOS_CON_PIN_CONFIGURABLES` / `PERMISOS_CON_PIN_SIEMPRE` (`modules/auth/domain/permisos.ts`); if it is there, the Server Action wraps its body in `conOperador`.
 - [ ] `npm run lint` (including `check-owner-writes`) passes.

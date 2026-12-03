@@ -39,11 +39,13 @@ Single source of truth for every coding agent (`CLAUDE.md` only imports this fil
 - **Comments:** explain why, never what or when (no phase/date/caller narration).
 - **File size:** keep files under 500 lines (`eslint` `max-lines`).
 - **Edit parity:** edit forms share a component with create and offer the same options unless the spec states otherwise.
-- **Shared sessions:** Server Actions for `PERMISOS_CON_PIN_CONFIGURABLES` or `PERMISOS_CON_PIN_SIEMPRE` wrap their body in `conOperador` (`shared/auth/operador-context.ts`); read the acting user only from `session.usuario`.
+- **Shared sessions:** look up every permiso you use or reuse in `PERMISOS_CON_PIN_CONFIGURABLES` / `PERMISOS_CON_PIN_SIEMPRE` (`modules/auth/domain/permisos.ts`); if it is there, the Server Action wraps its body in `conOperador` (`shared/auth/operador-context.ts`); read the acting user only from `session.usuario`.
 
 ## Routing
 
-| Before touching... | Load / read |
+Open the matching skills before planning, not only before editing: a plan made without them is incomplete.
+
+| Before planning or changing... | Open |
 |---|---|
 | `application/`, `infrastructure/`, or `en-tx/` | Skill `fsj-use-case` |
 | `ui/` screens, forms, dialogs, filters, or layout | Skill `fsj-ui-screen` (includes `references/catalogo.md`) |
