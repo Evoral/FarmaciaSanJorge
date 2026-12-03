@@ -355,6 +355,13 @@ async function main(): Promise<void> {
       );
     }
 
+    await client.query(
+      `INSERT INTO fsj.metodo_verificacion_habilitado (tenant_id, metodo)
+       VALUES ($1, 'HUELLA')
+       ON CONFLICT (tenant_id, metodo) DO NOTHING`,
+      [tenantId],
+    );
+
     // Cuenta de sector (openspec/specs/cuentas-de-sector/spec.md): same identity, no PIN, no matrícula and no forced
     // password change as `crearUsuarioCommand`; FARMACEUTICO because a sector cannot hold ADMINISTRADOR or DIRECTOR_TECNICO.
     const SECTOR_EMAIL = "sector@example.com";

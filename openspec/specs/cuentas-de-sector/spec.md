@@ -376,6 +376,30 @@ El método `HUELLA` SHALL operar con códigos de lector de 6 a 128 caracteres gu
 - **WHEN** ejecuta «Eliminar huella»
 - **THEN** el sistema elimina la fila de `fsj.credencial_operador` y audita el restablecimiento sin registrar hashes
 
+### Requirement: Habilitación de métodos de verificación por farmacia
+
+Cada farmacia SHALL habilitar o deshabilitar sus métodos de verificación opcionales en `fsj.metodo_verificacion_habilitado (tenant_id, metodo)` mediante `config.editar`, auditando el conjunto antes y después y rigiendo desde la próxima solicitud. El método `PIN` SHALL permanecer siempre habilitado y nunca almacenarse en dicha tabla. Una farmacia nueva SHALL iniciar únicamente con `PIN` habilitado. El servidor MUST rechazar cualquier prueba cuyo método no esté habilitado para la farmacia con el rechazo genérico de operador y registrarlo en auditoría como un intento fallido.
+
+#### Scenario: Farmacia nueva inicia solo con PIN
+- **GIVEN** una farmacia recién creada
+- **WHEN** se consulta la configuración de métodos de verificación o se abre una sesión de cuenta de sector
+- **THEN** únicamente `PIN` está habilitado y el diálogo de operador no muestra selector de método
+
+#### Scenario: Rechazo en servidor de un método deshabilitado
+- **GIVEN** una cuenta de sector de una farmacia que no tiene habilitado el método `HUELLA`
+- **WHEN** se envía una solicitud con una prueba de método `HUELLA`
+- **THEN** el servidor rechaza la identificación con el mensaje genérico de operador y registra el intento fallido en auditoría sin revelar ni usar credenciales
+
+#### Scenario: Cambio de métodos habilitados desde Configuración › Verificación
+- **GIVEN** un usuario con permiso `config.editar` en `/admin/configuracion/pin`
+- **WHEN** activa o desactiva un método opcional
+- **THEN** la operación se audita con el conjunto antes y después, rige desde la próxima solicitud y conserva las credenciales ya enroladas en `fsj.credencial_operador`
+
+#### Scenario: Paneles de credenciales en Mi cuenta y Usuarios › detalle
+- **GIVEN** una farmacia con un método opcional deshabilitado
+- **WHEN** un usuario abre «Mi cuenta» o un Administrador abre Usuarios › detalle
+- **THEN** «Mi cuenta» oculta el panel de ese método y Usuarios › detalle lo muestra únicamente si el usuario aún conserva una credencial enrolada para poder eliminarla
+
 ## Estado
 
 > Estado: implementado 2026-10-13 (migración 0077). Reversión: `docs/rollbacks/cuentas-de-sector.md`.
@@ -406,6 +430,7 @@ después (ver "Verificación"), pero hoy el único método es el PIN.
 |---|---|
 | `fsj.usuario.es_sector` | Marca la cuenta de sector. Se define al crear el usuario y no cambia (INV-SEC-002). Nunca junto con `es_tecnico`. |
 | `fsj.credencial_operador (tenant_id, usuario_id, metodo)` | Hash argon2id de credenciales de métodos opcionales (ej. `HUELLA`). Migración 0141. RLS forzada. |
+| `fsj.metodo_verificacion_habilitado (tenant_id, metodo)` | Una fila = esa farmacia acepta ese método opcional en cuentas de sector. `PIN` está siempre habilitado y nunca se guarda. Migración 0142. RLS forzada. |
 | `fsj.accion_con_pin (tenant_id, permiso_id)` | Una fila = en una cuenta de sector, esa acción pide el PIN del empleado. Por farmacia. RLS forzada. |
 | `fsj.seed_acciones_con_pin(tenant)` | El conjunto por defecto de una farmacia nueva (y el backfill de las existentes). |
 | Rol `LABORATORIO` | Rol predefinido nuevo, editable y eliminable como `FARMACEUTICO`. Para el mostrador se usa `ATENCION_PUBLICO`. Desde la migración 0106 ninguno de los dos se siembra en una farmacia nueva: se crean a pedido (`openspec/specs/roles-personalizables/spec.md`). |
@@ -517,9 +542,9 @@ en una cuenta de sector el comando se rechaza con un mensaje claro: nunca se atr
 - **Usuarios › detalle › Datos**: una cuenta de sector se edita como se crea, con solo el **nombre del sector** y el
   **email**; `editarUsuario` vuelve a derivar apellido y DNI del nombre (sin matrícula), sin pedir DNI.
 - **Mi cuenta** (`/cuenta`): una cuenta de sector no ve ni el panel de PIN ni el de contraseña, solo una nota
-  (`cambiarPassword` también la rechaza en el servidor). Una cuenta personal cambia su contraseña (con la actual) y su
-  PIN. Para nadie existe «Eliminar PIN» (el PIN es obligatorio para quien no es cuenta de sector).
-- **Configuración › PIN por acción** (`/admin/configuracion/pin`): un interruptor por acción.
+  (`cambiarPassword` también la rechaza en el servidor). Una cuenta personal cambia su contraseña (con la actual), su
+  PIN y las credenciales de los métodos habilitados para la farmacia. Para nadie existe «Eliminar PIN» (el PIN es obligatorio para quien no es cuenta de sector).
+- **Configuración › Verificación** (`/admin/configuracion/pin`): métodos de verificación habilitados por farmacia (PIN siempre activo) y un interruptor por acción.
 - Diálogo de empleado + PIN en los formularios de laboratorio, stock, drogas, recetas y entregas.
 - **Auditoría**: "Realizado desde la cuenta de sector X · identificado con PIN".
 
