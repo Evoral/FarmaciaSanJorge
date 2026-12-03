@@ -3,7 +3,7 @@
 /**
  * Uses native `<dialog>` + `showModal()` so the prompt renders above any open form dialog (top layer).
  */
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { CircleAlert, UserRoundCheck } from "lucide-react";
 import { CAMPO_OPERADOR_METODO, campoDeOperador } from "@/shared/auth/operador-campos";
 import type { CamposDeOperador } from "@/shared/ui/operador";
@@ -24,7 +24,7 @@ export function OperadorPrompt({ error, onConfirm, onCancel }: OperadorPromptPro
   const [clave] = METODOS[metodo].claves;
   const [valor, setValor] = useState("");
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
