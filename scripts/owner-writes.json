@@ -1,0 +1,175 @@
+{
+  "owners": {
+    "accion_con_pin": ["operadores"],
+    "anulacion_asiento": ["libro"],
+    "asiento_contralor": ["libro"],
+    "asiento_preparacion": ["preparaciones"],
+    "asiento_recetario": ["libro"],
+    "cierre_diario": ["cierres"],
+    "componente_item_receta": ["recetas"],
+    "comprobante_compra": ["stock"],
+    "consulta_ayuda": ["ayuda"],
+    "costo_proveedor": ["costos-proveedor"],
+    "cotizacion": ["precios"],
+    "credencial_operador": ["auth"],
+    "designacion_director_tecnico": ["directores-tecnicos"],
+    "detalle_asiento": ["preparaciones"],
+    "droga": ["drogas"],
+    "droga_alias": ["drogas"],
+    "elaboracion_lote": ["stock"],
+    "entrega": ["entregas"],
+    "entrega_anulada": ["entregas"],
+    "etiqueta": ["preparaciones"],
+    "etiqueta_hoja": ["etiqueta-tamanos"],
+    "etiqueta_tamano": ["etiqueta-tamanos"],
+    "excipiente_borrador": ["preparaciones"],
+    "ficha_tecnica": ["elaboracion"],
+    "formula_elaboracion": ["drogas"],
+    "formula_elaboracion_componente": ["drogas"],
+    "insumo_borrador": ["preparaciones"],
+    "insumo_preparacion": ["preparaciones"],
+    "item_receta": ["recetas"],
+    "libro_reanclaje": ["libro"],
+    "linea_pesaje": ["elaboracion"],
+    "lista_precio_proveedor": ["costos-proveedor"],
+    "lote_archivo_recetas": ["archivo"],
+    "medico": ["medicos"],
+    "metodo_verificacion_habilitado": ["operadores"],
+    "movimiento_stock": ["stock"],
+    "paciente": ["pacientes"],
+    "parametro": ["parametros"],
+    "partida": ["stock"],
+    "pesada_borrador": ["preparaciones"],
+    "pesada_real": ["preparaciones"],
+    "preparacion": ["preparaciones"],
+    "proveedor": ["proveedores"],
+    "reanalisis_partida": ["stock"],
+    "receta": ["recetas"],
+    "rectificacion_asiento": ["libro"],
+    "regla_precio": ["precios"],
+    "regla_precio_tramo": ["precios"],
+    "relevamiento_fila": ["stock"],
+    "repartidor": ["repartidores"],
+    "reserva_stock": ["preparaciones"],
+    "rol": ["usuarios"],
+    "rol_permiso": ["usuarios"],
+    "sesion": ["auth"],
+    "tenant": ["farmacia"],
+    "unidad_medida": ["unidades"],
+    "usuario": ["auth", "usuarios"],
+    "usuario_estado_historial": ["usuarios"],
+    "usuario_rol": ["usuarios"]
+  },
+  "allowlist": [
+    {
+      "file": "modules/archivo/infrastructure/archivo-repository.ts",
+      "table": "usuario",
+      "reason": "Legacy co-firma lockout copy; tracked in operaciones-en-transaccion §1"
+    },
+    {
+      "file": "modules/cierres/infrastructure/password-firma-repository.ts",
+      "table": "usuario",
+      "reason": "Legacy password-firma lockout copy; tracked in operaciones-en-transaccion §1"
+    },
+    {
+      "file": "modules/libro/infrastructure/co-firma-repository.ts",
+      "table": "usuario",
+      "reason": "Legacy co-firma lockout copy; tracked in operaciones-en-transaccion §1"
+    },
+    {
+      "file": "modules/stock/infrastructure/co-firma-repository.ts",
+      "table": "usuario",
+      "reason": "Legacy co-firma lockout copy; tracked in operaciones-en-transaccion §1"
+    },
+    {
+      "file": "modules/entregas/infrastructure/entrega-repository.ts",
+      "table": "receta",
+      "reason": "Legacy receta state transition; tracked in operaciones-en-transaccion §2"
+    },
+    {
+      "file": "modules/entregas/infrastructure/retiro-vencido-repository.ts",
+      "table": "receta",
+      "reason": "Legacy receta state transition; tracked in operaciones-en-transaccion §2"
+    },
+    {
+      "file": "modules/preparaciones/infrastructure/preparacion-repository.ts",
+      "table": "receta",
+      "reason": "Legacy receta state transition; tracked in operaciones-en-transaccion §2"
+    },
+    {
+      "file": "modules/archivo/infrastructure/archivo-repository.ts",
+      "table": "receta",
+      "reason": "Legacy receta state transition; tracked in operaciones-en-transaccion §2"
+    },
+    {
+      "file": "modules/libro/infrastructure/receta-coupling-repository.ts",
+      "table": "receta",
+      "reason": "Legacy receta state transition; tracked in operaciones-en-transaccion §2"
+    },
+    {
+      "file": "modules/costos-proveedor/infrastructure/lista-repository.ts",
+      "table": "droga_alias",
+      "reason": "Legacy synonym upsert; tracked in operaciones-en-transaccion §3"
+    },
+    {
+      "file": "modules/recetas/infrastructure/importacion-repository.ts",
+      "table": "droga_alias",
+      "reason": "Legacy synonym upsert; tracked in operaciones-en-transaccion §3"
+    },
+    {
+      "file": "modules/stock/infrastructure/factura-compra-repository.ts",
+      "table": "droga_alias",
+      "reason": "Legacy synonym upsert; tracked in operaciones-en-transaccion §3"
+    },
+    {
+      "file": "modules/preparaciones/infrastructure/asiento-repository.ts",
+      "table": "asiento_recetario",
+      "reason": "Legacy asiento write; tracked in operaciones-en-transaccion §4"
+    },
+    {
+      "file": "modules/preparaciones/infrastructure/asiento-repository.ts",
+      "table": "asiento_contralor",
+      "reason": "Legacy asiento write; tracked in operaciones-en-transaccion §4"
+    },
+    {
+      "file": "modules/stock/infrastructure/ingreso-repository.ts",
+      "table": "asiento_contralor",
+      "reason": "Legacy asiento write; tracked in operaciones-en-transaccion §4"
+    },
+    {
+      "file": "modules/elaboracion/infrastructure/ficha-repository.ts",
+      "table": "pesada_borrador",
+      "reason": "Legacy draft write from elaboracion; tracked in operaciones-en-transaccion §5"
+    },
+    {
+      "file": "modules/elaboracion/infrastructure/ficha-repository.ts",
+      "table": "insumo_borrador",
+      "reason": "Legacy draft write from elaboracion; tracked in operaciones-en-transaccion §5"
+    },
+    {
+      "file": "modules/elaboracion/infrastructure/ficha-repository.ts",
+      "table": "excipiente_borrador",
+      "reason": "Legacy draft write from elaboracion; tracked in operaciones-en-transaccion §5"
+    },
+    {
+      "file": "modules/recetas/infrastructure/importacion-repository.ts",
+      "table": "medico",
+      "reason": "Legacy medico create during receta import; tracked in operaciones-en-transaccion §6"
+    },
+    {
+      "file": "modules/recetas/infrastructure/importacion-repository.ts",
+      "table": "paciente",
+      "reason": "Legacy paciente create during receta import; tracked in operaciones-en-transaccion §6"
+    },
+    {
+      "file": "modules/preparaciones/infrastructure/confirmacion-repository.ts",
+      "table": "movimiento_stock",
+      "reason": "Legacy stock movement write; tracked in operaciones-en-transaccion §6"
+    },
+    {
+      "file": "modules/stock/infrastructure/existencia-inicial-repository.ts",
+      "table": "tenant",
+      "reason": "Legacy tenant flag update; tracked in operaciones-en-transaccion §6"
+    }
+  ]
+}
