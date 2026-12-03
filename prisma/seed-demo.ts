@@ -1639,10 +1639,8 @@ async function main(): Promise<void> {
     await client.query("ROLLBACK").catch(() => undefined);
     const raw = error instanceof Error ? error.message : String(error);
     const password = process.env.FSJ_SEED_PASSWORD;
-    const pin = process.env.FSJ_SEED_PIN;
     let message = raw;
     if (password) message = message.split(password).join("[REDACTED_PASSWORD]");
-    if (pin) message = message.split(pin).join("[REDACTED_PIN]");
     message = message.replace(/postgres(ql)?:\/\/\S+/gi, "[REDACTED_URL]");
     const errObj = error && typeof error === "object" ? (error as Record<string, unknown>) : null;
     const detail = typeof errObj?.detail === "string" ? errObj.detail : "";

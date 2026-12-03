@@ -93,11 +93,10 @@ Add the seed credentials to `.env.desarrollo`:
 
 ```ini
 FSJ_SEED_PASSWORD="Admin123456!"
-FSJ_SEED_PIN="1357"
 ```
 
 - `FSJ_SEED_PASSWORD`: shared password for all seed accounts (must meet password policy: >= 8 characters, at least 1 uppercase).
-- `FSJ_SEED_PIN`: shared operational PIN for roles that require one (exactly 4 non-trivial digits).
+- PINs are fixed per empleado in `prisma/seed.ts` (`SEED_PINS`), never shared: a cuenta de sector identifies the empleado by PIN alone.
 
 ### Reset flow
 
@@ -115,8 +114,9 @@ $env:DOTENV_CONFIG_PATH=".env.desarrollo"; npm run db:migrate; npm run db:bootst
 - **Logins** (all active, no forced password change; password from `FSJ_SEED_PASSWORD`):
   - `admin@evoralfarm.com` (Superadmin)
   - `admin@example.com` (Administrador)
-  - `dt@example.com` (Director Técnico, designated Titular; PIN from `FSJ_SEED_PIN`)
-  - `farmaceutico@example.com` (Farmacéutico; PIN from `FSJ_SEED_PIN`)
+  - `dt@example.com` (Director Técnico, designated Titular; PIN `1236`)
+  - `farmaceutico@example.com` (Farmacéutico; PIN `1235`)
+  - `sector@example.com` (cuenta de sector "Laboratorio", role Farmacéutico; operations ask for the empleado PIN)
 - **Master data**:
   - Suppliers: Droguería Farmaplus S.A., Química Médica Argentina S.R.L.
   - Doctors: Dr. Carlos Gómez (Dermatología), Dra. Mariana Fernández (Pediatría)

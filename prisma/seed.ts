@@ -17,8 +17,8 @@
  * Idempotent: safe to run multiple times. Lookups are performed by natural
  * keys (CUIT, email, code, name); existing records are preserved or updated.
  *
- * Passwords and PINs: read from FSJ_SEED_PASSWORD and FSJ_SEED_PIN in
- * .env.desarrollo. Values are hashed with argon2id and NEVER logged or printed.
+ * Passwords: read from FSJ_SEED_PASSWORD in .env.desarrollo (every user, the cuenta de sector included).
+ * PINs: one per empleado (`SEED_PINS`), never shared. Values are hashed with argon2id and NEVER logged or printed.
  *
  * Usage:
  *   $env:DOTENV_CONFIG_PATH=".env.desarrollo"; npm run db:seed; Remove-Item Env:DOTENV_CONFIG_PATH
@@ -28,6 +28,7 @@ import { Client } from "pg";
 import { validatePassword } from "@/shared/auth/policy";
 import { validatePin } from "@/modules/auth/domain/pin";
 import { hashPassword } from "@/modules/auth/domain/password";
+import { identidadDeCuentaDeSector } from "@/modules/usuarios/domain/cuenta-de-sector";
 import { HOJA_PREDETERMINADA } from "@/modules/etiqueta-tamanos/domain/etiqueta-hoja";
 import {
   ETIQUETA_TAMANO_PREDETERMINADO,
@@ -35,6 +36,9 @@ import {
 } from "@/modules/etiqueta-tamanos/domain/etiqueta-tamano";
 
 const ALLOWED_LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+
+/** Local-only test PINs, distinct per empleado (the seed refuses any host but localhost). */
+const SEED_PINS = { dt: "1236", farmaceutico: "1235" } as const;
 
 function assertLocalHost(directUrl: string): void {
   let url: URL;
@@ -77,22 +81,19 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const seedPin = process.env.FSJ_SEED_PIN;
-  if (!seedPin) {
-    console.error("seed: FSJ_SEED_PIN is required in environment variables (see docs/local-db.md).");
-    process.exit(1);
-  }
-  const pinViolations = validatePin(seedPin);
-  if (pinViolations.length > 0) {
-    console.error(
-      `seed: FSJ_SEED_PIN does not meet the PIN policy:\n${pinViolations.map((v) => `  - ${v}`).join("\n")}`,
-    );
-    process.exit(1);
+  // One PIN per empleado: a cuenta de sector identifies the empleado by PIN alone, so a shared PIN identifies nobody.
+  for (const [quien, pin] of Object.entries(SEED_PINS)) {
+    const pinViolations = validatePin(pin);
+    if (pinViolations.length > 0) {
+      console.error(`seed: the ${quien} PIN does not meet the PIN policy:\n${pinViolations.map((v) => `  - ${v}`).join("\n")}`);
+      process.exit(1);
+    }
   }
 
   // Precompute argon2id hashes before opening the database transaction.
   const passwordHash = await hashPassword(seedPassword);
-  const pinHash = await hashPassword(seedPin);
+  const dtPinHash = await hashPassword(SEED_PINS.dt);
+  const farmaceuticoPinHash = await hashPassword(SEED_PINS.farmaceutico);
 
   const client = new Client({ connectionString: directUrl });
   await client.connect();
@@ -221,7 +222,7 @@ async function main(): Promise<void> {
         )
         VALUES ($1, $2, $3, $4, $5, $6, 'ACTIVO', false, $7, $8, $9, false, false, 0, now())
         RETURNING id`,
-        [tenantId, DT_EMAIL, "Directora Técnica", "Local", "10000002", "MP-10002", sistemaId, passwordHash, pinHash],
+        [tenantId, DT_EMAIL, "Directora Técnica", "Local", "10000002", "MP-10002", sistemaId, passwordHash, dtPinHash],
       );
       dtId = dtRes.rows[0]!.id;
 
@@ -246,7 +247,7 @@ async function main(): Promise<void> {
              pin_intentos_fallidos = 0,
              numero_matricula = $3
          WHERE id = $4 AND tenant_id = $5`,
-        [passwordHash, pinHash, "MP-10002", dtId, tenantId],
+        [passwordHash, dtPinHash, "MP-10002", dtId, tenantId],
       );
       await client.query(
         `INSERT INTO fsj.usuario_rol (tenant_id, usuario_id, rol_id, asignado_por_id)
@@ -290,7 +291,7 @@ async function main(): Promise<void> {
         )
         VALUES ($1, $2, $3, $4, $5, $6, 'ACTIVO', false, $7, $8, $9, false, false, 0, now())
         RETURNING id`,
-        [tenantId, FARMA_EMAIL, "Farmacéutico", "Local", "10000003", "MP-10003", sistemaId, passwordHash, pinHash],
+        [tenantId, FARMA_EMAIL, "Farmacéutico", "Local", "10000003", "MP-10003", sistemaId, passwordHash, farmaceuticoPinHash],
       );
       farmaceuticoId = farmaRes.rows[0]!.id;
 
@@ -315,7 +316,7 @@ async function main(): Promise<void> {
              pin_intentos_fallidos = 0,
              numero_matricula = $3
          WHERE id = $4 AND tenant_id = $5`,
-        [passwordHash, pinHash, "MP-10003", farmaceuticoId, tenantId],
+        [passwordHash, farmaceuticoPinHash, "MP-10003", farmaceuticoId, tenantId],
       );
       await client.query(
         `INSERT INTO fsj.usuario_rol (tenant_id, usuario_id, rol_id, asignado_por_id)
@@ -326,6 +327,46 @@ async function main(): Promise<void> {
         [tenantId, farmaceuticoId, sistemaId],
       );
     }
+
+    // Cuenta de sector (openspec/specs/cuentas-de-sector/spec.md): same identity, no PIN, no matrícula and no forced
+    // password change as `crearUsuarioCommand`; FARMACEUTICO because a sector cannot hold ADMINISTRADOR or DIRECTOR_TECNICO.
+    const SECTOR_EMAIL = "sector@example.com";
+    const sector = identidadDeCuentaDeSector("Laboratorio")!;
+    const sectorExisting = await client.query<{ id: string }>(
+      `SELECT id FROM fsj.usuario WHERE tenant_id = $1 AND email = $2::extensions.citext`,
+      [tenantId, SECTOR_EMAIL],
+    );
+    let sectorId: string;
+    if (sectorExisting.rows.length === 0) {
+      const sectorRes = await client.query<{ id: string }>(
+        `INSERT INTO fsj.usuario (
+          tenant_id, email, nombre, apellido, dni, estado, es_tecnico, es_sector, creado_por_id, password_hash, debe_cambiar_password
+        )
+        VALUES ($1, $2, $3, $4, $5, 'ACTIVO', false, true, $6, $7, false)
+        RETURNING id`,
+        [tenantId, SECTOR_EMAIL, sector.nombre, sector.apellido, sector.dni, sistemaId, passwordHash],
+      );
+      sectorId = sectorRes.rows[0]!.id;
+    } else {
+      sectorId = sectorExisting.rows[0]!.id;
+      await client.query(
+        `UPDATE fsj.usuario
+         SET password_hash = $1,
+             estado = 'ACTIVO',
+             intentos_fallidos = 0,
+             bloqueado_hasta = NULL
+         WHERE id = $2 AND tenant_id = $3`,
+        [passwordHash, sectorId, tenantId],
+      );
+    }
+    await client.query(
+      `INSERT INTO fsj.usuario_rol (tenant_id, usuario_id, rol_id, asignado_por_id)
+       SELECT $1, $2, r.id, $3
+       FROM fsj.rol r
+       WHERE r.tenant_id = $1 AND r.codigo = 'FARMACEUTICO'
+       ON CONFLICT (tenant_id, usuario_id, rol_id) DO NOTHING`,
+      [tenantId, sectorId, sistemaId],
+    );
 
     // ------------------------------------------------------------------------
     // 4. Proveedores
@@ -699,8 +740,9 @@ async function main(): Promise<void> {
     console.log("  Users ready to log in (password from FSJ_SEED_PASSWORD):");
     console.log(`    - Superadmin:       ${SUPERADMIN_EMAIL}`);
     console.log(`    - Administrador:    ${ADMIN_EMAIL}`);
-    console.log(`    - Director Técnico: ${DT_EMAIL} (PIN from FSJ_SEED_PIN)`);
-    console.log(`    - Farmacéutico:     ${FARMA_EMAIL} (PIN from FSJ_SEED_PIN)\n`);
+    console.log(`    - Director Técnico: ${DT_EMAIL} (PIN ${SEED_PINS.dt})`);
+    console.log(`    - Farmacéutico:     ${FARMA_EMAIL} (PIN ${SEED_PINS.farmaceutico})`);
+    console.log(`    - Cuenta de sector: ${SECTOR_EMAIL} (Laboratorio, rol Farmacéutico)\n`);
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
     throw error;
@@ -712,10 +754,8 @@ async function main(): Promise<void> {
 main().catch((error: unknown) => {
   const raw = error instanceof Error ? error.message : String(error);
   const password = process.env.FSJ_SEED_PASSWORD;
-  const pin = process.env.FSJ_SEED_PIN;
   let message = raw;
   if (password) message = message.split(password).join("[REDACTED_PASSWORD]");
-  if (pin) message = message.split(pin).join("[REDACTED_PIN]");
   message = message.replace(/postgres(ql)?:\/\/\S+/gi, "[REDACTED_URL]");
   console.error(`seed failed: ${message}`);
   process.exitCode = 1;
