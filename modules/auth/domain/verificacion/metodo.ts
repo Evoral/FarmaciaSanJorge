@@ -23,4 +23,6 @@ export interface DescripcionDeMetodo<M extends MetodoVerificacion> {
   readonly etiqueta: string;
   readonly claves: readonly ClaveDePrueba<M>[];
   readonly siempreHabilitado: boolean;
+  readonly credencial: boolean;
+  readonly validar?: (codigo: string) => string[];
 }

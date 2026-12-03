@@ -5,13 +5,6 @@ export const HUELLA_LONGITUD_MINIMA = 6;
 /** Upper bound of a huella code: a reader typing more than this is misconfigured. */
 export const HUELLA_LONGITUD_MAXIMA = 128;
 
-export const DESCRIPCION_HUELLA: DescripcionDeMetodo<"HUELLA"> = {
-  metodo: "HUELLA",
-  etiqueta: "Huella",
-  claves: ["huella"],
-  siempreHabilitado: false,
-};
-
 export function validateCodigoHuella(codigo: string): string[] {
   if (codigo.length === 0) {
     return ["Ingresá el código de la huella."];
@@ -24,3 +17,12 @@ export function validateCodigoHuella(codigo: string): string[] {
   }
   return [];
 }
+
+export const DESCRIPCION_HUELLA: DescripcionDeMetodo<"HUELLA"> = {
+  metodo: "HUELLA",
+  etiqueta: "Huella",
+  claves: ["huella"],
+  siempreHabilitado: false,
+  credencial: true,
+  validar: validateCodigoHuella,
+};

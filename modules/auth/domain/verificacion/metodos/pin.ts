@@ -5,4 +5,5 @@ export const DESCRIPCION_PIN: DescripcionDeMetodo<"PIN"> = {
   etiqueta: "PIN",
   claves: ["pin"],
   siempreHabilitado: true,
+  credencial: false,
 };

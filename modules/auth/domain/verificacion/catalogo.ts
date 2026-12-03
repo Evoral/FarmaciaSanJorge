@@ -9,4 +9,12 @@ export const METODOS: { [M in MetodoVerificacion]: DescripcionDeMetodo<M> } = {
 
 export const METODOS_VERIFICACION = Object.keys(METODOS) as [MetodoVerificacion, ...MetodoVerificacion[]];
 
+export const METODOS_CON_CREDENCIAL: readonly MetodoVerificacion[] = METODOS_VERIFICACION.filter(
+  (metodo) => METODOS[metodo].credencial,
+);
+
+export function esMetodoConCredencial(metodo: string): metodo is MetodoVerificacion {
+  return Object.hasOwn(METODOS, metodo) && METODOS[metodo as MetodoVerificacion].credencial;
+}
+
 export const METODO_POR_DEFECTO = "PIN" as const satisfies MetodoVerificacion;
