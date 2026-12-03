@@ -180,14 +180,14 @@ describe("CT4: only completarCambioPasswordTemporal clears debeCambiarPassword",
    * filter is fine, a write is not).
    *
    * - usuario-repository.ts: the clearing write itself.
-   * - verificacion/fuente-pin.ts: a WHERE filter in `loadPinHashesDeOperadores`.
+   * - verificacion/operador-elegible.ts: the shared S7 eligibility filter (`OPERADOR_ELEGIBLE`).
    *
    * The co-firma repositories (CT8) filter with raw SQL
    * (`u.debe_cambiar_password = false`), so they do not contain the literal.
    */
   const ALLOWED_FILES = [
     "modules/auth/infrastructure/usuario-repository.ts",
-    "modules/auth/infrastructure/verificacion/fuente-pin.ts",
+    "modules/auth/infrastructure/verificacion/operador-elegible.ts",
   ];
   const NEEDLE = "debeCambiarPassword: false";
 
