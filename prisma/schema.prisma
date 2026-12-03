@@ -465,6 +465,7 @@ model Usuario {
   registrosAutorizadosPorMi     RegistroAuditoria[]          @relation("AuditoriaAutorizadoPor")
   credencialesActivacion        CredencialActivacion[]       @relation("CredencialUsuario")
   credencialesEmitidasPorMi     CredencialActivacion[]       @relation("CredencialEmitidaPor")
+  credencialesOperador          CredencialOperador[]
   sesiones                      Sesion[]
   designacionesDt               DesignacionDirectorTecnico[] @relation("DesignacionUsuario")
   designacionesRegistradasPorMi DesignacionDirectorTecnico[] @relation("DesignacionRegistradoPor")
@@ -499,6 +500,23 @@ model Usuario {
   @@unique([tenantId, id])
   @@unique([tenantId, dni])
   @@map("usuario")
+  @@schema("fsj")
+}
+
+/// Optional operador verification credential (migration 0141, openspec/specs/cuentas-de-sector/spec.md).
+model CredencialOperador {
+  tenantId      String   @map("tenant_id") @db.Uuid
+  usuarioId     String   @map("usuario_id") @db.Uuid
+  metodo        String
+  hash          String
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn DateTime @default(now()) @map("actualizado_en") @db.Timestamptz(6)
+
+  /// Composite FK (tenant_id, usuario_id): a credential only belongs to a usuario of its own tenant.
+  usuario Usuario @relation(fields: [tenantId, usuarioId], references: [tenantId, id], map: "credencial_operador_usuario_fkey")
+
+  @@id([tenantId, usuarioId, metodo])
+  @@map("credencial_operador")
   @@schema("fsj")
 }
 
