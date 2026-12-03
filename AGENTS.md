@@ -66,4 +66,4 @@ Go straight to the fix; don't explore the whole repo. Don't run or edit tests, b
 
 ## Keeping this file useful
 
-Add a rule here only when an agent made the same mistake twice or a decision would surprise a newcomer (one line; detail goes in `docs/` or a skill). If something here contradicts the code, say so instead of silently following either.
+Add a rule here only when an agent made the same mistake twice or a decision would surprise a newcomer (one line; detail goes in `docs/` or a skill). Where each kind of rule goes and how to add one: `docs/agent-guidance.md`. If something here contradicts the code, say so instead of silently following either.
