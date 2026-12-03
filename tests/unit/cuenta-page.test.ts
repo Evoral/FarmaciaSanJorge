@@ -19,6 +19,10 @@ vi.mock("@/app/(app)/cuenta/cuenta-forms", () => ({
   CuentaForms: (props: { mostrarPin: boolean }) => cuentaFormsMock(props),
 }));
 
+vi.mock("@/modules/auth/application/verificacion/estado-huella", () => ({
+  getEstadoHuella: async () => ({ tieneHuella: false }),
+}));
+
 const { default: CuentaPage } = await import("@/app/(app)/cuenta/page");
 
 const baseSession: AuthenticatedSession = {
