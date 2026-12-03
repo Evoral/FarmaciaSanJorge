@@ -5,25 +5,36 @@ import { CodigoLectorInput } from "@/shared/ui/codigo-lector-input";
 import { HUELLA_LONGITUD_MAXIMA } from "../../../domain/verificacion/metodos/huella";
 import type { CampoDeMetodoProps } from "../registro";
 
-export function CampoHuella({ valor, onChange }: CampoDeMetodoProps) {
+export function CampoHuella({
+  valor,
+  onChange,
+  id,
+  name,
+  ariaInvalid,
+  autoFocus = true,
+  etiqueta = "Huella",
+}: CampoDeMetodoProps) {
   const huellaRef = useRef<HTMLInputElement>(null);
-  const huellaId = useId();
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
 
   useEffect(() => {
-    huellaRef.current?.focus();
-  }, []);
+    if (autoFocus) huellaRef.current?.focus();
+  }, [autoFocus]);
 
   return (
     <div className="field">
-      <label htmlFor={huellaId} className="field-label">
-        Huella
+      <label htmlFor={inputId} className="field-label">
+        {etiqueta}
       </label>
       <CodigoLectorInput
         ref={huellaRef}
-        id={huellaId}
+        id={inputId}
+        name={name}
         value={valor}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => onChange?.(event.target.value)}
         maxLength={HUELLA_LONGITUD_MAXIMA}
+        aria-invalid={ariaInvalid ? true : undefined}
         required
       />
     </div>

@@ -7,7 +7,8 @@ import { reactivarUsuario } from "@/modules/usuarios/application/reactivar-usuar
 import { darDeBajaUsuario } from "@/modules/usuarios/application/dar-de-baja-usuario";
 import { restablecerCredencial } from "@/modules/usuarios/application/restablecer-credencial";
 import { restablecerPin } from "@/modules/usuarios/application/restablecer-pin";
-import { eliminarHuellaUsuario } from "@/modules/usuarios/application/eliminar-huella";
+import { eliminarCredencialOperador } from "@/modules/usuarios/application/eliminar-credencial-operador";
+import { esMetodoConCredencial, METODOS } from "@/modules/auth/domain/verificacion/catalogo";
 import { StepUpRequiredError } from "@/shared/errors";
 import { actionError } from "@/shared/ui/action-error";
 import type { UsuarioActionState } from "@/modules/usuarios/ui/action-state";
@@ -111,11 +112,15 @@ export async function restablecerPinAction(_prevState: UsuarioActionState, formD
   }
 }
 
-export async function eliminarHuellaAction(_prevState: UsuarioActionState, formData: FormData): Promise<UsuarioActionState> {
+export async function eliminarCredencialOperadorAction(_prevState: UsuarioActionState, formData: FormData): Promise<UsuarioActionState> {
+  const metodoRaw = String(formData.get("metodo") ?? "");
+  if (!esMetodoConCredencial(metodoRaw)) {
+    return { status: "error", message: "Método de verificación no admitido." };
+  }
   try {
-    await eliminarHuellaUsuario({ usuarioId: String(formData.get("usuarioId") ?? "") });
-    return { status: "success", message: "Huella eliminada." };
+    await eliminarCredencialOperador({ usuarioId: String(formData.get("usuarioId") ?? ""), metodo: metodoRaw });
+    return { status: "success", message: `${METODOS[metodoRaw].etiqueta} eliminada.` };
   } catch (error) {
-    return fromError(error, "No se pudo eliminar la huella.");
+    return fromError(error, "No se pudo eliminar la credencial.");
   }
 }

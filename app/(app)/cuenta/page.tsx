@@ -4,7 +4,7 @@
  */
 import { Info } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";
-import { getEstadoHuella } from "@/modules/auth/application/verificacion/estado-huella";
+import { metodosConCredencial } from "@/modules/auth/application/verificacion/credenciales-usuario";
 import { PageHeader } from "@/shared/ui/page-header";
 import { CuentaForms } from "./cuenta-forms";
 
@@ -28,17 +28,17 @@ export default async function CuentaPage() {
   }
 
   const mostrarPin = !session.soloAdministrador;
-  const { tieneHuella } = mostrarPin ? await getEstadoHuella() : { tieneHuella: false };
+  const credenciales = mostrarPin ? await metodosConCredencial() : [];
 
   return (
     <div className="page">
       <PageHeader
         breadcrumbs={breadcrumbs}
         title="Mi cuenta"
-        description={mostrarPin ? "Tu contraseña, tu PIN y tu huella para confirmar acciones." : "Tu contraseña para confirmar acciones."}
+        description={mostrarPin ? "Tu contraseña y tus métodos de verificación para confirmar acciones." : "Tu contraseña para confirmar acciones."}
       />
 
-      <CuentaForms mostrarPin={mostrarPin} tieneHuella={tieneHuella} />
+      <CuentaForms mostrarPin={mostrarPin} credenciales={credenciales} />
     </div>
   );
 }

@@ -11,6 +11,22 @@ import { METODO_POR_DEFECTO, METODOS, METODOS_VERIFICACION } from "../../domain/
 import type { MetodoVerificacion } from "../../domain/verificacion/metodo";
 import { REGISTRO_UI } from "./registro";
 
+const STORAGE_KEY_METODO = "fsj.operador.ultimoMetodo";
+
+function leerUltimoMetodo(ofrecidos: readonly MetodoVerificacion[]): MetodoVerificacion {
+  const fallback = ofrecidos.includes(METODO_POR_DEFECTO) ? METODO_POR_DEFECTO : ofrecidos[0]!;
+  if (typeof window === "undefined") return fallback;
+  try {
+    const guardado = window.sessionStorage.getItem(STORAGE_KEY_METODO);
+    if (guardado && ofrecidos.includes(guardado as MetodoVerificacion)) {
+      return guardado as MetodoVerificacion;
+    }
+  } catch {
+    // sessionStorage unavailable: keep default method.
+  }
+  return fallback;
+}
+
 export interface OperadorPromptProps {
   metodos?: readonly MetodoVerificacion[];
   error?: string;
@@ -22,8 +38,7 @@ export function OperadorPrompt({ metodos = METODOS_VERIFICACION, error, onConfir
   const dialogRef = useRef<HTMLDialogElement>(null);
   const tituloId = useId();
   const metodosOfrecidos = metodos.length > 0 ? metodos : METODOS_VERIFICACION;
-  const metodoInicial = metodosOfrecidos.includes(METODO_POR_DEFECTO) ? METODO_POR_DEFECTO : metodosOfrecidos[0]!;
-  const [metodo, setMetodo] = useState<MetodoVerificacion>(metodoInicial);
+  const [metodo, setMetodo] = useState<MetodoVerificacion>(() => leerUltimoMetodo(metodosOfrecidos));
   const [valor, setValor] = useState("");
 
   const { Campo, instruccion } = REGISTRO_UI[metodo];
@@ -38,6 +53,11 @@ export function OperadorPrompt({ metodos = METODOS_VERIFICACION, error, onConfir
     if (nuevo === metodo) return;
     setMetodo(nuevo);
     setValor("");
+    try {
+      window.sessionStorage.setItem(STORAGE_KEY_METODO, nuevo);
+    } catch {
+      // Ignore storage write errors.
+    }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {

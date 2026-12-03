@@ -1,27 +1,28 @@
 "use client";
 
-/** Client forms of `/cuenta`: cleared explicitly only on success; PIN panel hidden for cuentas de sector. */
-import { useActionState, useEffect, useRef, useState, type RefObject } from "react";
+/** Client forms of `/cuenta`: cleared explicitly only on success; PIN/credential panels hidden for cuentas de sector. */
+import { useActionState, useEffect, useId, useRef, useState, type RefObject } from "react";
 import { CircleAlert, CircleCheck, Fingerprint, KeyRound, ShieldCheck } from "lucide-react";
 import {
   cambiarPasswordAction,
   configurarPinAction,
-  registrarHuellaAction,
+  registrarCredencialOperadorAction,
   type CambiarPasswordFormState,
-  type HuellaFormState,
+  type CredencialFormState,
   type PinFormState,
 } from "./actions";
 import { NewPasswordFields } from "@/modules/auth/ui/new-password-fields";
 import { NewPinFields } from "@/modules/auth/ui/new-pin-fields";
-import { HUELLA_LONGITUD_MAXIMA } from "@/modules/auth/domain/verificacion/metodos/huella";
+import { METODOS, METODOS_CON_CREDENCIAL } from "@/modules/auth/domain/verificacion/catalogo";
+import type { MetodoVerificacion } from "@/modules/auth/domain/verificacion/metodo";
+import { REGISTRO_UI } from "@/modules/auth/ui/verificacion/registro";
 import { AUTH_POLICY } from "@/shared/auth/policy";
-import { CodigoLectorInput } from "@/shared/ui/codigo-lector-input";
 import { useFormSubmit } from "@/shared/ui/use-form-submit";
 import { PasswordInput } from "@/shared/ui/password-input";
 
 const initialState: CambiarPasswordFormState = { message: null, success: false };
 const initialPinState: PinFormState = { message: null, success: false };
-const initialHuellaState: HuellaFormState = { message: null, success: false };
+const initialCredencialState: CredencialFormState = { message: null, success: false };
 
 function SubmitButton({ label, pendingLabel, pending, className, disabled = false }: { label: string; pendingLabel?: string; pending: boolean; className?: string; disabled?: boolean }) {
   return (
@@ -92,11 +93,18 @@ function PinSection() {
   );
 }
 
-function HuellaSection({ tieneHuella }: { tieneHuella: boolean }) {
-  const [state, formAction, pending] = useActionState(registrarHuellaAction, initialHuellaState);
+function CredencialSection({ metodo, registrada }: { metodo: MetodoVerificacion; registrada: boolean }) {
+  const [state, formAction, pending] = useActionState(registrarCredencialOperadorAction, initialCredencialState);
   const { onSubmit } = useFormSubmit(formAction);
   const messageRef = useRef<HTMLParagraphElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const headingId = useId();
+  const passwordId = useId();
+
+  const descripcion = METODOS[metodo];
+  const { Campo, enrolamiento } = REGISTRO_UI[metodo];
+  const [clave] = descripcion.claves;
+  const etiquetaLower = descripcion.etiqueta.toLowerCase();
 
   useEffect(() => {
     if (state.message) {
@@ -105,29 +113,33 @@ function HuellaSection({ tieneHuella }: { tieneHuella: boolean }) {
     }
   }, [state]);
 
+  if (!clave) return null;
+
   return (
-    <section className="panel" aria-labelledby="huella-heading">
+    <section className="panel" aria-labelledby={headingId}>
       <div className="panel-header flex items-start gap-3">
         <span className="tone-tile" aria-hidden>
           <Fingerprint />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 id="huella-heading">Huella</h2>
-            <span className={tieneHuella ? "badge badge-success" : "badge"}>{tieneHuella ? "Registrada" : "Sin registrar"}</span>
+            <h2 id={headingId}>{descripcion.etiqueta}</h2>
+            <span className={registrada ? "badge badge-success" : "badge"}>{registrada ? "Registrada" : "Sin registrar"}</span>
           </div>
-          <p>Pasá tu dedo por el lector para registrar o reemplazar tu código de huella en las cuentas de sector.</p>
+          {enrolamiento ? <p>{enrolamiento.descripcion}</p> : null}
         </div>
       </div>
 
       <div className="panel-body flex flex-col gap-6">
         <form ref={formRef} action={formAction} onSubmit={onSubmit} noValidate className="@container flex flex-col gap-4">
+          <input type="hidden" name="metodo" value={metodo} />
+
           <div className="field">
-            <label htmlFor="huellaPasswordActual" className="field-label">
+            <label htmlFor={passwordId} className="field-label">
               Contraseña actual
             </label>
             <PasswordInput
-              id="huellaPasswordActual"
+              id={passwordId}
               name="passwordActual"
               required
               autoComplete="current-password"
@@ -136,23 +148,17 @@ function HuellaSection({ tieneHuella }: { tieneHuella: boolean }) {
             />
           </div>
 
-          <div className="field">
-            <label htmlFor="huellaCodigo" className="field-label">
-              Código de huella
-            </label>
-            <CodigoLectorInput
-              id="huellaCodigo"
-              name="huella"
-              required
-              maxLength={HUELLA_LONGITUD_MAXIMA}
-              aria-invalid={state.fields?.includes("huella") ? true : undefined}
-            />
-          </div>
+          <Campo
+            name={clave}
+            etiqueta={enrolamiento?.etiquetaCampo ?? descripcion.etiqueta}
+            ariaInvalid={state.fields?.includes(clave)}
+            autoFocus={false}
+          />
 
           <Mensaje state={state} messageRef={messageRef} />
 
           <div>
-            <SubmitButton label={tieneHuella ? "Reemplazar huella" : "Registrar huella"} pending={pending} />
+            <SubmitButton label={registrada ? `Reemplazar ${etiquetaLower}` : `Registrar ${etiquetaLower}`} pending={pending} />
           </div>
         </form>
       </div>
@@ -160,7 +166,7 @@ function HuellaSection({ tieneHuella }: { tieneHuella: boolean }) {
   );
 }
 
-export function CuentaForms({ mostrarPin, tieneHuella }: { mostrarPin: boolean; tieneHuella: boolean }) {
+export function CuentaForms({ mostrarPin, credenciales = [] }: { mostrarPin: boolean; credenciales?: readonly MetodoVerificacion[] }) {
   // Controlled fields (NewPasswordFields too) so a rejected change keeps what the user typed; cleared only on success.
   const [actual, setActual] = useState("");
   const [fieldsKey, setFieldsKey] = useState(0);
@@ -222,7 +228,11 @@ export function CuentaForms({ mostrarPin, tieneHuella }: { mostrarPin: boolean; 
       </section>
 
       {mostrarPin ? <PinSection /> : null}
-      {mostrarPin ? <HuellaSection tieneHuella={tieneHuella} /> : null}
+      {mostrarPin
+        ? METODOS_CON_CREDENCIAL.map((metodo) => (
+            <CredencialSection key={metodo} metodo={metodo} registrada={credenciales.includes(metodo)} />
+          ))
+        : null}
     </div>
   );
 }

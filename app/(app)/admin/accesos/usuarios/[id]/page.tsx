@@ -17,7 +17,8 @@ import { listRolesAsignables } from "@/modules/usuarios/application/list-roles-a
 import { EstadoAcciones } from "@/modules/usuarios/ui/estado-acciones";
 import { RestablecerCredencial } from "@/modules/usuarios/ui/restablecer-credencial";
 import { RestablecerPin } from "@/modules/usuarios/ui/restablecer-pin";
-import { EliminarHuella } from "@/modules/usuarios/ui/eliminar-huella";
+import { EliminarCredencialOperador } from "@/modules/usuarios/ui/eliminar-credencial-operador";
+import { METODOS, METODOS_CON_CREDENCIAL } from "@/modules/auth/domain/verificacion/catalogo";
 import { PageHeader } from "@/shared/ui/page-header";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { Pagination } from "@/shared/ui/pagination";
@@ -139,19 +140,25 @@ export default async function UsuarioDetallePage({ params, searchParams }: Usuar
               </section>
             ) : null}
 
-            {muestraPin ? (
-              <section className="panel" aria-labelledby="huella-heading">
-                <div className="panel-header">
-                  <h2 id="huella-heading">Huella</h2>
-                  <p>{usuario.tieneHuella ? "Registrada" : "Sin registrar"}</p>
-                </div>
-                {usuario.tieneHuella ? (
-                  <div className="panel-body">
-                    <EliminarHuella usuarioId={usuario.id} />
-                  </div>
-                ) : null}
-              </section>
-            ) : null}
+            {muestraPin
+              ? METODOS_CON_CREDENCIAL.map((metodo) => {
+                  const tiene = usuario.credencialesOperador.includes(metodo);
+                  const headingId = `credencial-${metodo.toLowerCase()}-heading`;
+                  return (
+                    <section key={metodo} className="panel" aria-labelledby={headingId}>
+                      <div className="panel-header">
+                        <h2 id={headingId}>{METODOS[metodo].etiqueta}</h2>
+                        <p>{tiene ? "Registrada" : "Sin registrar"}</p>
+                      </div>
+                      {tiene ? (
+                        <div className="panel-body">
+                          <EliminarCredencialOperador usuarioId={usuario.id} metodo={metodo} />
+                        </div>
+                      ) : null}
+                    </section>
+                  );
+                })
+              : null}
           </aside>
         </div>
       ) : null}
