@@ -8,7 +8,7 @@ En el mostrador y en el laboratorio varios empleados usan la misma computadora. 
 
 ### Requirement: S1 — Rechazo de acción con PIN sin empleado identificado
 
-Una acción con PIN en una cuenta de sector SHALL NOT ejecutarse sin un empleado identificado en esa misma solicitud. La solicitud MUST ser rechazada antes de abrir ninguna transacción de base de datos, rigiendo para todo comando, presente o futuro.
+Una acción con PIN (acción que exige verificación del empleado) en una cuenta de sector SHALL NOT ejecutarse sin un empleado identificado en esa misma solicitud, sea cual sea el método registrado (`PIN`, `HUELLA`) con que se identifique. La solicitud MUST ser rechazada antes de abrir ninguna transacción de base de datos, rigiendo para todo comando, presente o futuro.
 
 #### Scenario: Solicitud a acción con PIN sin empleado identificado en cuenta de sector
 - **GIVEN** una sesión activa correspondiente a una cuenta de sector
@@ -18,7 +18,7 @@ Una acción con PIN en una cuenta de sector SHALL NOT ejecutarse sin un empleado
 
 ### Requirement: S2 — Verificación de PIN en cada acción
 
-El PIN del empleado MUST verificarse en cada acción individual sin mantener un estado de operador activo persistente en el tiempo. Una acción compuesta que encadene varios comandos en la misma solicitud MUST verificar el PIN una sola vez.
+La prueba del empleado (`PIN` o `HUELLA`) MUST verificarse en cada acción individual sin mantener un estado de operador activo persistente en el tiempo. Una acción compuesta que encadene varios comandos en la misma solicitud MUST verificar la prueba una sola vez.
 
 #### Scenario: Dos acciones consecutivas en la misma cuenta de sector
 - **GIVEN** una cuenta de sector donde un empleado se identificó con su PIN para una acción previa
@@ -59,9 +59,9 @@ Cuando una acción con PIN se ejecuta en una cuenta de sector, el comando MUST r
 - **WHEN** el comando persiste los cambios
 - **THEN** los campos de atribución (`registrada_por_id`, `preparada_por_id`, `entregada_por_id`, `registrado_por_id`) y `registro_auditoria.usuario_id` corresponden al identificador del empleado
 
-### Requirement: S5 — Auditoría con contexto de terminal de sector y método PIN
+### Requirement: S5 — Auditoría con contexto de terminal de sector y método de verificación
 
-Toda fila de auditoría generada a nombre de un empleado desde una cuenta de sector MUST registrar en su campo contexto la terminal de origen con usuarioId, usuario y sesionId de la cuenta de sector, junto con el método de verificación en valor PIN.
+Toda fila de auditoría generada a nombre de un empleado desde una cuenta de sector MUST registrar en su campo contexto la terminal de origen con usuarioId, usuario y sesionId de la cuenta de sector, junto con el método de verificación usado (`PIN` o `HUELLA`).
 
 #### Scenario: Registro de auditoría de acción ejecutada en cuenta de sector
 - **GIVEN** una acción con PIN confirmada por un empleado desde una cuenta de sector
@@ -79,7 +79,7 @@ Una acción ejecutada en una cuenta de sector que no requiera PIN SHALL quedar r
 
 ### Requirement: S7 — Condiciones para calificar como operador
 
-Solo un usuario de la farmacia en estado ACTIVO que no sea cuenta de sector ni usuario técnico, que posea PIN configurado y que no tenga cambio de contraseña temporal pendiente (debeCambiarPassword) SHALL ser admitido como operador para identificación con PIN.
+Solo un usuario de la farmacia en estado ACTIVO que no sea cuenta de sector ni usuario técnico, que posea la credencial del método utilizado (`PIN` o `HUELLA`) configurada y que no tenga cambio de contraseña temporal pendiente (debeCambiarPassword) SHALL ser admitido como operador.
 
 #### Scenario: Empleado activo con PIN y sin cambio de contraseña pendiente
 - **GIVEN** un usuario en estado ACTIVO, con PIN establecido, sin ser cuenta de sector ni usuario técnico, y con debeCambiarPassword en falso
@@ -91,9 +91,9 @@ Solo un usuario de la farmacia en estado ACTIVO que no sea cuenta de sector ni u
 - **WHEN** ingresa su PIN en una cuenta de sector
 - **THEN** el sistema no lo admite como operador
 
-### Requirement: S8 — Identificación solo por PIN, sin bloqueo por intentos
+### Requirement: S8 — Identificación solo por prueba de método, sin bloqueo por intentos
 
-En una cuenta de sector el empleado SHALL identificarse solo con su PIN, sin elegir su nombre. El PIN MUST coincidir con el de exactamente un empleado admitido como operador (S7); si no coincide con ninguno o con más de uno, la acción MUST rechazarse sin atribuirse a nadie. Un PIN rechazado SHALL NOT sumar intentos ni bloquear ningún PIN: identifica, no protege (decisión del usuario 2026-10-28).
+En una cuenta de sector el empleado SHALL identificarse solo con su prueba (`PIN` o código de `HUELLA`), sin elegir su nombre. La prueba MUST coincidir con la de exactamente un empleado admitido como operador (S7); si no coincide con ninguno o con más de uno, la acción MUST rechazarse sin atribuirse a nadie. Una prueba rechazada SHALL NOT sumar intentos ni bloquear credenciales: identifica, no protege (decisión del usuario 2026-10-28).
 
 #### Scenario: PIN de un empleado habilitado
 - **GIVEN** una cuenta de sector y un empleado admitido como operador
@@ -112,7 +112,7 @@ En una cuenta de sector el empleado SHALL identificarse solo con su PIN, sin ele
 
 ### Requirement: S9 — Auditoría de intentos de identificación rechazados
 
-Cada intento de identificación de operador rechazado MUST auditarse a nombre de la cuenta de sector con entidad operador y acción AUTORIZAR, registrando como destino a la propia cuenta de sector (no hay usuario seleccionado) y sin almacenar jamás el PIN ingresado.
+Cada intento de identificación de operador rechazado MUST auditarse a nombre de la cuenta de sector con entidad operador y acción AUTORIZAR, registrando como destino a la propia cuenta de sector (no hay usuario seleccionado) y sin almacenar jamás el código o PIN ingresado.
 
 #### Scenario: Registro de auditoría ante PIN incorrecto
 - **GIVEN** un intento de identificación en cuenta de sector con PIN inválido
@@ -362,6 +362,20 @@ Cuando drogas.crear esté configurado para requerir PIN, la acción de creación
 - **WHEN** se intenta crear un producto directamente dentro del flujo de importación de factura
 - **THEN** el sistema rechaza la operación informando que el alta debe realizarse desde Catálogos › Drogas
 
+### Requirement: Método huella — código de lector, almacenamiento, enrolamiento y baja
+
+El método `HUELLA` SHALL operar con códigos de lector de 6 a 128 caracteres guardados como hash argon2id en `fsj.credencial_operador` (únicos por farmacia y método bajo lock consultivo `'fsj.credencial:' || metodo || ':' || tenant`). El empleado (salvo cuentas de sector y solo Administrador) SHALL poder registrar o reemplazar su huella desde «Mi cuenta», un Administrador SHALL poder eliminarla en Usuarios › detalle, y `huella`/`operadorHuella` MUST redactarse en logs y nunca auditarse.
+
+#### Scenario: Enrolamiento de huella en Mi cuenta
+- **GIVEN** un empleado autenticado en su sesión individual en «Mi cuenta»
+- **WHEN** ingresa su contraseña actual y pasa un código de huella válido no utilizado por otro empleado de la farmacia
+- **THEN** el sistema guarda su hash argon2id en `fsj.credencial_operador` y audita la modificación sin registrar el código
+
+#### Scenario: Eliminación de huella por Administrador
+- **GIVEN** un Administrador en Usuarios › detalle de un empleado con huella registrada
+- **WHEN** ejecuta «Eliminar huella»
+- **THEN** el sistema elimina la fila de `fsj.credencial_operador` y audita el restablecimiento sin registrar hashes
+
 ## Estado
 
 > Estado: implementado 2026-10-13 (migración 0077). Reversión: `docs/rollbacks/cuentas-de-sector.md`.
@@ -391,6 +405,7 @@ después (ver "Verificación"), pero hoy el único método es el PIN.
 | Elemento | Qué es |
 |---|---|
 | `fsj.usuario.es_sector` | Marca la cuenta de sector. Se define al crear el usuario y no cambia (INV-SEC-002). Nunca junto con `es_tecnico`. |
+| `fsj.credencial_operador (tenant_id, usuario_id, metodo)` | Hash argon2id de credenciales de métodos opcionales (ej. `HUELLA`). Migración 0141. RLS forzada. |
 | `fsj.accion_con_pin (tenant_id, permiso_id)` | Una fila = en una cuenta de sector, esa acción pide el PIN del empleado. Por farmacia. RLS forzada. |
 | `fsj.seed_acciones_con_pin(tenant)` | El conjunto por defecto de una farmacia nueva (y el backfill de las existentes). |
 | Rol `LABORATORIO` | Rol predefinido nuevo, editable y eliminable como `FARMACEUTICO`. Para el mostrador se usa `ATENCION_PUBLICO`. Desde la migración 0106 ninguno de los dos se siembra en una farmacia nueva: se crean a pedido (`openspec/specs/roles-personalizables/spec.md`). |
@@ -468,7 +483,7 @@ el conjunto antes y después) y rige desde la próxima acción de cada cuenta de
 
 `modules/auth/domain/verificacion/{metodo,catalogo}.ts` definen el contrato y el catálogo: `MetodoVerificacion`, la unión discriminada
 `PruebaDeIdentidad` y la interfaz `IdentificadorDeEmpleado`: la prueba sola dice quién es, como lo haría una huella o
-un rostro. Hoy hay una implementación, `verificacion/identificacion-por-codigo.ts` con `fuente-pin.ts`.
+un rostro. Hoy hay dos métodos registrados (`PIN` y `HUELLA`), ambos implementados con `verificacion/identificacion-por-codigo.ts` (`fuente-pin.ts` y `fuente-credencial.ts`).
 
 Agregar un método (WebAuthn, huella): una variante más de `PruebaDeIdentidad`, un archivo por capa
 (`domain/verificacion/metodos`, `application/verificacion/metodos`, `ui/verificacion/metodos`) y su entrada en
@@ -518,9 +533,11 @@ en una cuenta de sector el comando se rechaza con un mensaje claro: nunca se atr
 ## Código
 
 - Dominio y verificación: `modules/auth/domain/{permisos,session,operador-policy}.ts`,
-  `modules/auth/domain/verificacion/{metodo,catalogo}.ts`,
+  `modules/auth/domain/verificacion/{metodo,catalogo}.ts`, `modules/auth/domain/verificacion/metodos/{pin,huella}.ts`,
   `modules/auth/application/validate-session.ts`,
-  `modules/auth/application/verificacion/{verificar-operador,identificacion-por-codigo,registro}.ts`.
+  `modules/auth/application/verificacion/{verificar-operador,identificacion-por-codigo,registro,registrar-huella,estado-huella}.ts`,
+  `modules/auth/infrastructure/verificacion/{operador-elegible,fuente-pin,fuente-credencial,credencial-operador-repository}.ts`,
+  `modules/usuarios/application/eliminar-huella.ts`.
 - Pipeline: `shared/usecase.ts` (`resolverActor`), `shared/auth/{operador,operador-context,operador-campos}.ts`,
   `shared/audit/index.ts`.
 - Configuración y diálogo del PIN: `modules/operadores/` y `modules/auth/ui/verificacion/`.
