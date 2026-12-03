@@ -7,27 +7,38 @@ import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import { CircleAlert, UserRoundCheck } from "lucide-react";
 import { CAMPO_OPERADOR_METODO, campoDeOperador } from "@/shared/auth/operador-campos";
 import type { CamposDeOperador } from "@/shared/ui/operador";
-import { METODO_POR_DEFECTO, METODOS } from "../../domain/verificacion/catalogo";
+import { METODO_POR_DEFECTO, METODOS, METODOS_VERIFICACION } from "../../domain/verificacion/catalogo";
+import type { MetodoVerificacion } from "../../domain/verificacion/metodo";
 import { REGISTRO_UI } from "./registro";
 
 export interface OperadorPromptProps {
+  metodos?: readonly MetodoVerificacion[];
   error?: string;
   onConfirm: (campos: CamposDeOperador) => void;
   onCancel: () => void;
 }
 
-export function OperadorPrompt({ error, onConfirm, onCancel }: OperadorPromptProps) {
+export function OperadorPrompt({ metodos = METODOS_VERIFICACION, error, onConfirm, onCancel }: OperadorPromptProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const tituloId = useId();
-  const metodo = METODO_POR_DEFECTO;
+  const metodosOfrecidos = metodos.length > 0 ? metodos : METODOS_VERIFICACION;
+  const metodoInicial = metodosOfrecidos.includes(METODO_POR_DEFECTO) ? METODO_POR_DEFECTO : metodosOfrecidos[0]!;
+  const [metodo, setMetodo] = useState<MetodoVerificacion>(metodoInicial);
+  const [valor, setValor] = useState("");
+
   const { Campo, instruccion } = REGISTRO_UI[metodo];
   const [clave] = METODOS[metodo].claves;
-  const [valor, setValor] = useState("");
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
+
+  function seleccionarMetodo(nuevo: MetodoVerificacion) {
+    if (nuevo === metodo) return;
+    setMetodo(nuevo);
+    setValor("");
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -57,7 +68,26 @@ export function OperadorPrompt({ error, onConfirm, onCancel }: OperadorPromptPro
           </div>
         </div>
 
-        <Campo valor={valor} onChange={setValor} />
+        {metodosOfrecidos.length > 1 ? (
+          <div role="group" aria-label="Método de verificación" className="grid grid-cols-2 gap-2">
+            {metodosOfrecidos.map((item) => {
+              const activo = item === metodo;
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={activo}
+                  onClick={() => seleccionarMetodo(item)}
+                  className={activo ? "btn btn-primary" : "btn btn-secondary"}
+                >
+                  {METODOS[item].etiqueta}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        <Campo key={metodo} valor={valor} onChange={setValor} />
 
         {error ? (
           <div role="alert" className="alert alert-danger">

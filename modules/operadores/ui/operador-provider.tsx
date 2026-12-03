@@ -5,6 +5,7 @@
  * (unique per farmacia, no user selector); verification happens server-side on the same request.
  */
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { METODOS_VERIFICACION } from "@/modules/auth/domain/verificacion/catalogo";
 import { OperadorPrompt } from "@/modules/auth/ui/verificacion/dialogo-operador";
 import { OperadorContextProvider, type CamposDeOperador, type OperadorContextValue } from "@/shared/ui/operador";
 
@@ -47,7 +48,7 @@ export function OperadorProvider({ permisosConPin, children }: OperadorProviderP
   return (
     <OperadorContextProvider value={value}>
       {children}
-      {pedido ? <OperadorPrompt error={pedido.error} onConfirm={responder} onCancel={() => responder(null)} /> : null}
+      {pedido ? <OperadorPrompt metodos={METODOS_VERIFICACION} error={pedido.error} onConfirm={responder} onCancel={() => responder(null)} /> : null}
     </OperadorContextProvider>
   );
 }

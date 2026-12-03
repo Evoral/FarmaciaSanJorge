@@ -1,5 +1,5 @@
 /** Contract for empleado identity verification in a cuenta de sector (openspec/specs/cuentas-de-sector/spec.md). */
-export type PruebaDeIdentidad = { metodo: "PIN"; pin: string };
+export type PruebaDeIdentidad = { metodo: "PIN"; pin: string } | { metodo: "HUELLA"; huella: string };
 
 export type MetodoVerificacion = PruebaDeIdentidad["metodo"];
 

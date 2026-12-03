@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { OPERADOR_ELEGIBLE } from "./operador-elegible";
 
 /**
  * Eligible empleados for a cuenta de sector (`identificadorPorCodigo`); a blocked PIN still counts since it is only an identifier there.
@@ -6,7 +7,7 @@ import type { Prisma } from "@/generated/prisma/client";
  */
 export async function loadPinHashesDeOperadores(tx: Prisma.TransactionClient, tenantId: string): Promise<{ id: string; pinHash: string }[]> {
   const rows = await tx.usuario.findMany({
-    where: { tenantId, estado: "ACTIVO", esSector: false, esTecnico: false, pinHash: { not: null }, debeCambiarPassword: false },
+    where: { tenantId, ...OPERADOR_ELEGIBLE, pinHash: { not: null } },
     select: { id: true, pinHash: true },
   });
   return rows.flatMap((row) => (row.pinHash ? [{ id: row.id, pinHash: row.pinHash }] : []));
