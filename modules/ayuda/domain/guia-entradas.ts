@@ -129,14 +129,18 @@ export const GUIA_AYUDA: GuiaAyuda = [
   },
   {
     id: "configuracion.pin",
-    titulo: "PIN por acción",
+    titulo: "Verificación",
     permisos: ["config.ver", "config.editar"],
     ruta: "/admin/configuracion/pin",
-    pasos: "Entrá a Configuración en el menú, elegí PIN por acción y seleccioná qué acciones requieren PIN en sectores.",
+    pasos: "Entrá a Configuración en el menú, elegí Verificación y configurá los métodos habilitados y qué acciones requieren identificación en sectores.",
     detalles: [
       {
+        tema: "Métodos de verificación",
+        texto: "El PIN está siempre habilitado; podés activar o desactivar métodos opcionales para las cuentas de sector de la farmacia.",
+      },
+      {
         tema: "Cuentas de sector",
-        texto: "En una cuenta de sector, las acciones activadas exigen que el empleado ingrese su PIN personal.",
+        texto: "En una cuenta de sector, las acciones activadas exigen que el empleado se identifique con alguno de los métodos habilitados.",
       },
     ],
     spec: "cuentas-de-sector",

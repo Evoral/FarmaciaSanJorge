@@ -14,6 +14,7 @@ import {
 import { NewPasswordFields } from "@/modules/auth/ui/new-password-fields";
 import { NewPinFields } from "@/modules/auth/ui/new-pin-fields";
 import { descripcionDeCredencial, METODOS_CON_CREDENCIAL, type MetodoConCredencial } from "@/modules/auth/domain/verificacion/catalogo";
+import type { MetodoVerificacion } from "@/modules/auth/domain/verificacion/metodo";
 import { enrolamientoDe } from "@/modules/auth/ui/verificacion/registro";
 import { AUTH_POLICY } from "@/shared/auth/policy";
 import { useFormSubmit } from "@/shared/ui/use-form-submit";
@@ -166,7 +167,15 @@ function CredencialSection({ metodo, registrada }: { metodo: MetodoConCredencial
   );
 }
 
-export function CuentaForms({ mostrarPin, credenciales = [] }: { mostrarPin: boolean; credenciales?: readonly MetodoConCredencial[] }) {
+export function CuentaForms({
+  mostrarPin,
+  credenciales = [],
+  metodosHabilitados = [],
+}: {
+  mostrarPin: boolean;
+  credenciales?: readonly MetodoConCredencial[];
+  metodosHabilitados?: readonly MetodoVerificacion[];
+}) {
   // Controlled fields (NewPasswordFields too) so a rejected change keeps what the user typed; cleared only on success.
   const [actual, setActual] = useState("");
   const [fieldsKey, setFieldsKey] = useState(0);
@@ -229,7 +238,7 @@ export function CuentaForms({ mostrarPin, credenciales = [] }: { mostrarPin: boo
 
       {mostrarPin ? <PinSection /> : null}
       {mostrarPin
-        ? METODOS_CON_CREDENCIAL.map((metodo) => (
+        ? METODOS_CON_CREDENCIAL.filter((metodo) => metodosHabilitados.includes(metodo)).map((metodo) => (
             <CredencialSection key={metodo} metodo={metodo} registrada={credenciales.includes(metodo)} />
           ))
         : null}

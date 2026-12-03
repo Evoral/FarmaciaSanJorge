@@ -7,7 +7,7 @@ import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import { CircleAlert, UserRoundCheck } from "lucide-react";
 import { CAMPO_OPERADOR_METODO, campoDeOperador } from "@/shared/auth/operador-campos";
 import type { CamposDeOperador } from "@/shared/ui/operador";
-import { METODO_POR_DEFECTO, METODOS, METODOS_VERIFICACION } from "../../domain/verificacion/catalogo";
+import { METODO_POR_DEFECTO, METODOS } from "../../domain/verificacion/catalogo";
 import type { MetodoVerificacion } from "../../domain/verificacion/metodo";
 import { REGISTRO_UI } from "./registro";
 
@@ -34,10 +34,10 @@ export interface OperadorPromptProps {
   onCancel: () => void;
 }
 
-export function OperadorPrompt({ metodos = METODOS_VERIFICACION, error, onConfirm, onCancel }: OperadorPromptProps) {
+export function OperadorPrompt({ metodos = [METODO_POR_DEFECTO], error, onConfirm, onCancel }: OperadorPromptProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const tituloId = useId();
-  const metodosOfrecidos = metodos.length > 0 ? metodos : METODOS_VERIFICACION;
+  const metodosOfrecidos = metodos.length > 0 ? metodos : [METODO_POR_DEFECTO];
   const [metodo, setMetodo] = useState<MetodoVerificacion>(() => leerUltimoMetodo(metodosOfrecidos));
   const [valor, setValor] = useState("");
 

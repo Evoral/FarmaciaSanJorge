@@ -5,6 +5,7 @@
 import { Info } from "lucide-react";
 import { requireSession } from "@/shared/auth/session";
 import { metodosConCredencial } from "@/modules/auth/application/verificacion/credenciales-usuario";
+import { metodosVerificacionHabilitados } from "@/modules/auth/application/verificacion/metodos-habilitados";
 import { PageHeader } from "@/shared/ui/page-header";
 import { CuentaForms } from "./cuenta-forms";
 
@@ -28,7 +29,9 @@ export default async function CuentaPage() {
   }
 
   const mostrarPin = !session.soloAdministrador;
-  const credenciales = mostrarPin ? await metodosConCredencial() : [];
+  const [credenciales, metodosHabilitados] = mostrarPin
+    ? await Promise.all([metodosConCredencial(), metodosVerificacionHabilitados()])
+    : [[], []];
 
   return (
     <div className="page">
@@ -38,7 +41,7 @@ export default async function CuentaPage() {
         description={mostrarPin ? "Tu contraseña y tus métodos de verificación para confirmar acciones." : "Tu contraseña para confirmar acciones."}
       />
 
-      <CuentaForms mostrarPin={mostrarPin} credenciales={credenciales} />
+      <CuentaForms mostrarPin={mostrarPin} credenciales={credenciales} metodosHabilitados={metodosHabilitados} />
     </div>
   );
 }

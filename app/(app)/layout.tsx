@@ -22,6 +22,7 @@ import { etiquetaLibro } from "@/modules/libro/domain/integridad";
 import { getMarcaTenant, type MarcaTenantVista } from "@/modules/farmacia/application/get-marca-tenant";
 import { getLogger } from "@/shared/logging/logger";
 import { OperadorProvider } from "@/modules/operadores/ui/operador-provider";
+import { METODOS_VERIFICACION } from "@/modules/auth/domain/verificacion/catalogo";
 import { AppShell } from "./app-shell";
 import { ayudaConfigurada } from "@/modules/ayuda/application/ayuda-configurada";
 import { SIDEBAR_COLLAPSED_COOKIE } from "./sidebar-state";
@@ -270,7 +271,16 @@ export default async function AppLayout({ children, modal }: { children: ReactNo
   // A cuenta de sector (openspec/specs/cuentas-de-sector/spec.md): the forms ask which empleado is acting for the acciones con PIN.
   // Only the acciones this account can perform: one it lacks is rejected by authorize() before any PIN matters.
   const permisosConPin = session.sector ? [...session.sector.permisosConPin].filter((permiso) => can(session, permiso)) : null;
-  return permisosConPin ? <OperadorProvider permisosConPin={permisosConPin}>{shell}</OperadorProvider> : shell;
+  const metodosVerificacion = session.sector
+    ? METODOS_VERIFICACION.filter((metodo) => session.sector?.metodosHabilitados.has(metodo))
+    : null;
+  return permisosConPin && metodosVerificacion ? (
+    <OperadorProvider permisosConPin={permisosConPin} metodos={metodosVerificacion}>
+      {shell}
+    </OperadorProvider>
+  ) : (
+    shell
+  );
 }
 
 type AvisoTone = "warn" | "danger";

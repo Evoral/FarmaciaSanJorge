@@ -18,6 +18,7 @@ import { EstadoAcciones } from "@/modules/usuarios/ui/estado-acciones";
 import { RestablecerCredencial } from "@/modules/usuarios/ui/restablecer-credencial";
 import { RestablecerPin } from "@/modules/usuarios/ui/restablecer-pin";
 import { EliminarCredencialOperador } from "@/modules/usuarios/ui/eliminar-credencial-operador";
+import { metodosVerificacionHabilitados } from "@/modules/auth/application/verificacion/metodos-habilitados";
 import { descripcionDeCredencial, METODOS_CON_CREDENCIAL } from "@/modules/auth/domain/verificacion/catalogo";
 import { PageHeader } from "@/shared/ui/page-header";
 import { EmptyState } from "@/shared/ui/empty-state";
@@ -54,6 +55,7 @@ export default async function UsuarioDetallePage({ params, searchParams }: Usuar
   const puedeRestablecer = can(session, "usuarios.credencial.restablecer") && !esUnoMismo && usuario.estado !== "BAJA";
   // openspec/specs/contrasena-temporal/spec.md: cuentas de sector and admin-only usuarios have no PIN.
   const muestraPin = puedeRestablecer && !usuario.esSector && !usuario.soloAdministrador;
+  const habilitados = muestraPin ? await metodosVerificacionHabilitados() : [];
   const estadoPin = !usuario.pinConfigurado ? "Sin configurar (se le pedirá al ingresar)" : usuario.pinBloqueado ? "Bloqueado por intentos fallidos" : "Configurado";
 
   return (
@@ -143,6 +145,7 @@ export default async function UsuarioDetallePage({ params, searchParams }: Usuar
             {muestraPin
               ? METODOS_CON_CREDENCIAL.map((metodo) => {
                   const tiene = usuario.credencialesOperador.includes(metodo);
+                  if (!tiene && !habilitados.includes(metodo)) return null;
                   const descripcion = descripcionDeCredencial(metodo);
                   const headingId = `credencial-${metodo.toLowerCase()}-heading`;
                   return (
