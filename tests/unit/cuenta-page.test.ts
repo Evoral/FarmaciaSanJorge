@@ -22,6 +22,9 @@ vi.mock("@/app/(app)/cuenta/cuenta-forms", () => ({
 vi.mock("@/modules/auth/application/verificacion/credenciales-usuario", () => ({
   metodosConCredencial: async () => [],
 }));
+vi.mock("@/modules/auth/application/verificacion/metodos-habilitados", () => ({
+  metodosVerificacionHabilitados: async () => ["PIN"],
+}));
 
 const { default: CuentaPage } = await import("@/app/(app)/cuenta/page");
 
@@ -41,7 +44,7 @@ describe("CuentaPage (/cuenta)", () => {
   it("for a sector session: shows only an informative note, with NO password nor PIN forms", async () => {
     requireSessionMock.mockResolvedValue({
       ...baseSession,
-      sector: { permisosConPin: new Set() },
+      sector: { permisosConPin: new Set(), metodosHabilitados: new Set(["PIN"]) },
     });
 
     const pageElement = await CuentaPage();

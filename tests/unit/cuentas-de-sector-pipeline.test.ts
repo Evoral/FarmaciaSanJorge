@@ -62,7 +62,7 @@ function sesionDeSector(permisos: string[], conPin: string[]): AuthenticatedSess
     sesionId: "sesion-sector",
     permisos: new Set(permisos) as Permisos,
     reautenticadaEn: null,
-    sector: { permisosConPin: new Set(conPin) as Permisos },
+    sector: { permisosConPin: new Set(conPin) as Permisos, metodosHabilitados: new Set(["PIN"]) },
   };
 }
 

@@ -145,7 +145,7 @@ describe("configurarPin («Mi cuenta»)", () => {
     expect((byRow as DomainError).message).toBe("Las cuentas de sector no usan PIN.");
 
     loadUsuarioParaPasswordMock.mockResolvedValue(usuarioRow());
-    const sectorSession: AuthenticatedSession = { ...session, sector: { permisosConPin: new Set() } };
+    const sectorSession: AuthenticatedSession = { ...session, sector: { permisosConPin: new Set(), metodosHabilitados: new Set(["PIN"]) } };
     const bySession = await execute(sectorSession).catch((e: unknown) => e);
     expect(bySession).toBeInstanceOf(DomainError);
     expect((bySession as DomainError).message).toBe("Las cuentas de sector no usan PIN.");

@@ -180,7 +180,10 @@ describe("every registered command (any module) refuses to run unattributed on a
     auditRecordMock.mockClear();
 
     for (const entry of commands) {
-      const sector: AuthenticatedSession = { ...fakeSession([entry.permiso]), sector: { permisosConPin: new Set([entry.permiso]) } };
+      const sector: AuthenticatedSession = {
+        ...fakeSession([entry.permiso]),
+        sector: { permisosConPin: new Set([entry.permiso]), metodosHabilitados: new Set(["PIN"]) },
+      };
       await expect(entry.execute({}, { session: sector }), `command "${entry.name}" ran on a cuenta de sector without an identified empleado`).rejects.toBeInstanceOf(
         OperadorRequeridoError,
       );

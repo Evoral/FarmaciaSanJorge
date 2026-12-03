@@ -57,7 +57,10 @@ const sector: AuthenticatedSession = {
   sesionId: "sesion-sector",
   permisos: new Set(["preparaciones.confirmar"]) as AuthenticatedSession["permisos"],
   reautenticadaEn: null,
-  sector: { permisosConPin: new Set(["preparaciones.confirmar"]) as AuthenticatedSession["permisos"] },
+  sector: {
+    permisosConPin: new Set(["preparaciones.confirmar"]) as AuthenticatedSession["permisos"],
+    metodosHabilitados: new Set(["PIN", "HUELLA"]),
+  },
 };
 
 function empleado(overrides: Record<string, unknown> = {}) {
@@ -126,6 +129,23 @@ describe("verificarOperadorEnTx with HUELLA", () => {
       ok: false,
       message: "Esa huella la tiene más de un empleado. Volvé a enrolarla desde «Mi cuenta» para poder identificarte.",
     });
+    expect(JSON.stringify(auditRecordMock.mock.calls[0])).not.toContain(CODIGO);
+  });
+
+  it("rejects a disabled method with the generic rejection and audits it", async () => {
+    const soloPin: AuthenticatedSession = {
+      ...sector,
+      sector: {
+        permisosConPin: new Set(["preparaciones.confirmar"]) as AuthenticatedSession["permisos"],
+        metodosHabilitados: new Set(["PIN"]),
+      },
+    };
+    const res = await verificarOperadorEnTx(TX, soloPin, { prueba: { metodo: "HUELLA", huella: CODIGO } });
+
+    expect(res).toEqual({ ok: false, message: MENSAJE_OPERADOR_RECHAZADO });
+    expect(findManyMock).not.toHaveBeenCalled();
+    expect(loadUsuarioConPermisosMock).not.toHaveBeenCalled();
+    expect(auditRecordMock).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(auditRecordMock.mock.calls[0])).not.toContain(CODIGO);
   });
 

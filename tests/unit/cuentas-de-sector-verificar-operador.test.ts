@@ -74,7 +74,7 @@ const sector: AuthenticatedSession = {
   sesionId: "sesion-sector",
   permisos: new Set(["preparaciones.confirmar"]) as AuthenticatedSession["permisos"],
   reautenticadaEn: null,
-  sector: { permisosConPin: new Set(["preparaciones.confirmar"]) as AuthenticatedSession["permisos"] },
+  sector: { permisosConPin: new Set(["preparaciones.confirmar"]) as AuthenticatedSession["permisos"], metodosHabilitados: new Set(["PIN"]) },
 };
 
 function empleado(extra: Record<string, unknown> = {}) {

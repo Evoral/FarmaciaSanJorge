@@ -171,7 +171,7 @@ describe("registrarCredencialOperadorCommand", () => {
   });
 
   it("rejects cuentas de sector", async () => {
-    const sectorSession = { ...baseSession, sector: { permisosConPin: new Set() as AuthenticatedSession["permisos"] } };
+    const sectorSession = { ...baseSession, sector: { permisosConPin: new Set() as AuthenticatedSession["permisos"], metodosHabilitados: new Set<"PIN" | "HUELLA">(["PIN"]) } };
     await expect(
       registrarCredencialOperadorCommand.execute({ metodo: "HUELLA", passwordActual: "Clave-123", codigo: CODIGO }, { session: sectorSession }),
     ).rejects.toBeInstanceOf(DomainError);

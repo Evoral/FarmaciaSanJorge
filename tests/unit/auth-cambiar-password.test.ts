@@ -81,7 +81,7 @@ beforeEach(() => {
 
 describe("cambiarPasswordCommand", () => {
   it("rejects a cuenta de sector when session.sector is present", async () => {
-    const sectorSession = fakeSession({ sector: { permisosConPin: new Set() } });
+    const sectorSession = fakeSession({ sector: { permisosConPin: new Set(), metodosHabilitados: new Set(["PIN"]) } });
 
     const error = await cambiarPasswordCommand
       .execute(VALID_INPUT, { session: sectorSession })
