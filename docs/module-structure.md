@@ -72,20 +72,9 @@ modules/preparaciones/
     └── ...
 ```
 
-## Refactor procedure (one module at a time)
+## Refactor procedure
 
-1. Before starting, write the module's target tree (like the example above) and get it approved.
-2. Branch `refactor/<modulo>` from `master`. No feature work in that module until the branch is merged.
-3. One commit per file split (`refactor(<modulo>): split <archivo>`). A split only **moves** code:
-   no renames, no signature changes, no behavior changes. Fixes found on the way go in separate commits
-   after the moves, or are noted for later.
-4. Update every importer and every `vi.mock(...)` path directly. No barrel file re-exporting the old path:
-   it would keep the catch-all surface alive for tests and agents.
-5. The file that keeps most of the original content keeps its name, so `git log --follow` keeps the history.
-6. Touch another module only when the split requires it (an importer outside the module, a shared type).
-7. Before pushing, run locally: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
-   Push and merge only when all four pass; then start the next module.
-8. A module's `app/` pages may go in a second branch of the same module; the next module starts only after both are merged.
+Follow the `fsj-refactor-split` skill (`.agents/skills/fsj-refactor-split/SKILL.md`): one module at a time, pure moves only (`refactor(<modulo>): split <archivo>`), no barrel re-exports, keep the name with most content, and verify `typecheck`, `lint`, `test`, and `build` before merging.
 
 ## Plan and status
 
