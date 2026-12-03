@@ -63,7 +63,11 @@ async function verificarConMetodo<M extends MetodoVerificacion>(
     };
   }
 
-  const motivoInterno = identificacion.ok ? candidatura : identificacion.motivo;
+  await registrarRechazo(tx, session, metodo, identificacion.ok ? candidatura : identificacion.motivo);
+  return { ok: false, message: identificacion.ok ? entrada.rechazoGenerico : entrada.rechazo[identificacion.motivo] };
+}
+
+async function registrarRechazo(tx: Prisma.TransactionClient, session: AuthenticatedSession, metodo: MetodoVerificacion, motivoInterno: string): Promise<void> {
   await auditRecord(tx, {
     tenantId: session.tenantId,
     usuarioId: session.usuario.id,
@@ -74,8 +78,6 @@ async function verificarConMetodo<M extends MetodoVerificacion>(
     motivo: `Identificación de empleado rechazada (método ${metodo}, motivo interno: ${motivoInterno}).`,
     contexto: { sesionId: session.sesionId },
   });
-
-  return { ok: false, message: identificacion.ok ? entrada.rechazoGenerico : entrada.rechazo[identificacion.motivo] };
 }
 
 /** `credencial` is untrusted request input (`conOperador`); `session.tenantId` scopes the lookup. */
@@ -84,15 +86,7 @@ export async function verificarOperadorEnTx(tx: Prisma.TransactionClient, sessio
   if (!parsed.success) return { ok: false, message: MENSAJE_OPERADOR_RECHAZADO };
   const metodo = parsed.data.prueba.metodo;
   if (!session.sector?.metodosHabilitados.has(metodo)) {
-    await auditRecord(tx, {
-      tenantId: session.tenantId,
-      usuarioId: session.usuario.id,
-      entidad: "operador",
-      entidadId: session.usuario.id,
-      accion: TipoAccion.AUTORIZAR,
-      motivo: `Identificación de empleado rechazada (método ${metodo}, motivo interno: METODO_NO_HABILITADO).`,
-      contexto: { sesionId: session.sesionId },
-    });
+    await registrarRechazo(tx, session, metodo, "METODO_NO_HABILITADO");
     return { ok: false, message: MENSAJE_OPERADOR_RECHAZADO };
   }
   return verificarConMetodo(tx, session, metodo, parsed.data.prueba);

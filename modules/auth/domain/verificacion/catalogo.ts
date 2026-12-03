@@ -24,10 +24,6 @@ export const METODOS_CONFIGURABLES: readonly MetodoVerificacion[] = METODOS_VERI
   (metodo) => !METODOS[metodo].siempreHabilitado,
 );
 
-export function esMetodoVerificacion(metodo: string): metodo is MetodoVerificacion {
-  return Object.hasOwn(METODOS, metodo);
-}
-
 export function esMetodoConfigurable(metodo: string): metodo is MetodoVerificacion {
   return Object.hasOwn(METODOS, metodo) && !METODOS[metodo as MetodoVerificacion].siempreHabilitado;
 }
