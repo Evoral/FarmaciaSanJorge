@@ -12,6 +12,7 @@ export interface AuthenticatedUsuario {
 /** Set on the session of a cuenta de sector (`usuario.es_sector`, openspec/specs/cuentas-de-sector/spec.md). */
 export interface SesionDeSector {
   permisosConPin: ReadonlySet<Permiso>;
+  metodosHabilitados: ReadonlySet<MetodoVerificacion>;
 }
 
 /** Where a verified empleado is acting from: the cuenta de sector whose session carried the request. */

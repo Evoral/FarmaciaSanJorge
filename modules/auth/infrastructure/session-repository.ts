@@ -3,6 +3,8 @@ import { getPrismaClient } from "@/shared/db/client";
 import { withTenantTransaction } from "@/shared/db/transaction";
 import { PERMISOS_CON_PIN_SIEMPRE, isPermiso, permisosEfectivos, type Permiso } from "../domain/permisos";
 import { esSoloAdministrador } from "../domain/pasos-pendientes";
+import { METODO_POR_DEFECTO, esMetodoVerificacion } from "../domain/verificacion/catalogo";
+import type { MetodoVerificacion } from "../domain/verificacion/metodo";
 
 export interface NewSesionRow {
   tenantId: string;
@@ -179,6 +181,19 @@ export async function loadPermisosConPin(tx: Prisma.TransactionClient, tenantId:
     if (isPermiso(fila.permiso.codigo)) permisos.add(fila.permiso.codigo);
   }
   return permisos;
+}
+
+/** Verification methods enabled for a farmacia (`METODO_POR_DEFECTO` plus rows in `fsj.metodo_verificacion_habilitado` that exist in the catalog). */
+export async function loadMetodosHabilitados(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+): Promise<ReadonlySet<MetodoVerificacion>> {
+  const filas = await tx.metodoVerificacionHabilitado.findMany({ where: { tenantId }, select: { metodo: true } });
+  const metodos = new Set<MetodoVerificacion>([METODO_POR_DEFECTO]);
+  for (const fila of filas) {
+    if (esMetodoVerificacion(fila.metodo)) metodos.add(fila.metodo);
+  }
+  return metodos;
 }
 
 export async function findSesionById(tx: Prisma.TransactionClient, sesionId: string): Promise<SesionRow | null> {

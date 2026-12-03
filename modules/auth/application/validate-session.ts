@@ -6,6 +6,7 @@ import type { AuthenticatedSession } from "../domain/session";
 import {
   resolveSessionTenant,
   findSesionCompletaByTokenHash,
+  loadMetodosHabilitados,
   loadPermisosConPin,
   touchSesion,
 } from "../infrastructure/session-repository";
@@ -41,7 +42,12 @@ export async function validateSession(rawToken: string, now: Date = new Date()):
       permisos: usuario.permisos,
       reautenticadaEn: sesion.reautenticadaEn,
       // openspec/specs/cuentas-de-sector/spec.md
-      sector: usuario.esSector ? { permisosConPin: await loadPermisosConPin(tx, tenantId) } : null,
+      sector: usuario.esSector
+        ? {
+            permisosConPin: await loadPermisosConPin(tx, tenantId),
+            metodosHabilitados: await loadMetodosHabilitados(tx, tenantId),
+          }
+        : null,
       pasosPendientes: derivarPasosPendientes({
         debeCambiarPassword: usuario.debeCambiarPassword,
         tienePin: usuario.tienePin,

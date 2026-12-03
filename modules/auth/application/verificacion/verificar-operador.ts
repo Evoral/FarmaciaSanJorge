@@ -82,5 +82,18 @@ async function verificarConMetodo<M extends MetodoVerificacion>(
 export async function verificarOperadorEnTx(tx: Prisma.TransactionClient, session: AuthenticatedSession, credencial: unknown): Promise<VerificacionDeOperador> {
   const parsed = credencialOperadorInput.safeParse(credencial);
   if (!parsed.success) return { ok: false, message: MENSAJE_OPERADOR_RECHAZADO };
-  return verificarConMetodo(tx, session, parsed.data.prueba.metodo, parsed.data.prueba);
+  const metodo = parsed.data.prueba.metodo;
+  if (!session.sector?.metodosHabilitados.has(metodo)) {
+    await auditRecord(tx, {
+      tenantId: session.tenantId,
+      usuarioId: session.usuario.id,
+      entidad: "operador",
+      entidadId: session.usuario.id,
+      accion: TipoAccion.AUTORIZAR,
+      motivo: `Identificación de empleado rechazada (método ${metodo}, motivo interno: METODO_NO_HABILITADO).`,
+      contexto: { sesionId: session.sesionId },
+    });
+    return { ok: false, message: MENSAJE_OPERADOR_RECHAZADO };
+  }
+  return verificarConMetodo(tx, session, metodo, parsed.data.prueba);
 }
