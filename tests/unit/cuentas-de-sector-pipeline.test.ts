@@ -11,7 +11,9 @@ import { z } from "zod";
 import type { AuthenticatedSession } from "@/shared/auth/session";
 import type { VerificacionDeOperador } from "@/shared/auth/operador";
 import { AuthorizationError, DomainError, OperadorRequeridoError, StepUpRequiredError } from "@/shared/errors";
-import { CAMPO_OPERADOR_PIN } from "@/shared/auth/operador-campos";
+import { campoDeOperador } from "@/shared/auth/operador-campos";
+
+const CAMPO_OPERADOR_PIN = campoDeOperador("pin");
 
 const auditRecordMock = vi.fn(async (...args: unknown[]): Promise<undefined> => {
   void args;

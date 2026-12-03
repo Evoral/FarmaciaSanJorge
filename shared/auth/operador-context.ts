@@ -5,12 +5,13 @@
  * `shared/audit` reads the verified terminal. Server-only.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
-import { CAMPO_OPERADOR_METODO, CAMPO_OPERADOR_PIN } from "./operador-campos";
+import { METODO_POR_DEFECTO, METODOS } from "@/modules/auth/domain/verificacion/catalogo";
+import { CAMPO_OPERADOR_METODO, campoDeOperador } from "./operador-campos";
 
-/** Untrusted credential from the request; validated by `modules/auth/application/verificar-operador.ts`. */
+/** Untrusted credential from the request; validated by `modules/auth/application/verificacion/verificar-operador.ts`. */
 export interface CredencialDeOperador {
   /** Proof alone identifies the empleado (no separate user picker). */
-  prueba: { metodo: string; pin: string };
+  prueba: { metodo: string } & Record<string, string>;
 }
 
 export interface OperadorDeLaSolicitud {
@@ -35,10 +36,21 @@ export function solicitudDeOperador(): SolicitudDeOperador | undefined {
 }
 
 function credencialDesde(formData: FormData): CredencialDeOperador | null {
-  const pin = formData.get(CAMPO_OPERADOR_PIN);
-  if (typeof pin !== "string" || pin.length === 0) return null;
-  const metodo = formData.get(CAMPO_OPERADOR_METODO);
-  return { prueba: { metodo: typeof metodo === "string" && metodo.length > 0 ? metodo : "PIN", pin } };
+  const metodoRaw = formData.get(CAMPO_OPERADOR_METODO);
+  const metodo = typeof metodoRaw === "string" && metodoRaw.length > 0 ? metodoRaw : METODO_POR_DEFECTO;
+  const prueba: Record<string, string> = { metodo };
+  let hayAlguno = false;
+  for (const { claves } of Object.values(METODOS)) {
+    for (const clave of claves) {
+      const valor = formData.get(campoDeOperador(clave));
+      if (typeof valor === "string" && valor.length > 0) {
+        prueba[clave] = valor;
+        hayAlguno = true;
+      }
+    }
+  }
+  if (!hayAlguno) return null;
+  return { prueba: prueba as CredencialDeOperador["prueba"] };
 }
 
 /** Core runner used by `conOperador` and tests. */

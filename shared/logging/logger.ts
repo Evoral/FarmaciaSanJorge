@@ -3,6 +3,7 @@
  * logged; `REDACT_PATHS` is a defense-in-depth net for accidental inclusion.
  */
 import pino from "pino";
+import { CLAVES_Y_CAMPOS_DE_PRUEBA } from "@/shared/auth/operador-campos";
 import { getEnv } from "@/shared/env";
 
 /** Exported so unit tests assert against the real list instead of a drifting copy. */
@@ -42,10 +43,9 @@ export const REDACT_PATHS = [
   "*.paciente.nroCredencial",
   // PINs, password variants, and receta health/address fields.
   ...enTresNiveles([
-    "pin",
+    ...CLAVES_Y_CAMPOS_DE_PRUEBA,
     "pinRepeat",
     "pinHash",
-    "operadorPin",
     "passwordActual",
     "passwordHash",
     "passwordTemporal",

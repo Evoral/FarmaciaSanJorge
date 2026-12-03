@@ -4,7 +4,7 @@ import { useState, useTransition, type Dispatch, type RefObject, type SetStateAc
 import { X, Loader2 } from "lucide-react";
 import { ToneBadge } from "@/shared/ui/status-badge";
 import { useOperador } from "@/shared/ui/operador";
-import { CAMPO_OPERADOR_PIN } from "@/shared/auth/operador-campos";
+import { CAMPOS_DE_OPERADOR } from "@/shared/auth/operador-campos";
 import { formatVencimientoLote } from "@/shared/format/fecha";
 import {
   pasarAStockAction,
@@ -56,7 +56,7 @@ export function PasarAStockDialog({
         } else if (
           resultado.status === "error" &&
           "fields" in resultado &&
-          (resultado as { fields?: string[] }).fields?.includes(CAMPO_OPERADOR_PIN)
+          (resultado as { fields?: string[] }).fields?.some((field) => CAMPOS_DE_OPERADOR.includes(field))
         ) {
           pedirOperador = true;
           errorOperador = resultado.message;

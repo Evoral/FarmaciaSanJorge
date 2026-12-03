@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CircleAlert, UserRoundCheck } from "lucide-react";
 import { AUTH_POLICY } from "@/shared/auth/policy";
-import { CAMPO_OPERADOR_METODO, CAMPO_OPERADOR_PIN } from "@/shared/auth/operador-campos";
+import { CAMPO_OPERADOR_METODO, campoDeOperador } from "@/shared/auth/operador-campos";
 import { OperadorContextProvider, type CamposDeOperador, type OperadorContextValue } from "@/shared/ui/operador";
 import { PasswordInput } from "@/shared/ui/password-input";
 
@@ -79,7 +79,7 @@ function OperadorPrompt({ error, onConfirm, onCancel }: OperadorPromptProps) {
     event.preventDefault();
     event.stopPropagation();
     if (pin.length === 0) return;
-    onConfirm({ [CAMPO_OPERADOR_METODO]: "PIN", [CAMPO_OPERADOR_PIN]: pin });
+    onConfirm({ [CAMPO_OPERADOR_METODO]: "PIN", [campoDeOperador("pin")]: pin });
   }
 
   return (
