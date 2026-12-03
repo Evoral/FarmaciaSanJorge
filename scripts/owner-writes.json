@@ -62,26 +62,6 @@
   },
   "allowlist": [
     {
-      "file": "modules/archivo/infrastructure/archivo-repository.ts",
-      "table": "usuario",
-      "reason": "Legacy co-firma lockout copy; tracked in operaciones-en-transaccion §1"
-    },
-    {
-      "file": "modules/cierres/infrastructure/password-firma-repository.ts",
-      "table": "usuario",
-      "reason": "Legacy password-firma lockout copy; tracked in operaciones-en-transaccion §1"
-    },
-    {
-      "file": "modules/libro/infrastructure/co-firma-repository.ts",
-      "table": "usuario",
-      "reason": "Legacy co-firma lockout copy; tracked in operaciones-en-transaccion §1"
-    },
-    {
-      "file": "modules/stock/infrastructure/co-firma-repository.ts",
-      "table": "usuario",
-      "reason": "Legacy co-firma lockout copy; tracked in operaciones-en-transaccion §1"
-    },
-    {
       "file": "modules/entregas/infrastructure/entrega-repository.ts",
       "table": "receta",
       "reason": "Legacy receta state transition; tracked in operaciones-en-transaccion §2"

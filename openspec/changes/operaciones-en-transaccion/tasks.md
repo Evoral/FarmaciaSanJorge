@@ -8,13 +8,15 @@ Measured 2026-12-03 (Prisma calls + literal SQL; dynamic table names and SQL fun
 
 - [x] 1.0 Only login updates `ultimoAcceso` (User decision 2026-12-03): it is the "Último acceso" column of the user
       list, and re-entering a password to sign opens no session. `cierres` and `archivo` stop setting it.
-- [ ] 1.1 One operation in the owner module (`auth`, next to `recordLoginFailure`/`recordLoginSuccess`).
-- [ ] 1.2 Remove the copies:
+- [x] 1.1 One operation in the owner module (`auth`, next to `recordLoginFailure`/`recordLoginSuccess`).
+- [x] 1.2 Remove the copies:
   - `modules/archivo/infrastructure/archivo-repository.ts:78,88`
   - `modules/cierres/infrastructure/password-firma-repository.ts:25,35`
   - `modules/libro/infrastructure/co-firma-repository.ts:69,79`
   - `modules/stock/infrastructure/co-firma-repository.ts:82,93`
-- [ ] 1.3 Check `auth` vs `usuarios`: both write `usuario`; state which one owns what.
+- [x] 1.3 Check `auth` vs `usuarios`: both write `usuario`; state which one owns what.
+  - `auth` owns authentication runtime state and self-service credentials (`intentosFallidos`, `bloqueadoHasta`, `ultimoAcceso`, `pinIntentosFallidos`, `pinBloqueado`, `pinActualizadoEn`, self-service `passwordHash`/`debeCambiarPassword`/`pinHash` updates).
+  - `usuarios` owns user identity, profile, lifecycle, and admin credential resets (creating rows, `nombre`, `apellido`, `email`, `dni`, `numeroMatricula`, `estado`/`fechaBaja`/`motivoBaja`, admin `restablecerPasswordTemporal` and `limpiarPin`).
 
 > Sections 2–6 are deferred (User decision 2026-12-03): they stay in the owner-writes allowlist until each one is
 > scheduled. Only section 1 is in scope now.
