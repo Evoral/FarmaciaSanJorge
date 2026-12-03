@@ -1,10 +1,18 @@
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
-import { fuentePin } from "../../../infrastructure/verificacion/fuente-pin";
-import { assertCodigoDisponible, identificadorPorCodigo } from "../identificacion-por-codigo";
+import { loadPinHashesDeOperadores, loadPinHashesDeOtros } from "../../../infrastructure/verificacion/fuente-pin";
+import { assertCodigoDisponible, identificadorPorCodigo, type FuenteDeCodigos } from "../identificacion-por-codigo";
 import type { EntradaServidor } from "../registro";
 
 export const MENSAJE_PIN_NO_DISPONIBLE = "Ese PIN no se puede usar. Elegí otro.";
+
+const fuentePin: FuenteDeCodigos = {
+  async candidatos(tx, tenantId) {
+    const rows = await loadPinHashesDeOperadores(tx, tenantId);
+    return rows.map((row) => ({ usuarioId: row.id, hash: row.pinHash }));
+  },
+  hashesDeOtros: loadPinHashesDeOtros,
+};
 
 export const ENTRADA_PIN: EntradaServidor<"PIN"> = {
   prueba: z.object({ metodo: z.literal("PIN"), pin: z.string().min(1).max(64) }),

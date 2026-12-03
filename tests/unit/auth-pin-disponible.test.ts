@@ -21,10 +21,7 @@ vi.mock("@/modules/auth/infrastructure/verificacion/fuente-pin", async (importOr
   const actual = await importOriginal<typeof import("@/modules/auth/infrastructure/verificacion/fuente-pin")>();
   return {
     ...actual,
-    fuentePin: {
-      ...actual.fuentePin,
-      hashesDeOtros: (...args: unknown[]) => loadPinHashesDeOtrosMock(...args),
-    },
+    loadPinHashesDeOtros: (...args: unknown[]) => loadPinHashesDeOtrosMock(...args),
   };
 });
 

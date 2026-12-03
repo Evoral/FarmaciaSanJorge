@@ -56,13 +56,8 @@ const loadPinHashesDeOperadoresMock = vi.fn(async (...args: unknown[]): Promise<
   return [];
 });
 vi.mock("@/modules/auth/infrastructure/verificacion/fuente-pin", () => ({
-  fuentePin: {
-    candidatos: async (tx: unknown, tenantId: string) => {
-      const rows = await loadPinHashesDeOperadoresMock(tx, tenantId);
-      return rows.map((row) => ({ usuarioId: row.id, hash: row.pinHash }));
-    },
-    hashesDeOtros: vi.fn(async () => []),
-  },
+  loadPinHashesDeOperadores: (...args: unknown[]) => loadPinHashesDeOperadoresMock(...args),
+  loadPinHashesDeOtros: vi.fn(async () => []),
 }));
 
 const { verificarOperadorEnTx, MENSAJE_OPERADOR_RECHAZADO } = await import("@/modules/auth/application/verificacion/verificar-operador");

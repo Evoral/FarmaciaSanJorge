@@ -1,5 +1,4 @@
 import type { Prisma } from "@/generated/prisma/client";
-import type { FuenteDeCodigos } from "../../application/verificacion/identificacion-por-codigo";
 
 /**
  * Eligible empleados for a cuenta de sector (`identificadorPorCodigo`); a blocked PIN still counts since it is only an identifier there.
@@ -25,11 +24,3 @@ export async function loadPinHashesDeOtros(tx: Prisma.TransactionClient, tenantI
   });
   return rows.flatMap((row) => (row.pinHash ? [row.pinHash] : []));
 }
-
-export const fuentePin: FuenteDeCodigos = {
-  async candidatos(tx, tenantId) {
-    const rows = await loadPinHashesDeOperadores(tx, tenantId);
-    return rows.map((row) => ({ usuarioId: row.id, hash: row.pinHash }));
-  },
-  hashesDeOtros: loadPinHashesDeOtros,
-};

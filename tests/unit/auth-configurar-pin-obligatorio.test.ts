@@ -53,10 +53,7 @@ vi.mock("@/modules/auth/infrastructure/usuario-repository", () => ({
   setPinHash: (...args: unknown[]) => setPinHashMock(...args),
 }));
 vi.mock("@/modules/auth/infrastructure/verificacion/fuente-pin", () => ({
-  fuentePin: {
-    candidatos: vi.fn(async () => []),
-    hashesDeOtros: (...args: unknown[]) => loadPinHashesDeOtrosMock(...args),
-  },
+  loadPinHashesDeOtros: (...args: unknown[]) => loadPinHashesDeOtrosMock(...args),
 }));
 
 const { configurarPinObligatorioCommand } = await import("@/modules/auth/application/configurar-pin-obligatorio");
