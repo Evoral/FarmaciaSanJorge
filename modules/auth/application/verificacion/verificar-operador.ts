@@ -9,7 +9,7 @@ import { record as auditRecord, TipoAccion } from "@/shared/audit";
 import type { AuthenticatedSession } from "../../domain/session";
 import type { Permiso } from "../../domain/permisos";
 import { decideCandidatoOperador } from "../../domain/operador-policy";
-import { METODOS_VERIFICACION } from "../../domain/verificacion/catalogo";
+import { METODO_POR_DEFECTO, METODOS_VERIFICACION } from "../../domain/verificacion/catalogo";
 import type { MetodoVerificacion } from "../../domain/verificacion/metodo";
 import { loadUsuarioConPermisos } from "../../infrastructure/session-repository";
 import { entradaDe } from "./registro";
@@ -29,7 +29,7 @@ export interface OperadorVerificado {
 
 export type VerificacionDeOperador = { ok: true; operador: OperadorVerificado; metodo: MetodoVerificacion } | { ok: false; message: string };
 
-export const MENSAJE_OPERADOR_RECHAZADO = "No se pudo identificar al empleado. Volvé a ingresar el PIN.";
+export const MENSAJE_OPERADOR_RECHAZADO = entradaDe(METODO_POR_DEFECTO).rechazoGenerico;
 
 async function verificarConMetodo<M extends MetodoVerificacion>(
   tx: Prisma.TransactionClient,
